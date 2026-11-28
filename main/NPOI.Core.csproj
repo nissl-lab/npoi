@@ -8,6 +8,10 @@
     <OutputPath>..\solution\$(Configuration)\</OutputPath>
   </PropertyGroup>
 
+  <PropertyGroup Condition=" '$(TargetFramework)' == 'net8.0' ">
+    <SixLaborsLicenseFile>$(MSBuildProjectDirectory)/../solution/sixlabors.lic</SixLaborsLicenseFile>
+  </PropertyGroup>
+
   <ItemGroup>
     <EmbeddedResource Include="Resources\font_metrics.properties" />
     <EmbeddedResource Include="Resources\functionMetadata.txt" />
@@ -21,7 +25,10 @@
     <PackageReference Include="BouncyCastle.Cryptography" />
     <PackageReference Include="SharpZipLib" />
     <PackageReference Include="SixLabors.Fonts" />
-    <PackageReference Include="SixLabors.ImageSharp" />
+    <PackageReference Include="SixLabors.ImageSharp">
+      <!-- Keep the ImageSharp build targets on the direct reference. -->
+      <PackExclude Condition="'$(TargetFramework)' == 'net8.0'">build</PackExclude>
+    </PackageReference>
     <PackageReference Include="ZString" />
   </ItemGroup>
 
