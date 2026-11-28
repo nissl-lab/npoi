@@ -617,28 +617,28 @@ namespace NPOI.XSSF.UserModel
 
             try
             {
-                foreach (PackageRelationship pr in srcSheet.GetPackagePart().Relationships)
+                using (MemoryStream ms = RecyclableMemory.GetStream())
                 {
-                    if (pr.TargetMode == TargetMode.External)
+                    srcSheet.Write(ms, true);
+
+                    // copy the external relations after the write, which creates the ones
+                    // that hyperlinks added since the sheet was read need
+                    foreach (PackageRelationship pr in srcSheet.GetPackagePart().Relationships)
                     {
-                        clonedSheet.GetPackagePart().AddExternalRelationship
-                            (pr.TargetUri.OriginalString, pr.RelationshipType, pr.Id);
+                        if (pr.TargetMode == TargetMode.External)
+                        {
+                            clonedSheet.GetPackagePart().AddExternalRelationship
+                                (pr.TargetUri.OriginalString, pr.RelationshipType, pr.Id);
+                        }
                     }
+
+                    ms.Position = 0;
+                    clonedSheet.Read(ms);
                 }
             }
             catch (InvalidFormatException e)
             {
                 throw new POIXMLException("Failed to clone sheet", e);
-            }
-
-            try
-            {
-                using (MemoryStream ms = RecyclableMemory.GetStream())
-                {
-                    srcSheet.Write(ms, true);
-                    ms.Position = 0;
-                    clonedSheet.Read(ms);
-                }
             }
             catch (IOException e)
             {
