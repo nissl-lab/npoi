@@ -33,6 +33,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Cysharp.Text;
 using System.Xml;
 using CT_Shape = NPOI.OpenXmlFormats.Vml.CT_Shape;
@@ -4008,8 +4009,8 @@ namespace NPOI.XSSF.UserModel
 
             // Table numbers need to be unique in the file, not just
             //  unique within the sheet. Find the next one
-            int tableNumber = GetPackagePart().Package
-                .GetPartsByContentType(XSSFRelation.TABLE.ContentType).Count + 1;
+            int tableNumber = GetNextPartNumber(XSSFRelation.TABLE, GetPackagePart().Package
+                .GetPartsByContentType(XSSFRelation.TABLE.ContentType).Count + 1);
             RelationPart rp = CreateRelationship(
                 XSSFRelation.TABLE,
                 XSSFFactory.GetInstance(),
@@ -4034,6 +4035,85 @@ namespace NPOI.XSSF.UserModel
                 tables.Values
             );
             return tableList;
+        }
+
+        // A sheet made by XSSFWorkbook.CloneSheet starts out related to the table parts of the source sheet,
+        // and a table part shared by two sheets is not a valid workbook: give each copy its own part, id and name.
+        internal void CloneTables()
+        {
+            var wb = (XSSFWorkbook)Workbook;
+            foreach (KeyValuePair<string, XSSFTable> entry in tables.ToList())
+            {
+                var table = entry.Value;
+                uint id = 1;
+                for (int i = 0; i < wb.NumberOfSheets; i++)
+                {
+                    foreach (XSSFTable t in ((XSSFSheet)wb.GetSheetAt(i)).GetTables())
+                    {
+                        id = Math.Max(id, t.GetCTTable().id + 1);
+                    }
+                }
+
+                var clonedTable = CreateTable();
+                byte[] xml;
+                using (var ms = new MemoryStream())
+                {
+                    var doc = new TableDocument();
+                    doc.SetTable(table.GetCTTable());
+                    doc.Save(ms);
+                    xml = ms.ToArray();
+                }
+                using (var ms = new MemoryStream(xml))
+                {
+                    clonedTable.ReadFrom(ConvertStreamToXml(ms));
+                }
+
+                string oldName = table.Name;
+                string baseName = oldName ?? "Table" + id;
+                string newName = baseName;
+                for (int n = 2; wb.GetTable(newName) != null || wb.GetName(newName) != null; n++)
+                {
+                    newName = baseName + n;
+                }
+                var ct = clonedTable.GetCTTable();
+                ct.id = id;
+                clonedTable.Name = newName;
+                clonedTable.DisplayName = newName;
+
+                if (oldName != null)
+                {
+                    var structuredRef = new Regex("(?<![\\w.])" + Regex.Escape(oldName) + "\\[",
+                        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+                    string retarget(string f) => f == null ? null : structuredRef.Replace(f, newName + "[");
+                    if (ct.tableColumns != null)
+                    {
+                        foreach (CT_TableColumn col in ct.tableColumns.tableColumn)
+                        {
+                            if (col.calculatedColumnFormula != null)
+                                col.calculatedColumnFormula.Value = retarget(col.calculatedColumnFormula.Value);
+                            if (col.totalsRowFormula != null)
+                                col.totalsRowFormula.Value = retarget(col.totalsRowFormula.Value);
+                        }
+                    }
+                    var area = clonedTable.CellReferences;
+                    for (int r = area.FirstCell.Row; r <= area.LastCell.Row; r++)
+                    {
+                        if (GetRow(r) is not XSSFRow row)
+                            continue;
+                        for (int c = area.FirstCell.Col; c <= area.LastCell.Col; c++)
+                        {
+                            var f = (row.GetCell(c) as XSSFCell)?.GetCTCell().f;
+                            if (f != null && !string.IsNullOrEmpty(f.Value))
+                                f.Value = retarget(f.Value);
+                        }
+                    }
+                }
+
+                RemoveRelation(table, false);
+                tables.Remove(entry.Key);
+                worksheet.tableParts.tablePart.RemoveAll(tp => tp.id == entry.Key);
+                worksheet.tableParts.count = (uint)worksheet.tableParts.tablePart.Count;
+            }
         }
 
         #region ISheet Members
