@@ -159,8 +159,9 @@ namespace TestCases.SS.Formula.Functions
             evaluator = wb.GetCreationHelper().CreateFormulaEvaluator();
             ClassicAssert.AreEqual(999, evaluator.Evaluate(deepFormula).NumberValue, 0);
 
-            Assert.Throws<ArgumentException>(() => sheet.CreateRow(1048576));
-            Assert.Throws<ArgumentException>(() => sheet.GetRow(0).CreateCell(16384));
+            deepFormula.SetCellFormula("OFFSET(A1, 1048576, 16384)");
+            evaluator = wb.GetCreationHelper().CreateFormulaEvaluator();
+            ClassicAssert.AreEqual(0, evaluator.Evaluate(deepFormula).NumberValue, 0);
         }
 
         [Test]
@@ -171,18 +172,20 @@ namespace TestCases.SS.Formula.Functions
             IFormulaEvaluator evaluator = wb.GetCreationHelper().CreateFormulaEvaluator();
 
             // Column 255 (IV) is the max valid column in .xls
-            IRow row0 = sheet.CreateRow(0);
-            row0.CreateCell(255).SetCellValue(123);
+            IRow row = sheet.CreateRow(16383);
+            row.CreateCell(255).SetCellValue(123);
 
             ICell formulaCell = sheet.CreateRow(1).CreateCell(0);
-            formulaCell.SetCellFormula("OFFSET(A1, 0, 255)");
+            formulaCell.SetCellFormula("OFFSET(A1, 16383, 255)");
 
             CellValue evaluated = evaluator.Evaluate(formulaCell);
             ClassicAssert.AreEqual(CellType.Numeric, evaluated.CellType);
             ClassicAssert.AreEqual(123, evaluated.NumberValue, 0);
 
-            Assert.Throws<ArgumentException>(() => sheet.CreateRow(65536));
-            Assert.Throws<ArgumentException>(() => sheet.GetRow(0).CreateCell(256));
+            formulaCell.SetCellFormula("OFFSET(A1, 16384, 256)");
+            evaluator = wb.GetCreationHelper().CreateFormulaEvaluator();
+            evaluated = evaluator.Evaluate(formulaCell);
+            ClassicAssert.AreEqual(0, evaluated.NumberValue, 0);
         }
     }
 }
