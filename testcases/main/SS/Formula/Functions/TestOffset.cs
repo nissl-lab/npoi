@@ -15,6 +15,8 @@
    limitations under the License.
 ==================================================================== */
 
+using NPOI.XSSF.UserModel;
+
 namespace TestCases.SS.Formula.Functions
 {
     using NPOI.HSSF.UserModel;
@@ -22,6 +24,7 @@ namespace TestCases.SS.Formula.Functions
     using NPOI.SS.Formula.Functions;
     using NPOI.SS.UserModel;
     using NUnit.Framework;using NUnit.Framework.Legacy;
+    using System;
 
     /**
      * Tests for OFFSET function implementation
@@ -38,11 +41,12 @@ namespace TestCases.SS.Formula.Functions
             {
                 ClassicAssert.AreEqual(expected, Offset.EvaluateIntArg(new NumberEval(doubleVal), -1, -1));
             }
-            catch (EvaluationException e)
+            catch(EvaluationException e)
             {
                 throw new AssertionException("Unexpected error '" + e.GetErrorEval().ToString() + "'.");
             }
         }
+
         /**
          * Excel's double to int conversion (for function 'OFFSET()') behaves more like Math.floor().
          * Note - negative values are not symmetrical
@@ -74,6 +78,7 @@ namespace TestCases.SS.Formula.Functions
             ConfirmDoubleConvert(-2.00, -2);
             ConfirmDoubleConvert(-2.01, -3);
         }
+
         [Test]
         public void TestLinearOffsetRange()
         {
@@ -118,6 +123,66 @@ namespace TestCases.SS.Formula.Functions
             ClassicAssert.AreEqual(CellType.String, cell.CachedFormulaResultType);
             ClassicAssert.AreEqual(value, cell.StringCellValue);
         }
-    }
 
+        [Test]
+        public void TestOffsetColumnGreaterThan255XSSF()
+        {
+            using XSSFWorkbook wb = new XSSFWorkbook();
+            ISheet sheet = wb.CreateSheet("Sheet1");
+            IFormulaEvaluator evaluator = wb.GetCreationHelper().CreateFormulaEvaluator();
+
+            // Populate row 0 across columns 250..265 (crossing the 255/IV boundary)
+            IRow row = sheet.CreateRow(0);
+            for(int col = 250; col <= 265; col++)
+            {
+                row.GetCell(col, MissingCellPolicy.CREATE_NULL_AS_BLANK).SetCellValue(col + 1);
+            }
+
+            // Row 2: =OFFSET(A1, 0, col) referencing columns past 255 (IW1, IX1, etc.)
+            IRow row1 = sheet.CreateRow(1);
+            for(int col = 250; col <= 265; col++)
+            {
+                ICell formulaCell = row1.CreateCell(col);
+                formulaCell.SetCellFormula($"OFFSET(A1, 0, {col})");
+
+                CellValue evaluated = evaluator.Evaluate(formulaCell);
+                ClassicAssert.AreEqual(CellType.Numeric, evaluated.CellType);
+                ClassicAssert.AreEqual(col + 1, evaluated.NumberValue, 0);
+            }
+
+            // Row 3: test row index > 1,048,576, column index 16384 (EXCEL2007 limit)
+            ICell deepCell = sheet.CreateRow(1048575).CreateCell(16383);
+            deepCell.SetCellValue(999);
+
+            ICell deepFormula = sheet.CreateRow(2).CreateCell(0);
+            deepFormula.SetCellFormula("OFFSET(A1, 1048575, 16383)");
+            evaluator = wb.GetCreationHelper().CreateFormulaEvaluator();
+            ClassicAssert.AreEqual(999, evaluator.Evaluate(deepFormula).NumberValue, 0);
+
+            Assert.Throws<ArgumentException>(() => sheet.CreateRow(1048576));
+            Assert.Throws<ArgumentException>(() => sheet.GetRow(0).CreateCell(16384));
+        }
+
+        [Test]
+        public void TestOffsetEdgeColumnsHSSF()
+        {
+            using HSSFWorkbook wb = new HSSFWorkbook();
+            ISheet sheet = wb.CreateSheet("Sheet1");
+            IFormulaEvaluator evaluator = wb.GetCreationHelper().CreateFormulaEvaluator();
+
+            // Column 255 (IV) is the max valid column in .xls
+            IRow row0 = sheet.CreateRow(0);
+            row0.CreateCell(255).SetCellValue(123);
+
+            ICell formulaCell = sheet.CreateRow(1).CreateCell(0);
+            formulaCell.SetCellFormula("OFFSET(A1, 0, 255)");
+
+            CellValue evaluated = evaluator.Evaluate(formulaCell);
+            ClassicAssert.AreEqual(CellType.Numeric, evaluated.CellType);
+            ClassicAssert.AreEqual(123, evaluated.NumberValue, 0);
+
+            Assert.Throws<ArgumentException>(() => sheet.CreateRow(65536));
+            Assert.Throws<ArgumentException>(() => sheet.GetRow(0).CreateCell(256));
+        }
+    }
 }

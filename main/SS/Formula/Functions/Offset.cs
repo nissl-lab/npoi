@@ -41,8 +41,8 @@ namespace NPOI.SS.Formula.Functions
     public class Offset : Function
     {
         // These values are specific to BIFF8
-        private const int LAST_VALID_ROW_INDEX = 0xFFFF;
-        private const int LAST_VALID_COLUMN_INDEX = 0xFF;
+        //private const int LAST_VALID_ROW_INDEX = 0xFFFF;
+        //private const int LAST_VALID_COLUMN_INDEX = 0xFF;
 
 
         /**
@@ -86,18 +86,18 @@ namespace NPOI.SS.Formula.Functions
                 _Length = length;
             }
 
-            public short FirstIndex
+            public int FirstIndex
             {
                 get
                 {
-                    return (short)_offset;
+                    return _offset;
                 }
             }
-            public short LastIndex
+            public int LastIndex
             {
                 get
                 {
-                    return (short)(_offset + _Length - 1);
+                    return (_offset + _Length - 1);
                 }
             }
             /**
@@ -285,11 +285,11 @@ namespace NPOI.SS.Formula.Functions
             LinearOffsetRange absRows = orRow.NormaliseAndTranslate(baseRef.FirstRowIndex);
             LinearOffsetRange absCols = orCol.NormaliseAndTranslate(baseRef.FirstColumnIndex);
 
-            if (absRows.IsOutOfBounds(0, LAST_VALID_ROW_INDEX))
+            if (absRows.IsOutOfBounds(0, SpreadsheetVersion.EXCEL2007.LastRowIndex))
             {
                 throw new EvaluationException(ErrorEval.REF_INVALID);
             }
-            if (absCols.IsOutOfBounds(0, LAST_VALID_COLUMN_INDEX))
+            if (absCols.IsOutOfBounds(0, SpreadsheetVersion.EXCEL2007.LastColumnIndex))
             {
                 throw new EvaluationException(ErrorEval.REF_INVALID);
             }
