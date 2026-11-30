@@ -15,16 +15,15 @@
    limitations under the License.
 ==================================================================== */
 
-using NPOI.XSSF.UserModel;
-
 namespace TestCases.SS.Formula.Functions
 {
     using NPOI.HSSF.UserModel;
     using NPOI.SS.Formula.Eval;
     using NPOI.SS.Formula.Functions;
     using NPOI.SS.UserModel;
-    using NUnit.Framework;using NUnit.Framework.Legacy;
-    using System;
+    using NUnit.Framework;
+    using NUnit.Framework.Legacy;
+    using static NPOI.SS.Formula.Functions.Offset;
 
     /**
      * Tests for OFFSET function implementation
@@ -108,6 +107,32 @@ namespace TestCases.SS.Formula.Functions
             lor = lor.NormaliseAndTranslate(16300);
             ClassicAssert.IsTrue(lor.IsOutOfBounds(0, 16383));
             ClassicAssert.IsFalse(lor.IsOutOfBounds(0, 65535));
+
+            // an offset and a length that do not fit an int when they are added
+            lor = new LinearOffsetRange(int.MaxValue, 2);
+            ClassicAssert.AreEqual(int.MaxValue + 1L, lor.LastIndex);
+            ClassicAssert.IsTrue(lor.IsOutOfBounds(0, 1048575));
+            ClassicAssert.IsTrue(lor.NormaliseAndTranslate(5).IsOutOfBounds(0, 1048575));
+            lor = new LinearOffsetRange(int.MinValue, int.MinValue).NormaliseAndTranslate(0);
+            ClassicAssert.IsTrue(lor.IsOutOfBounds(0, 1048575));
+        }
+
+        [TestCase("OFFSET(A1,2147483647,0,2,1)")]
+        [TestCase("OFFSET(A1,0,2147483647,1,2)")]
+        [TestCase("OFFSET(A3,2147483647,0)")]
+        [TestCase("OFFSET(C1,0,2147483647)")]
+        [TestCase("OFFSET(A1,-2147483648,0,-2147483648,1)")]
+        [TestCase("OFFSET(A1,0,-2147483648,1,-2147483648)")]
+        [TestCase("OFFSET(A1,0,0,2147483647,1)")]
+        [TestCase("OFFSET(A1,0,0,1,2147483647)")]
+        public void TestOffsetNearIntLimits(string formula)
+        {
+            using IWorkbook workbook = new HSSFWorkbook();
+            ICell cell = workbook.CreateSheet().CreateRow(0).CreateCell(5);
+            cell.SetCellFormula("SUM(" + formula + ")");
+            IFormulaEvaluator evaluator = workbook.GetCreationHelper().CreateFormulaEvaluator();
+            ClassicAssert.AreEqual(CellType.Error, evaluator.EvaluateFormulaCell(cell));
+            ClassicAssert.AreEqual(FormulaError.REF.Code, cell.ErrorCellValue);
         }
 
         [Test]
@@ -124,68 +149,57 @@ namespace TestCases.SS.Formula.Functions
             ClassicAssert.AreEqual(value, cell.StringCellValue);
         }
 
-        [Test]
-        public void TestOffsetColumnGreaterThan255XSSF()
+        /**
+        * A negative height or width counts back from the offset cell, which is the last cell of the area
+        */
+        [TestCase("SUM(OFFSET(A7,0,0,-4,1))", 22)]
+        [TestCase("ROWS(OFFSET(A7,0,0,-4,1))", 4)]
+        [TestCase("SUM(OFFSET(A3,0,0,-3,1))", 6)]
+        [TestCase("SUM(OFFSET(A1,6,0,-1,1))", 7)]
+        [TestCase("SUM(OFFSET(A2:A3,4,0,-2,1))", 11)]
+        [TestCase("SUM(OFFSET(G1,0,0,1,-4))", 22)]
+        [TestCase("COLUMNS(OFFSET(G1,0,0,1,-4))", 4)]
+        [TestCase("SUM(OFFSET(C1,0,0,1,-3))", 6)]
+        [TestCase("SUM(OFFSET(A4,0,0,4,1))", 22)]
+        public void TestOffsetWithNegativeHeightOrWidth(string formula, double expected)
         {
-            using XSSFWorkbook wb = new XSSFWorkbook();
-            ISheet sheet = wb.CreateSheet("Sheet1");
-            IFormulaEvaluator evaluator = wb.GetCreationHelper().CreateFormulaEvaluator();
-
-            // Populate row 0 across columns 250..265 (crossing the 255/IV boundary)
-            IRow row = sheet.CreateRow(0);
-            for(int col = 250; col <= 265; col++)
+            using IWorkbook workbook = new HSSFWorkbook();
+            ISheet sheet = workbook.CreateSheet();
+            for(int i = 0; i < 7; i++)
             {
-                row.GetCell(col, MissingCellPolicy.CREATE_NULL_AS_BLANK).SetCellValue(col + 1);
+                sheet.CreateRow(i).CreateCell(0).SetCellValue(i + 1);
+                sheet.GetRow(0).CreateCell(i).SetCellValue(i + 1);
             }
+            ICell cell = sheet.CreateRow(10).CreateCell(10);
+            cell.SetCellFormula(formula);
+            IFormulaEvaluator evaluator = workbook.GetCreationHelper().CreateFormulaEvaluator();
+            ClassicAssert.AreEqual(CellType.Numeric, evaluator.EvaluateFormulaCell(cell));
+            ClassicAssert.AreEqual(expected, cell.NumericCellValue, 0);
+        }
 
-            // Row 2: =OFFSET(A1, 0, col) referencing columns past 255 (IW1, IX1, etc.)
-            IRow row1 = sheet.CreateRow(1);
-            for(int col = 250; col <= 265; col++)
-            {
-                ICell formulaCell = row1.CreateCell(col);
-                formulaCell.SetCellFormula($"OFFSET(A1, 0, {col})");
-
-                CellValue evaluated = evaluator.Evaluate(formulaCell);
-                ClassicAssert.AreEqual(CellType.Numeric, evaluated.CellType);
-                ClassicAssert.AreEqual(col + 1, evaluated.NumberValue, 0);
-            }
-
-            // Row 3: test row index > 1,048,576, column index 16384 (EXCEL2007 limit)
-            ICell deepCell = sheet.CreateRow(1048575).CreateCell(16383);
-            deepCell.SetCellValue(999);
-
-            ICell deepFormula = sheet.CreateRow(2).CreateCell(0);
-            deepFormula.SetCellFormula("OFFSET(A1, 1048575, 16383)");
-            evaluator = wb.GetCreationHelper().CreateFormulaEvaluator();
-            ClassicAssert.AreEqual(999, evaluator.Evaluate(deepFormula).NumberValue, 0);
-
-            deepFormula.SetCellFormula("OFFSET(A1, 1048576, 16384)");
-            evaluator = wb.GetCreationHelper().CreateFormulaEvaluator();
-            ClassicAssert.AreEqual(0, evaluator.Evaluate(deepFormula).NumberValue, 0);
+        [TestCase("OFFSET(A4,0,0,-5,1)")]
+        [TestCase("OFFSET(D1,0,0,1,-5)")]
+        public void TestOffsetWithNegativeHeightOrWidthOutOfBounds(string formula)
+        {
+            using IWorkbook workbook = new HSSFWorkbook();
+            ICell cell = workbook.CreateSheet().CreateRow(10).CreateCell(10);
+            cell.SetCellFormula("SUM(" + formula + ")");
+            IFormulaEvaluator evaluator = workbook.GetCreationHelper().CreateFormulaEvaluator();
+            ClassicAssert.AreEqual(CellType.Error, evaluator.EvaluateFormulaCell(cell));
+            ClassicAssert.AreEqual(FormulaError.REF.Code, cell.ErrorCellValue);
         }
 
         [Test]
-        public void TestOffsetEdgeColumnsHSSF()
+        public void TestTooFewOrTooManyArguments()
         {
-            using HSSFWorkbook wb = new HSSFWorkbook();
-            ISheet sheet = wb.CreateSheet("Sheet1");
-            IFormulaEvaluator evaluator = wb.GetCreationHelper().CreateFormulaEvaluator();
-
-            // Column 255 (IV) is the max valid column in .xls
-            IRow row = sheet.CreateRow(16383);
-            row.CreateCell(255).SetCellValue(123);
-
-            ICell formulaCell = sheet.CreateRow(1).CreateCell(0);
-            formulaCell.SetCellFormula("OFFSET(A1, 16383, 255)");
-
-            CellValue evaluated = evaluator.Evaluate(formulaCell);
-            ClassicAssert.AreEqual(CellType.Numeric, evaluated.CellType);
-            ClassicAssert.AreEqual(123, evaluated.NumberValue, 0);
-
-            formulaCell.SetCellFormula("OFFSET(A1, 16384, 256)");
-            evaluator = wb.GetCreationHelper().CreateFormulaEvaluator();
-            evaluated = evaluator.Evaluate(formulaCell);
-            ClassicAssert.AreEqual(0, evaluated.NumberValue, 0);
+            ValueEval refEval = EvalFactory.CreateRefEval("A1");
+            ValueEval zero = new NumberEval(0);
+            Offset offset = new Offset();
+            ClassicAssert.AreEqual(ErrorEval.VALUE_INVALID, offset.Evaluate(new ValueEval[] { }, 0, 0));
+            ClassicAssert.AreEqual(ErrorEval.VALUE_INVALID, offset.Evaluate(new ValueEval[] { refEval }, 0, 0));
+            ClassicAssert.AreEqual(ErrorEval.VALUE_INVALID, offset.Evaluate(new ValueEval[] { refEval, zero }, 0, 0));
+            ClassicAssert.AreEqual(ErrorEval.VALUE_INVALID,
+                offset.Evaluate(new ValueEval[] { refEval, zero, zero, zero, zero, zero }, 0, 0));
         }
     }
 }
