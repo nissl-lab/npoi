@@ -1254,16 +1254,12 @@ namespace NPOI.XWPF.UserModel
             CT_Styles current = styles.GetCTStyles();
 
             if (current.GetStyleList().Count == 0 && !current.IsSetDocDefaults())
+                current.docDefaults = tocStyles.docDefaults;
+
+            foreach (CT_Style style in tocStyles.GetStyleList())
             {
-                styles.SetStyles(tocStyles);
-            }
-            else
-            {
-                foreach (CT_Style style in tocStyles.GetStyleList())
-                {
-                    if (!styles.StyleExist(style.styleId))
-                        styles.AddStyle(new XWPFStyle(style, styles));
-                }
+                if (!styles.StyleExist(style.styleId))
+                    styles.AddStyle(new XWPFStyle(style, styles));
             }
 
             CT_SdtBlock tocBlock = Document.body.AddNewSdt();
