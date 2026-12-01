@@ -42,7 +42,9 @@ namespace NPOI.Util
             return ConvertLikeNet10(value, binaryExponent, 15);
         }
 
-        public static decimal ToDecimal(float value)
+        // Not an overload of ToDecimal: C# prefers int/long -> float over -> double, so an integer argument would
+        // silently take this 7-digit path.
+        public static decimal SingleToDecimal(float value)
         {
             int bits = BitConverter.ToInt32(BitConverter.GetBytes(value), 0);
             int binaryExponent = ((bits >> 23) & 0xFF) - FloatExponentBias;

@@ -30,9 +30,9 @@ namespace TestCases.Util
         [TestCase(861.1f, "861.1")]
         [TestCase(14.15f, "14.15")]
         [TestCase(-0.26972628f, "-0.2697263")]
-        public void ToDecimal_Float_RoundsTo7SignificantDigits(float value, string expected)
+        public void SingleToDecimal_RoundsTo7SignificantDigits(float value, string expected)
         {
-            Assert.That(Text(DecimalConversion.ToDecimal(value)), Is.EqualTo(expected));
+            Assert.That(Text(DecimalConversion.SingleToDecimal(value)), Is.EqualTo(expected));
         }
 
         [TestCase(double.NaN)]
@@ -89,10 +89,11 @@ namespace TestCases.Util
                 float single = (float)value;
                 if (!float.IsInfinity(single))
                 {
-                    Assert.That(Text(DecimalConversion.ToDecimal(single)), Is.EqualTo(Text((decimal)single)), Text(single));
+                    Assert.That(Text(DecimalConversion.SingleToDecimal(single)), Is.EqualTo(Text((decimal)single)), Text(single));
                 }
 
-                decimal m = new decimal(random.Next(), random.Next(), random.Next(0, 1000), random.Next(2) == 0, (byte)random.Next(0, 29));
+                random.NextBytes(bytes);
+                decimal m = new decimal(BitConverter.ToInt32(bytes, 0), BitConverter.ToInt32(bytes, 4), random.Next(int.MinValue, int.MaxValue), random.Next(2) == 0, (byte)random.Next(0, 29));
                 Assert.That(BitConverter.DoubleToInt64Bits(DecimalConversion.ToDouble(m)), Is.EqualTo(BitConverter.DoubleToInt64Bits((double)m)), Text(m));
             }
         }

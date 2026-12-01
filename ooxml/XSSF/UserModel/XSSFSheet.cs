@@ -188,7 +188,7 @@ namespace NPOI.XSSF.UserModel
         {
             get
             {
-                return (short) (DecimalConversion.ToDecimal(DefaultRowHeightInPoints) * TWIPS_PER_POINT);
+                return (short) (DecimalConversion.SingleToDecimal(DefaultRowHeightInPoints) * TWIPS_PER_POINT);
             }
             set
             {
