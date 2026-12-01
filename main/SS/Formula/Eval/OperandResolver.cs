@@ -250,6 +250,14 @@ namespace NPOI.SS.Formula.Eval
                 }
                 return dd;
             }
+            if(ev is LazyRefEval lre) {
+                ValueEval innerValueEval = lre.GetInnerValueEvalForFirstSheet();
+                if(innerValueEval == ev)
+                {
+                    throw new Exception("Circular lazy reference " + lre);
+                }
+                return CoerceValueToDouble(innerValueEval);
+            }
             throw new Exception("Unexpected arg eval type (" + ev.GetType().Name + ")");
         }
 
