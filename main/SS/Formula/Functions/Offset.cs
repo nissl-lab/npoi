@@ -41,8 +41,8 @@ namespace NPOI.SS.Formula.Functions
     public class Offset : Function
     {
         // These values are specific to BIFF8
-        private const int LAST_VALID_ROW_INDEX = 0xFFFF;
-        private const int LAST_VALID_COLUMN_INDEX = 0xFF;
+        //private const int LAST_VALID_ROW_INDEX = 0xFFFF;
+        //private const int LAST_VALID_COLUMN_INDEX = 0xFF;
 
 
         /**
@@ -72,10 +72,16 @@ namespace NPOI.SS.Formula.Functions
         public class LinearOffsetRange
         {
 
-            private readonly int _offset;
-            private readonly int _Length;
+            // held as longs so that an offset or a length near the limits of an int cannot wrap around
+            private readonly long _offset;
+            private readonly long _Length;
 
             public LinearOffsetRange(int offset, int length)
+                : this((long)offset, (long)length)
+            {
+            }
+
+            private LinearOffsetRange(long offset, long length)
             {
                 if (length == 0)
                 {
@@ -86,18 +92,22 @@ namespace NPOI.SS.Formula.Functions
                 _Length = length;
             }
 
-            public short FirstIndex
+            public long FirstIndex
             {
                 get
                 {
-                    return (short)_offset;
+                    return _offset;
                 }
             }
-            public short LastIndex
+            /**
+             * @return the index of the last row or column, which is only the far end of the range
+             * once the range has been {@link NormaliseAndTranslate(int) normalised}
+             */
+            public long LastIndex
             {
                 get
                 {
-                    return (short)(_offset + _Length - 1);
+                    return (_offset + _Length - 1);
                 }
             }
             /**
@@ -225,7 +235,7 @@ namespace NPOI.SS.Formula.Functions
         public ValueEval Evaluate(ValueEval[] args, int srcCellRow, int srcCellCol)
         {
 
-            if (args.Length < 1 || args.Length > 5)
+            if (args.Length < 3 || args.Length > 5)
             {
                 return ErrorEval.VALUE_INVALID;
             }
@@ -285,15 +295,21 @@ namespace NPOI.SS.Formula.Functions
             LinearOffsetRange absRows = orRow.NormaliseAndTranslate(baseRef.FirstRowIndex);
             LinearOffsetRange absCols = orCol.NormaliseAndTranslate(baseRef.FirstColumnIndex);
 
-            if (absRows.IsOutOfBounds(0, LAST_VALID_ROW_INDEX))
+            if (absRows.IsOutOfBounds(0, SpreadsheetVersion.EXCEL2007.LastRowIndex))
             {
                 throw new EvaluationException(ErrorEval.REF_INVALID);
             }
-            if (absCols.IsOutOfBounds(0, LAST_VALID_COLUMN_INDEX))
+            if (absCols.IsOutOfBounds(0, SpreadsheetVersion.EXCEL2007.LastColumnIndex))
             {
                 throw new EvaluationException(ErrorEval.REF_INVALID);
             }
-            return baseRef.Offset(orRow.FirstIndex, orRow.LastIndex, orCol.FirstIndex, orCol.LastIndex);
+            // the normalised ranges are within the sheet, so they fit an int, and they have the first index
+            // before the last one also when the height or the width is negative
+            int baseRow = baseRef.FirstRowIndex;
+            int baseCol = baseRef.FirstColumnIndex;
+            return baseRef.Offset(
+                (int)absRows.FirstIndex - baseRow, (int)absRows.LastIndex - baseRow,
+                (int)absCols.FirstIndex - baseCol, (int)absCols.LastIndex - baseCol);
         }
 
 
@@ -310,9 +326,9 @@ namespace NPOI.SS.Formula.Functions
             }
             if (eval is ErrorEval errorEval)
             {
-                throw new EvalEx(errorEval);
+                throw new EvaluationException(errorEval);
             }
-            throw new EvalEx(ErrorEval.VALUE_INVALID);
+            throw new EvaluationException(ErrorEval.VALUE_INVALID);
         }
 
 
@@ -321,9 +337,8 @@ namespace NPOI.SS.Formula.Functions
          */
         public static int EvaluateIntArg(ValueEval eval, int srcCellRow, int srcCellCol)
         {
-
-            double d = EvaluateDoubleArg(eval, srcCellRow, srcCellCol);
-            return ConvertDoubleToInt(d);
+            ValueEval ve = OperandResolver.GetSingleValue(eval, srcCellRow, srcCellCol);
+            return OperandResolver.CoerceValueToInt(ve);
         }
 
         /**
