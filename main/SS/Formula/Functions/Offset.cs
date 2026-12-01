@@ -38,7 +38,7 @@ namespace NPOI.SS.Formula.Functions
      * 
      * @author Josh Micich
      */
-    public class Offset : Function
+    public class Offset : Function, FreeRefFunction
     {
         // These values are specific to BIFF8
         //private const int LAST_VALID_ROW_INDEX = 0xFFFF;
@@ -232,10 +232,31 @@ namespace NPOI.SS.Formula.Functions
             }
         }
 
+        /**
+        * Evaluates OFFSET without knowing the workbook, so the result is only checked against the
+        * limits of {@link SpreadsheetVersion#EXCEL2007}, the largest sheet. Prefer
+        * {@link #evaluate(ValueEval[], OperationEvaluationContext)}, which uses the limits of the
+        * workbook that is being evaluated.
+        */
         public ValueEval Evaluate(ValueEval[] args, int srcCellRow, int srcCellCol)
         {
+            return Evaluate(args, srcCellRow, srcCellCol, SpreadsheetVersion.EXCEL2007);
+        }
 
-            if (args.Length < 3 || args.Length > 5)
+        /**
+         * Evaluates OFFSET, answering {@code #REF!} when the result is not within a sheet of the
+         * workbook that is being evaluated: a reference past column {@code IV} or row {@code 65536}
+         * is an error in a {@code .xls} workbook.                  
+         */
+        public ValueEval Evaluate(ValueEval[] args, OperationEvaluationContext ec)
+        {
+            return Evaluate(args, ec.RowIndex, ec.ColumnIndex, ec.GetWorkbook().GetSpreadsheetVersion());
+        }
+
+        private static ValueEval Evaluate(ValueEval[] args, int srcCellRow, int srcCellCol,
+            SpreadsheetVersion ssVersion)
+        {
+            if(args.Length < 3 || args.Length > 5)
             {
                 return ErrorEval.VALUE_INVALID;
             }
@@ -278,7 +299,7 @@ namespace NPOI.SS.Formula.Functions
                 }
                 LinearOffsetRange rowOffsetRange = new LinearOffsetRange(rowOffset, height);
                 LinearOffsetRange colOffsetRange = new LinearOffsetRange(columnOffset, width);
-                return CreateOffset(baseRef, rowOffsetRange, colOffsetRange);
+                return CreateOffset(baseRef, rowOffsetRange, colOffsetRange, ssVersion);
             }
             catch (EvaluationException e)
             {
@@ -287,19 +308,18 @@ namespace NPOI.SS.Formula.Functions
         }
 
 
-
         private static AreaEval CreateOffset(BaseRef baseRef,
-            LinearOffsetRange orRow, LinearOffsetRange orCol)
+            LinearOffsetRange orRow, LinearOffsetRange orCol, SpreadsheetVersion ssVersion)
         {
 
             LinearOffsetRange absRows = orRow.NormaliseAndTranslate(baseRef.FirstRowIndex);
             LinearOffsetRange absCols = orCol.NormaliseAndTranslate(baseRef.FirstColumnIndex);
 
-            if (absRows.IsOutOfBounds(0, SpreadsheetVersion.EXCEL2007.LastRowIndex))
+            if (absRows.IsOutOfBounds(0, ssVersion.LastRowIndex))
             {
                 throw new EvaluationException(ErrorEval.REF_INVALID);
             }
-            if (absCols.IsOutOfBounds(0, SpreadsheetVersion.EXCEL2007.LastColumnIndex))
+            if (absCols.IsOutOfBounds(0, ssVersion.LastColumnIndex))
             {
                 throw new EvaluationException(ErrorEval.REF_INVALID);
             }
