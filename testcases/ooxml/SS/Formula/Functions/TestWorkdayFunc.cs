@@ -51,6 +51,7 @@ namespace TestCases.SS.Formula.Functions
 
         [TestCase("WORKDAY(A1,B1,D1:D7)", "#DIV/0!", TestName = "Workday_WithErrorInHolidayRange_PropagatesDiv0Error")]
         [TestCase("WORKDAY(A1,B1,\"invalid-date\")", "#VALUE!", TestName = "Workday_WithInvalidDateString_ReturnsValueError")]
+        [TestCase("WORKDAY(A1,B1,D9)", "#N/A", TestName = "Workday_WithNAInHolidayCell_PropagatesNAError")]
         [TestCase("WORKDAY(A1,B1,D9:D9)", "#N/A", TestName = "Workday_WithNAInHolidayRange_PropagatesNAError")]
         public void TestWorkdayFormulaErrors(string formula, string expectedErrorString)
         {

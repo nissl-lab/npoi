@@ -256,6 +256,10 @@ namespace NPOI.SS.Formula.Eval
                 {
                     throw new Exception("Circular lazy reference " + lre);
                 }
+                if(innerValueEval is ErrorEval errorEval)
+                {
+                    throw new EvaluationException(errorEval);
+                }
                 return CoerceValueToDouble(innerValueEval);
             }
             throw new Exception("Unexpected arg eval type (" + ev.GetType().Name + ")");
