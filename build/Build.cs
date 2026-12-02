@@ -138,6 +138,8 @@ partial class Build : NukeBuild
     Target TestOnNet11 => _ => _
         .DependsOn(Compile)
         .After(Test)
+        // Pack deletes the compiled test assemblies before it builds the package.
+        .Before(Pack)
         .OnlyWhenDynamic(() => RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
         .Executes(() =>
         {
