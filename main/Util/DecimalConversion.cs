@@ -1,3 +1,8 @@
+// VarDecFromR8, VarDecFromR4 and VarR8FromDec are ported from dotnet/runtime
+// (src/libraries/System.Private.CoreLib/src/System/Decimal.DecCalc.cs, release/10.0).
+// Copyright (c) .NET Foundation and Contributors. Licensed under the MIT license:
+// https://github.com/dotnet/runtime/blob/main/LICENSE.TXT
+
 using System;
 
 namespace NPOI.Util
@@ -11,7 +16,7 @@ namespace NPOI.Util
     /// </summary>
     /// <remarks>
     /// Ports of <c>VarDecFromR8</c>, <c>VarDecFromR4</c> and <c>VarR8FromDec</c> from .NET 10's
-    /// <c>System.Decimal.DecCalc</c> (MIT). The double arithmetic, including the power-of-ten table, decides the last
+    /// <c>System.Decimal.DecCalc</c>. The double arithmetic, including the power-of-ten table, decides the last
     /// digit or bit, so it must not be replaced with decimal arithmetic or string formatting.
     /// </remarks>
     internal static class DecimalConversion
