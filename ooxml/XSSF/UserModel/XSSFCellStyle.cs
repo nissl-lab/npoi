@@ -182,7 +182,8 @@ namespace NPOI.XSSF.UserModel
                     try
                     {
                         var font = src.GetFont().CopyWithColorMap(src._stylesSource, _stylesSource);
-                        font.RegisterTo(_stylesSource);
+                        // Reuse the font that CopyTo may already have registered for this content.
+                        font.RegisterTo(_stylesSource, false);
                         SetFont(font);
                     }
                     catch (XmlException e)

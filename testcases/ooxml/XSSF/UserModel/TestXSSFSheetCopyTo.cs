@@ -215,6 +215,68 @@ namespace TestCases.XSSF.UserModel
             CollectionAssert.AreEqual(new byte[] { 255, 0, 0 }, result.GetStylesSource().IndexedColors.GetRGB(IndexedColors.White.Index));
         }
 
+        [Test]
+        public void CopySheetToWorkbookShouldResolveRichTextIndexedFontColorWithSourcePalette()
+        {
+            using var srcWorkbook = new XSSFWorkbook();
+            var srcFont = srcWorkbook.CreateFont();
+            srcFont.Color = IndexedColors.White.Index;
+            var richText = new XSSFRichTextString("rich");
+            richText.ApplyFont(srcFont);
+            var srcCell = srcWorkbook.CreateSheet("Source").CreateRow(0).CreateCell(0);
+            srcCell.SetCellValue(richText);
+            SetIndexedColor(srcWorkbook, IndexedColors.White.Index, new byte[] { 255, 255, 255 });
+
+            using var destWorkbook = new XSSFWorkbook();
+            SetIndexedColor(destWorkbook, IndexedColors.White.Index, new byte[] { 255, 0, 0 });
+
+            using var reloadedSource = (XSSFWorkbook)XSSFTestDataSamples.WriteOutAndReadBack(srcWorkbook);
+            using var reloadedDest = (XSSFWorkbook)XSSFTestDataSamples.WriteOutAndReadBack(destWorkbook);
+            var sourceSheet = (XSSFSheet)reloadedSource.GetSheet("Source");
+
+            sourceSheet.CopyTo(reloadedDest, "Copied", true, true);
+
+            using var result = (XSSFWorkbook)XSSFTestDataSamples.WriteOutAndReadBack(reloadedDest);
+            var copiedCell = result.GetSheet("Copied").GetRow(0).GetCell(0);
+            var copiedRunFont = (XSSFFont)((XSSFRichTextString)copiedCell.RichStringCellValue)
+                .GetFontOfFormattingRun(0);
+            var copiedColor = copiedRunFont.GetXSSFColor();
+            ClassicAssert.IsFalse(copiedColor.IsIndexed);
+            ClassicAssert.IsTrue(copiedColor.IsRGB);
+            ClassicAssert.AreEqual("FFFFFFFF", copiedColor.ARGBHex);
+        }
+
+        [Test]
+        public void CopySheetToWorkbookShouldNotDuplicateRegisteredFonts()
+        {
+            using var srcWorkbook = new XSSFWorkbook();
+            var usedFont = srcWorkbook.CreateFont();
+            usedFont.Color = IndexedColors.White.Index;
+            var usedStyle = srcWorkbook.CreateCellStyle();
+            usedStyle.SetFont(usedFont);
+            var srcCell = srcWorkbook.CreateSheet("Source").CreateRow(0).CreateCell(0);
+            srcCell.CellStyle = usedStyle;
+            srcCell.SetCellValue("used");
+
+            var unusedFont = srcWorkbook.CreateFont();
+            unusedFont.IsBold = true;
+            SetIndexedColor(srcWorkbook, IndexedColors.White.Index, new byte[] { 255, 255, 255 });
+
+            using var destWorkbook = new XSSFWorkbook();
+            SetIndexedColor(destWorkbook, IndexedColors.White.Index, new byte[] { 255, 0, 0 });
+
+            srcWorkbook.GetSheetAt(0).CopyTo(destWorkbook, "Copied", true, true);
+
+            // The font pre-registered for the copied cell style must be reused instead of
+            // being registered a second time by CloneStyleFrom.
+            var copiedFont = (XSSFFont)destWorkbook.GetSheet("Copied")
+                .GetRow(0).GetCell(0).CellStyle.GetFont(destWorkbook);
+            ClassicAssert.AreEqual(1, destWorkbook.GetStylesSource().Fonts.Count(f => f.Equals(copiedFont)));
+
+            // Fonts that are not referenced by a cell style are still copied once.
+            ClassicAssert.AreEqual(1, destWorkbook.GetStylesSource().Fonts.Count(f => f.IsBold));
+        }
+
         private static void SetIndexedColor(XSSFWorkbook workbook, short index, byte[] rgb)
         {
             var colors = new CT_Colors();

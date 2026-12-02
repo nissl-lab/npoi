@@ -577,8 +577,17 @@ namespace NPOI.XSSF.UserModel
         // */
         public long RegisterTo(StylesTable styles)
         {
+            return RegisterTo(styles, true);
+        }
+
+        /// <summary>
+        /// Records this font in the style table, optionally reusing an equal
+        /// font that is already registered there.
+        /// </summary>
+        internal long RegisterTo(StylesTable styles, bool forceRegistration)
+        {
             this._themes = styles.Theme;
-            short idx = (short)styles.PutFont(this, true);
+            short idx = (short)styles.PutFont(this, forceRegistration);
             this._index = idx;
             return idx;
         }
