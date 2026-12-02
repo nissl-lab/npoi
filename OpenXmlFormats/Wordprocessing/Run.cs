@@ -2080,7 +2080,12 @@ namespace NPOI.OpenXmlFormats.Wordprocessing
         {
             if (node == null)
                 return null;
-            CT_RunTrackChange ctObj = new CT_RunTrackChange();
+            var ctObj = new CT_RunTrackChange
+            {
+                author = XmlHelper.ReadString(node.Attributes["w:author"]),
+                date = XmlHelper.ReadString(node.Attributes["w:date"]),
+                id = XmlHelper.ReadString(node.Attributes["w:id"])
+            };
             foreach (XmlNode childNode in node.ChildNodes)
             {
                 if (childNode.LocalName == "func")

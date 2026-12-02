@@ -74,7 +74,32 @@ namespace TestCases.XWPF.UserModel
 
             var saved = SerializeTable(table);
             var actual = saved.GetElementsByTagName("tbl", wordprocessingNamespace)[0].ChildNodes;
-            var expected = source.DocumentElement.ChildNodes;
+            AssertMarkup(source.DocumentElement.ChildNodes, actual);
+        }
+
+        [TestCase("tr")]
+        [TestCase("tc")]
+        public void TestNestedTableMarkupRoundTrip(string container)
+        {
+            const string ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+            const string markup = """
+                <w:bookmarkStart w:id="1" w:name="marker"/><w:bookmarkEnd w:id="1"/>
+                <w:commentRangeStart w:id="2"/><w:commentRangeEnd w:id="2"/>
+                <w:customXmlInsRangeStart w:id="3" w:author="editor"/><w:customXmlInsRangeEnd w:id="3"/>
+                <w:ins w:id="4" w:author="editor" w:date="2026-01-01T00:00:00Z"/>
+                """;
+            var row = container == "tr" ? $"{markup}<w:tc><w:p/></w:tc>" : $"<w:tc>{markup}<w:p/></w:tc>";
+            var source = new XmlDocument();
+            source.LoadXml($"<w:tbl xmlns:w='{ns}'><w:tr>{row}</w:tr></w:tbl>");
+            var namespaces = new XmlNamespaceManager(source.NameTable);
+            namespaces.AddNamespace("w", ns);
+            var saved = SerializeTable(CT_Tbl.Parse(source.DocumentElement, namespaces));
+            AssertMarkup(source.GetElementsByTagName(container, ns)[0].ChildNodes,
+                saved.GetElementsByTagName(container, ns)[0].ChildNodes);
+        }
+
+        private static void AssertMarkup(XmlNodeList expected, XmlNodeList actual)
+        {
             ClassicAssert.AreEqual(expected.Count, actual.Count);
             for (var i = 0; i < expected.Count; i++)
             {
@@ -94,9 +119,15 @@ namespace TestCases.XWPF.UserModel
         public void TestTableRunTrackChangePreservesElementName(string elementName)
         {
             const string wordprocessingNamespace = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
-            var table = new CT_Tbl();
-            table.Items1.Add(new CT_RunTrackChange { id = "42", author = "editor", date = "2026-01-01T00:00:00Z" });
-            table.Items1ElementName.Add((Items1ChoiceType)Enum.Parse(typeof(Items1ChoiceType), elementName));
+            var source = new XmlDocument();
+            source.LoadXml($"""
+                <w:tbl xmlns:w="{wordprocessingNamespace}">
+                  <w:{elementName} w:id="42" w:author="editor" w:date="2026-01-01T00:00:00Z"/>
+                </w:tbl>
+                """);
+            var namespaces = new XmlNamespaceManager(source.NameTable);
+            namespaces.AddNamespace("w", wordprocessingNamespace);
+            var table = CT_Tbl.Parse(source.DocumentElement, namespaces);
 
             var saved = SerializeTable(table);
             var actual = saved.GetElementsByTagName("tbl", wordprocessingNamespace)[0].FirstChild;
