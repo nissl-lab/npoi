@@ -1,3 +1,4 @@
+using System.Globalization;
 using NPOI.HSSF.UserModel;
 using NPOI.SS.Formula.Eval;
 using NPOI.SS.Formula.Functions;
@@ -9,8 +10,9 @@ using TestCases.SS.Formula.Functions;
 namespace TestCases.SS.Formula
 {
     /// <summary>
-    /// The evaluator mimics Excel's 15-digit arithmetic by converting through <c>decimal</c>. Each expected value is what
-    /// it returned on .NET 10, compared exactly; with the runtime's own casts .NET 11 returns the value in the comment instead.
+    /// The evaluator mimics Excel's 15-digit arithmetic by converting through <c>decimal</c>, and rounds to a number of
+    /// places with <c>Math.Round(double, digits)</c>. Each expected value is what it returned on .NET 10, compared exactly;
+    /// with the runtime's own casts and rounding .NET 11 returns the value in the comment instead.
     /// </summary>
     [TestFixture]
     public class TestNet10DecimalArithmetic
@@ -50,6 +52,19 @@ namespace TestCases.SS.Formula
         public void Fixed_EvaluatesAsOnNet10(string formula, string expected)
         {
             Assert.That(Evaluate(formula).StringValue, Is.EqualTo(expected));
+        }
+
+        [TestCase("PERCENTRANK({1,2,3,4,5,6,7,8,9},7.65,4)", 0.8312)] // .NET 11 Math.Round: 0.8313
+        public void PercentRank_Interpolated_RoundsAsOnNet10(string formula, double expected)
+        {
+            Assert.That(Evaluate(formula).NumberValue, Is.EqualTo(expected));
+        }
+
+        [TestCase(31563.824685, "31563.82469")] // .NET 11 Math.Round: 31563.82468
+        public void GeneralFormat_RoundsAsOnNet10(double value, string expected)
+        {
+            var formatter = new DataFormatter(CultureInfo.InvariantCulture);
+            Assert.That(formatter.FormatRawCellContents(value, 0, "General"), Is.EqualTo(expected));
         }
 
         private static CellValue Evaluate(string formula)

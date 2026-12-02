@@ -1,4 +1,5 @@
 ﻿using NPOI.SS.Formula.Eval;
+using NPOI.Util;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -130,7 +131,7 @@ namespace NPOI.SS.Formula.Functions
                 double pos = x - closestMatchBelow;
                 double rankDiff = above.NumberValue - below.NumberValue;
                 var result = below.NumberValue + (rankDiff * (pos / diff));
-                return new NumberEval(Math.Round(result,significance));
+                return new NumberEval(DoubleRounding.Round(result, significance));
             }
         }
 
