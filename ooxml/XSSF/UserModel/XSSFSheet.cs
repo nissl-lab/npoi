@@ -4436,9 +4436,13 @@ namespace NPOI.XSSF.UserModel
             StylesTable styles = ((XSSFWorkbook) dest).GetStylesSource();
             if(copyStyle && Workbook.NumberOfFonts > 0)
             {
-                foreach(XSSFFont font in ((XSSFWorkbook) Workbook).GetStylesSource().Fonts)
+                var sourceStyles = ((XSSFWorkbook)Workbook).GetStylesSource();
+                if (sourceStyles != styles)
                 {
-                    styles.PutFont(font);
+                    foreach(XSSFFont font in sourceStyles.Fonts)
+                    {
+                        styles.PutFont(font.CopyWithColorMap(sourceStyles, styles));
+                    }
                 }
             }
 
@@ -6435,8 +6439,22 @@ namespace NPOI.XSSF.UserModel
                                 endIndex = rts.GetIndexOfFormattingRun(j + 1);
                             }
 
-                            IFont fr = newCell.Sheet.Workbook.CreateFont();
-                            fr.CloneStyleFrom(rts.GetFontOfFormattingRun(j));
+                            IFont fr;
+                            var runFont = rts.GetFontOfFormattingRun(j);
+                            if (runFont is XSSFFont xssfRunFont &&
+                                oldCell.Sheet.Workbook != newCell.Sheet.Workbook)
+                            {
+                                // Rich-text runs embed the font directly, so resolve indexed colors
+                                // through the source palette just like cell-style fonts.
+                                fr = xssfRunFont.CopyWithColorMap(
+                                    ((XSSFWorkbook)oldCell.Sheet.Workbook).GetStylesSource(),
+                                    ((XSSFWorkbook)newCell.Sheet.Workbook).GetStylesSource());
+                            }
+                            else
+                            {
+                                fr = newCell.Sheet.Workbook.CreateFont();
+                                fr.CloneStyleFrom(runFont);
+                            }
                             newCell.RichStringCellValue.ApplyFont(startIndex, endIndex, fr);
                         }
                     }
