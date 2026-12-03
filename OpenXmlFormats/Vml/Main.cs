@@ -644,7 +644,7 @@ namespace NPOI.OpenXmlFormats.Vml
             ctObj.wrapcoords = XmlHelper.ReadString(node.Attributes["wrapcoords"]);
             if (node.Attributes["stroked"] != null)
                 ctObj.stroked = NPOI.OpenXmlFormats.Util.XmlHelper.ReadTrueFalse2(node.Attributes["stroked"]);
-            ctObj.spid = XmlHelper.ReadString(node.Attributes["o:spid"]);
+            ctObj.spid = XmlHelper.ReadString(node.Attributes["spid", "urn:schemas-microsoft-com:office:office"]);
             ctObj.id = XmlHelper.ReadString(node.Attributes["id"]);
             ctObj.fillcolor = XmlHelper.ReadString(node.Attributes["fillcolor"]);
             if (node.Attributes["o:insetmode"] != null)

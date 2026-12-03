@@ -126,6 +126,8 @@ namespace NPOI.XSSF.UserModel
              nsmgr.AddNamespace("x", "urn:schemas-microsoft-com:office:excel");
              nsmgr.AddNamespace("v", "urn:schemas-microsoft-com:vml");
              _items = new ArrayList();
+            _shapeTypeId = null;
+            _shapeId = 1024;
             XmlNodeList nodes=doc.SelectNodes("/xml/*",nsmgr);
             foreach (XmlNode nd in nodes)
             {
@@ -145,13 +147,8 @@ namespace NPOI.XSSF.UserModel
                 else if (nd.LocalName == QNAME_SHAPE.Name)
                 {
                     CT_Shape shape = CT_Shape.Parse(nd, nsmgr);
-                    String id = shape.id;
-                    if (id != null)
-                    {
-                        MatchCollection m = ptrn_shapeId.Matches(id);
-                        if (m.Count>0) 
-                            _shapeId = Math.Max(_shapeId, int.Parse(m[0].Groups[1].Value));
-                    }
+                    TrackShapeId(shape.id);
+                    TrackShapeId(shape.spid);
                     _items.Add(shape);
                 }
                 else
@@ -242,6 +239,21 @@ namespace NPOI.XSSF.UserModel
             idmap.data = ("1");
             _items.Add(layout);
 
+            EnsureCommentShapetype();
+        }
+
+        private void EnsureCommentShapetype()
+        {
+            foreach (object item in _items)
+            {
+                if (item is CT_Shapetype existing && existing.spt == 202 &&
+                    !string.IsNullOrEmpty(existing.id))
+                {
+                    _shapeTypeId = existing.id;
+                    return;
+                }
+            }
+
             CT_Shapetype shapetype = new CT_Shapetype();
             _shapeTypeId = COMMENT_SHAPE_TYPE_ID;
             shapetype.id = _shapeTypeId;// "_x0000_t" + _shapeTypeId;
@@ -258,6 +270,8 @@ namespace NPOI.XSSF.UserModel
 
         internal CT_Shape newCommentShape()
         {
+            EnsureCommentShapetype();
+
             CT_Shape shape = new CT_Shape();
 
             shape.id = "_x0000_s" + AllocateShapeId(1025);
@@ -320,6 +334,16 @@ namespace NPOI.XSSF.UserModel
                 "</v:shapetype>");
             var namespaces = new XmlNamespaceManager(doc.NameTable);
             _items.Insert(1, CT_Shapetype.Parse(doc.DocumentElement, namespaces));
+        }
+
+        private void TrackShapeId(string value)
+        {
+            if (string.IsNullOrEmpty(value))
+                return;
+
+            var match = ptrn_shapeId.Match(value);
+            if (match.Success && int.TryParse(match.Groups[1].Value, out int id))
+                _shapeId = Math.Max(_shapeId, id);
         }
 
         internal int AllocateShapeId(int minimum)
