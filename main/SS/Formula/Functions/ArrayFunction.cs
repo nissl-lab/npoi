@@ -50,13 +50,13 @@ namespace NPOI.SS.Formula.Functions
         /// <b>Note</b> - Excel uses the error code <i>#NUM!</i> instead of IEEE <i>NaN</i>, so when
         /// numeric functions evaluate to <see cref="double.NaN"/> be sure to translate the result to 
         /// <see cref="ErrorEval.NUM_ERROR"/>. </returns>
-        public ValueEval EvaluateTwoArrayArgs(ValueEval arg0, ValueEval arg1, int srcRowIndex, int srcColumnIndex,
+        public static ValueEval EvaluateTwoArrayArgs(ValueEval arg0, ValueEval arg1, int srcRowIndex, int srcColumnIndex,
                                            Func<ValueEval, ValueEval, ValueEval> evalFunc)
         {
             return _evaluateTwoArrayArgs(arg0, arg1, srcRowIndex, srcColumnIndex, evalFunc);
         }
 
-        public ValueEval EvaluateOneArrayArg(ValueEval arg0, int srcRowIndex, int srcColumnIndex,
+        public static ValueEval EvaluateOneArrayArg(ValueEval arg0, int srcRowIndex, int srcColumnIndex,
                                           Func<ValueEval, ValueEval> evalFunc)
         {
             return _evaluateOneArrayArg(arg0, srcRowIndex, srcColumnIndex, evalFunc);

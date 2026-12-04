@@ -88,7 +88,7 @@ namespace NPOI.SS.Formula.Functions
                     continue;
                 }
 
-                if (arg == MissingArgEval.instance)
+                if (arg == MissingArgEval.instance || arg == BlankEval.instance)
                 {
                     tempVe = false; // missing parameters are treated as FALSE
                 }
