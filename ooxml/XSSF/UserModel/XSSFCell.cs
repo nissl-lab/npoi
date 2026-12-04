@@ -1089,6 +1089,10 @@ namespace NPOI.XSSF.UserModel
             }
             if (prevType == CellType.Formula && cellType != CellType.Formula)
             {
+                if (_cell.IsSetF())
+                {
+                    ((XSSFSheet)Sheet).OnDeleteFormula(this, null);
+                }
                 ((XSSFWorkbook)Sheet.Workbook).OnDeleteFormula(this);
             }
 
