@@ -133,14 +133,12 @@ partial class Build : NukeBuild
 
     // .NET 11 changed decimal/double conversions and Math.Round(double, digits); the evaluator keeps .NET 10's results
     // through NPOI.Util.DecimalConversion and DoubleRounding. On net472 and net10.0 a plain cast passes the same tests,
-    // so only a run on the .NET 11 runtime catches a new cast arriving from upstream. Windows only, like Test: the
-    // Linux job runs no test assemblies.
+    // so only a run on the .NET 11 runtime catches a new cast added later.
     Target TestOnNet11 => _ => _
-        .DependsOn(Compile)
+        .DependsOn(Compile, InstallFonts)
         .After(Test)
         // Pack deletes the compiled test assemblies before it builds the package.
         .Before(Pack)
-        .OnlyWhenDynamic(() => RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
         .Executes(() =>
         {
             // Without a .NET 11 runtime, LatestMajor quietly runs on .NET 10 and every test passes.
