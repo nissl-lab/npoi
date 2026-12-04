@@ -59,7 +59,7 @@ namespace NPOI.SS.Formula.Eval
                 return ErrorEval.VALUE_INVALID;
             }
 
-            return ArrayFunction.EvaluateOneArrayArg(args[0], srcRowIndex, srcColumnIndex,
+            return ArrayFunction._evaluateOneArrayArg(args[0], srcRowIndex, srcColumnIndex,
                 valA => Evaluate(srcRowIndex, srcColumnIndex, valA));
         }
     }

@@ -57,7 +57,7 @@ namespace NPOI.SS.Formula.Functions
                 return ErrorEval.VALUE_INVALID;
             }
 
-            return ArrayFunction.EvaluateOneArrayArg(args[0], srcRowIndex, srcColumnIndex,
+            return ArrayFunction._evaluateOneArrayArg(args[0], srcRowIndex, srcColumnIndex,
                 valA => BoolEval.ValueOf(Evaluate(valA)));
         }
 

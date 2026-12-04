@@ -21,7 +21,7 @@ namespace NPOI.SS.Formula.Eval
                 return ErrorEval.VALUE_INVALID;
             }
             
-            return ArrayFunction.EvaluateTwoArrayArgs(args[0], args[1], srcRowIndex, srcColumnIndex,
+            return ArrayFunction._evaluateTwoArrayArgs(args[0], args[1], srcRowIndex, srcColumnIndex,
                 (vA, vB) => {
                 try
                 {
