@@ -20,6 +20,7 @@
  */
 namespace NPOI.SS.Formula.Functions
 {
+    using NPOI.Util;
     using ExtendedNumerics;
     using System;
 
@@ -67,12 +68,12 @@ namespace NPOI.SS.Formula.Functions
             {
                 if(p >= 0)
                 {
-                    retval = (double) Math.Round((decimal) n, p, MidpointRounding.AwayFromZero);
+                    retval = DecimalConversion.ToDouble(Math.Round(DecimalConversion.ToDecimal(n), p, MidpointRounding.AwayFromZero));
                 }
                 else
                 {
                     int temp = (int)Math.Pow(10, Math.Abs(p));
-                    retval = (double) (Math.Round((decimal) (n) / temp, MidpointRounding.AwayFromZero) * temp);
+                    retval = DecimalConversion.ToDouble(Math.Round(DecimalConversion.ToDecimal(n) / temp, MidpointRounding.AwayFromZero) * temp);
                 }
             }
 
@@ -119,7 +120,7 @@ namespace NPOI.SS.Formula.Functions
                 if(p != 0)
                 {
                     double temp = Math.Pow(10, p);
-                    double nat = (double)((decimal)Math.Abs(n * temp));
+                    double nat = DecimalConversion.ToDouble(DecimalConversion.ToDecimal(Math.Abs(n * temp)));
 
                     retval = Sign(n) *
                         ((nat == (long) nat)
