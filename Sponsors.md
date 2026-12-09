@@ -170,15 +170,30 @@ directly.
    </td>      
      <td align="center">
      <a href="https://github.com/SelectViewData"> 
-     <img width="200" height="200" alt="image" src="https://github.com/user-attachments/assets/07050446-7ff8-4224-8dd8-aa3c976a8f6c" />
+     <img width="180" height="180" alt="image" src="https://github.com/user-attachments/assets/07050446-7ff8-4224-8dd8-aa3c976a8f6c" />
      </a>
     <br/>
      SelectView Data Solutions
    </td>  
+     <td align="center">
+     <a href="https://github.com/InterfaceTechnologies"> 
+       <img width="180" height="180" alt="image" src="https://github.com/user-attachments/assets/b8c23b1a-e54e-4de6-9cd7-3e270f2a10be" />
+     </a>
+    <br/>
+      Interface Technologies, Inc.
+   </td>  
+   <td align="center">
+     <a href="https://github.com/alimdevelop"> 
+      <img width="200" height="200" alt="image" src="https://github.com/user-attachments/assets/980c3dc4-c40a-403e-9c28-9d8774ba2d94" />
+     </a>
+    <br/>
+      Alim Co., Ltd.
+   </td>  
+   
    </tr>
 </table>
 
-## Individual Sponsors
+## Other Sponsors (Individual/Other)
 
 [@kenjiuno](https://github.com/kenjiuno)
 
@@ -190,7 +205,21 @@ directly.
 
 [@maelstraggiotti](https://github.com/maelstraggiotti)
 
-Thank you to all individual sponsors supporting NPOI through GitHub Sponsors
+[@michael-safely](https://github.com/michael-safely)
+
+[@olsencjoSJI](https://github.com/olsencjoSJI)
+
+[@rsocol](https://github.com/rsocol)
+
+[@ebps-logistics](https://github.com/ebps-logistics)
+
+[@douglasrank](https://github.com/douglasrank)
+
+[@AxabeeSpZoo](https://github.com/AxabeeSpZoo)
+
+[@sysadminfondaction](https://github.com/sysadminfondaction)
+
+Thank you to all sponsors supporting NPOI through GitHub Sponsors
 and other approved channels.
 
 ## Recognition Policy
