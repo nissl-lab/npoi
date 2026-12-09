@@ -189,7 +189,15 @@ directly.
     <br/>
       Alim Co., Ltd.
    </td>  
-   
+   </tr>
+   <tr>
+   <td align="center">
+     <a href="https://github.com/pld-de"> 
+       <img width="200" height="200" alt="image" src="https://github.com/user-attachments/assets/e35531a5-53fd-4e5a-a1f1-efadf8a61098" />
+     </a>
+    <br/>
+      Project Lions Development GmbH
+   </td>  
    </tr>
 </table>
 
@@ -213,11 +221,9 @@ directly.
 
 [@ebps-logistics](https://github.com/ebps-logistics)
 
-[@douglasrank](https://github.com/douglasrank)
+[@Windber-Research-Institute](https://github.com/Windber-Research-Institute)
 
-[@AxabeeSpZoo](https://github.com/AxabeeSpZoo)
-
-[@sysadminfondaction](https://github.com/sysadminfondaction)
+[@Gogich2000](https://github.com/Gogich2000)
 
 Thank you to all sponsors supporting NPOI through GitHub Sponsors
 and other approved channels.
