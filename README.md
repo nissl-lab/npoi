@@ -23,6 +23,10 @@ This project is the .NET version of Apache POI project. With NPOI, you can read/
 Documentation
 ============
 
+AI agents can start with [llms.txt](llms.txt) for the documentation index,
+then read [llms-full.txt](llms-full.txt) for the detailed usage guide and C# examples.
+For repository contributions, see [AGENTS.md](AGENTS.md).
+
 [NPOI Official Tutorials](https://www.youtube.com/@codingwithtonyqus)
 
 [Getting Started with NPOI](https://github.com/nissl-lab/npoi/wiki/Getting-Started-with-NPOI)
