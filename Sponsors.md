@@ -225,6 +225,8 @@ directly.
 
 [@Gogich2000](https://github.com/Gogich2000)
 
+[@JacquesSeegers](https://github.com/JacquesSeegers)
+
 Thank you to all sponsors supporting NPOI through GitHub Sponsors
 and other approved channels.
 
