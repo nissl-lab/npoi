@@ -75,10 +75,19 @@ namespace TestCases.SS.Formula.Atp
                 new StringEval("Cucumber") }, EC));
         }
         [Test]
-        public void TestFailWhenStartDateAfterEndDate()
+        public void TestReturnNegativeNetworkdaysWhenStartDateAfterEndDate()
         {
-            ClassicAssert.AreEqual(ErrorEval.NAME_INVALID, NetworkdaysFunction.instance.Evaluate(new ValueEval[]{ new StringEval(END_DATE),
-                new StringEval(STARTING_DATE) }, EC));
+            ClassicAssert.AreEqual(-108, (int)((NumericValueEval)NetworkdaysFunction.instance.Evaluate(new ValueEval[]{
+                new StringEval(END_DATE), new StringEval(STARTING_DATE) }, EC)).NumberValue);
+            ClassicAssert.AreEqual(-23, (int)((NumericValueEval)NetworkdaysFunction.instance.Evaluate(new ValueEval[]{
+                new StringEval("2024/01/31"), new StringEval("2024/01/01") }, EC)).NumberValue);
+        }
+        [Test]
+        public void TestReturnNegativeNetworkdaysWithHolidaysWhenStartDateAfterEndDate()
+        {
+            ClassicAssert.AreEqual(-105, (int)((NumericValueEval)NetworkdaysFunction.instance.Evaluate(new ValueEval[]{
+                new StringEval(END_DATE), new StringEval(STARTING_DATE),
+                new MockAreaEval(new string[]{FIRST_HOLIDAY, SECOND_HOLIDAY, THIRD_HOLIDAY}) }, EC)).NumberValue);
         }
         [Test]
         public void TestReturnNetworkdays()
