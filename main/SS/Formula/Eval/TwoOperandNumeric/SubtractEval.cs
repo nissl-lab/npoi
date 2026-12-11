@@ -17,7 +17,6 @@
 
 namespace NPOI.SS.Formula.Eval
 {
-    using NPOI.Util;
     /**
      * @author Amol S. Deshmukh &lt; amolweb at ya hoo dot com &gt;
      *  
@@ -29,9 +28,7 @@ namespace NPOI.SS.Formula.Eval
         {
             long bits = System.BitConverter.DoubleToInt64Bits(d0);
             bool negativeZero = bits == unchecked((long)0x8000000000000000L);
-            decimal dec0 = DecimalConversion.ToDecimal(d0);
-            decimal dec1 = DecimalConversion.ToDecimal(d1);
-            double result = DecimalConversion.ToDouble(dec0 - dec1);
+            double result = EvaluateWithDecimal(d0, d1, d0 - d1, static (left, right) => left - right);
             if (result == 0.0 && negativeZero)
             {
                 return -0.0;

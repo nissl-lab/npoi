@@ -17,7 +17,6 @@
 
 namespace NPOI.SS.Formula.Eval
 {
-    using NPOI.Util;
     /**
      * @author Amol S. Deshmukh &lt; amolweb at ya hoo dot com &gt;
      *  
@@ -26,18 +25,7 @@ namespace NPOI.SS.Formula.Eval
     {
         public override double Evaluate(double d0, double d1)
         {
-            try
-            {
-                decimal dec0 = DecimalConversion.ToDecimal(d0);
-                decimal dec1 = DecimalConversion.ToDecimal(d1);
-
-                return DecimalConversion.ToDouble(dec0 * dec1);
-            }
-            catch (System.OverflowException)
-            {
-                // Values too large for decimal — fall back to double arithmetic (matches Excel behavior)
-                return d0 * d1;
-            }
+            return EvaluateWithDecimal(d0, d1, d0 * d1, static (left, right) => left * right, preserveOperandPrecision: true);
         }
     }
 }

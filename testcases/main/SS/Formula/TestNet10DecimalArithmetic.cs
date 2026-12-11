@@ -67,6 +67,25 @@ namespace TestCases.SS.Formula
             Assert.That(formatter.FormatRawCellContents(value, 0, "General"), Is.EqualTo(expected));
         }
 
+        [TestCase("1E+29+1", 1e29)]
+        [TestCase("7E+28+7E+28", 1.4e29)]
+        [TestCase("1E+29-1", 1e29)]
+        [TestCase("1E+30/2", 5e29)]
+        [TestCase("1E+29*2", 2e29)]
+        [TestCase("1E-30*1E+5", 1e-25)]
+        [TestCase("1E-20/1E+10", 1e-30)]
+        [TestCase("1/1E-30", 1e30)]
+        [TestCase("INT((1/3)*3)", 1)]
+        [TestCase("ROUNDDOWN(4.8-4,2)", 0.8)]
+        [TestCase("IFERROR(1E+300*1E+300,42)", 42)]
+        [TestCase("IFERROR(1/0,42)", 42)]
+        public void Formula_HandlesValuesBeyondDecimalRangeOrPrecision(string formula, double expected)
+        {
+            CellValue result = Evaluate(formula);
+            Assert.That(result.CellType, Is.EqualTo(CellType.Numeric));
+            Assert.That(result.NumberValue, Is.EqualTo(expected).Within(1e-12).Percent);
+        }
+
         private static CellValue Evaluate(string formula)
         {
             using var workbook = new HSSFWorkbook();
