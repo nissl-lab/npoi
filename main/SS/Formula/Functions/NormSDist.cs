@@ -17,10 +17,6 @@ namespace NPOI.SS.Formula.Functions
                 {
                     return ErrorEval.VALUE_INVALID;
                 }
-                else if (xval < 0)
-                {
-                    return ErrorEval.NUM_ERROR;
-                }
 
                 return new NumberEval(NormDist.probability(xval, 0, 1, true));
             }

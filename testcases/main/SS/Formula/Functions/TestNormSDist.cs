@@ -22,6 +22,16 @@ namespace TestCases.SS.Formula.Functions
         }
 
         [Test]
+        public void TestNegative()
+        {
+            System.Threading.Thread.CurrentThread.CurrentCulture = System.Globalization.CultureInfo.CreateSpecificCulture("en-US");
+            confirmValue("-1", 0.158655253931457);
+            confirmValue("-0.5", 0.308537538725987);
+            confirmValue("-1.333333", 1 - 0.908788726);
+            confirmValue("0", 0.5);
+        }
+
+        [Test]
         public void TestInvalid()
         {
             confirmInvalidError("A1");
@@ -37,6 +47,7 @@ namespace TestCases.SS.Formula.Functions
             ICell cell = row.CreateCell(0);
             SS.Util.Utils.AssertDouble(fe, cell, "NORMSDIST(1.333333)", 0.908788726, 0.000001);
             SS.Util.Utils.AssertDouble(fe, cell, "NORM.S.DIST(1.333333)", 0.908788726, 0.000001);
+            SS.Util.Utils.AssertDouble(fe, cell, "NORMSDIST(-1.333333)", 0.091211274, 0.000001);
         }
         private static ValueEval invokeValue(String number1)
         {
