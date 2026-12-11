@@ -62,6 +62,15 @@ namespace TestCases.SS.Formula.Functions
             ConfirmTrim(new StringEval(""), "");
             ConfirmTrim(new StringEval("   "), "");
         }
+        [Test]
+        public void TestInnerSpaces()
+        {
+            ConfirmTrim(new StringEval("  First Quarter   Earnings  "), "First Quarter Earnings");
+            ConfirmTrim(new StringEval("H  I"), "H I");
+            ConfirmTrim(new StringEval("a \t b"), "a \t b");
+            ConfirmTrim(new StringEval("\ta  b\n"), "\ta b\n");
+            ConfirmTrim(new StringEval("a  b"), "a  b");
+        }
 
         /**
          * Valid cases where text arg is not exactly a string
