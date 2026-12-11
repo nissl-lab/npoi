@@ -48,6 +48,41 @@ namespace TestCases.SS.Formula.Functions
             SS.Util.Utils.AssertDouble(fe, cell, "NORMSDIST(1.333333)", 0.908788726, 0.000001);
             SS.Util.Utils.AssertDouble(fe, cell, "NORM.S.DIST(1.333333)", 0.908788726, 0.000001);
             SS.Util.Utils.AssertDouble(fe, cell, "NORMSDIST(-1.333333)", 0.091211274, 0.000001);
+            SS.Util.Utils.AssertDouble(fe, cell, "NORM.S.DIST(1.333333,TRUE)", 0.908788726, 0.000001);
+            SS.Util.Utils.AssertDouble(fe, cell, "NORM.S.DIST(1.333333,FALSE)", 0.164010148, 0.000001);
+        }
+
+        [Test]
+        public void TestCumulativeArgument()
+        {
+            System.Threading.Thread.CurrentThread.CurrentCulture = System.Globalization.CultureInfo.CreateSpecificCulture("en-US");
+            confirmValue("1", BoolEval.TRUE, 0.841344746068543);
+            confirmValue("-1", BoolEval.TRUE, 0.158655253931457);
+            confirmValue("0", BoolEval.FALSE, 0.398942280401433);
+            confirmValue("1.333333", BoolEval.FALSE, 0.164010148);
+            confirmValue("1", new NumberEval(0), 0.241970724519143);
+        }
+
+        [Test]
+        public void TestInvalidCumulativeArgument()
+        {
+            ValueEval[] args = new ValueEval[] { new StringEval("1"), new StringEval("abc") };
+            ClassicAssert.AreEqual(ErrorEval.VALUE_INVALID, NormSDist.instance.Evaluate(args, ec));
+        }
+
+        [Test]
+        public void TestTooManyArguments()
+        {
+            ValueEval[] args = new ValueEval[] { new StringEval("1"), BoolEval.TRUE, BoolEval.TRUE };
+            ClassicAssert.AreEqual(ErrorEval.VALUE_INVALID, NormSDist.instance.Evaluate(args, ec));
+        }
+
+        private static void confirmValue(String number1, ValueEval cumulative, double expected)
+        {
+            ValueEval[] args = new ValueEval[] { new StringEval(number1), cumulative };
+            ValueEval result = NormSDist.instance.Evaluate(args, ec);
+            ClassicAssert.IsTrue(result is NumberEval);
+            ClassicAssert.AreEqual(expected, ((NumberEval)result).NumberValue, 0.0000001);
         }
         private static ValueEval invokeValue(String number1)
         {
