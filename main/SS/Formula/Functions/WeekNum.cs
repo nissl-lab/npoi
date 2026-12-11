@@ -132,9 +132,16 @@ namespace NPOI.SS.Formula.Functions
             }
             else
             {
-                weekOfYear = cal.GetWeekOfYear(dt, CalendarWeekRule.FirstFourDayWeek, DayOfWeek.Monday);
+                weekOfYear = GetIsoWeekOfYear(dt);
             }
             return weekOfYear;
+        }
+
+        private static int GetIsoWeekOfYear(DateTime dt)
+        {
+            int daysSinceMonday = ((int)dt.DayOfWeek + 6) % 7;
+            DateTime thursday = dt.Date.AddDays(3 - daysSinceMonday);
+            return ((thursday.DayOfYear - 1) / 7) + 1;
         }
 
         public ValueEval Evaluate(ValueEval[] args, OperationEvaluationContext ec)
