@@ -1,5 +1,6 @@
 ﻿using System;
 using NPOI.SS.Formula.Functions;
+using NPOI.Util;
 
 namespace NPOI.SS.Formula.Eval
 {
@@ -68,6 +69,39 @@ namespace NPOI.SS.Formula.Eval
             catch (EvaluationException e)
             {
                 return e.GetErrorEval();
+            }
+        }
+
+        internal static double EvaluateWithDecimal(double left, double right, double doubleResult,
+            Func<decimal, decimal, decimal> operation, bool preserveOperandPrecision = false)
+        {
+            try
+            {
+                decimal decimalLeft = DecimalConversion.ToDecimal(left);
+                decimal decimalRight = DecimalConversion.ToDecimal(right);
+                if ((decimalLeft == 0m && left != 0.0) || (decimalRight == 0m && right != 0.0))
+                {
+                    return doubleResult;
+                }
+
+                // Multiplication must retain precision in values such as the result of 1/3.
+                if (preserveOperandPrecision &&
+                    (DecimalConversion.ToDouble(decimalLeft) != left || DecimalConversion.ToDouble(decimalRight) != right))
+                {
+                    return doubleResult;
+                }
+
+                decimal result = operation(decimalLeft, decimalRight);
+                if (result == 0m && doubleResult != 0.0 && Math.Abs(doubleResult) < 1e-28)
+                {
+                    return doubleResult;
+                }
+
+                return DecimalConversion.ToDouble(result);
+            }
+            catch (OverflowException)
+            {
+                return doubleResult;
             }
         }
 

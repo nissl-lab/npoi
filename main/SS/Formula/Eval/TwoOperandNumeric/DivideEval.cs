@@ -17,7 +17,6 @@
 
 namespace NPOI.SS.Formula.Eval
 {
-    using NPOI.Util;
     /**
      * @author Amol S. Deshmukh &lt; amolweb at ya hoo dot com &gt;
      *  
@@ -30,9 +29,7 @@ namespace NPOI.SS.Formula.Eval
             {
                 throw new EvaluationException(ErrorEval.DIV_ZERO);
             }
-            decimal dec0 = DecimalConversion.ToDecimal(d0);
-            decimal dec1 = DecimalConversion.ToDecimal(d1);
-            return DecimalConversion.ToDouble(dec0 / dec1);
+            return EvaluateWithDecimal(d0, d1, d0 / d1, static (left, right) => left / right);
         }
     }
 }
