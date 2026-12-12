@@ -198,6 +198,13 @@ directly.
     <br/>
       Project Lions Development GmbH
    </td>  
+    <td align="center">
+     <a href="https://github.com/Regnology"> 
+       <img width="200" height="200" alt="image" src="https://github.com/user-attachments/assets/4505279d-3a00-463b-b017-fef66bf1ac08" />
+     </a>
+    <br/>
+      Regnology Germany GmbH
+   </td>  
    </tr>
 </table>
 
