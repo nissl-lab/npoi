@@ -81,6 +81,11 @@ namespace NPOI.SS.Formula.Functions
         // http://doc.optadata.com/en/dokumentation/application/expression/functions/financial.html
         static public double IPMT(double r, int per, int nper, double pv, double fv, int type)
         {
+            if (per == 1 && type == 1)
+            {
+                // the first payment is made at the start of the first period, before any interest accrues
+                return 0;
+            }
             double ipmt = FV(r, per - 1, PMT(r, nper, pv, fv, type), pv, type) * r;
             if (type == 1) ipmt /= (1 + r);
             return ipmt;

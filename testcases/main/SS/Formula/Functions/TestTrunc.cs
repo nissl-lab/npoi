@@ -68,6 +68,22 @@ namespace TestCases.SS.Formula.Functions
             ValueEval result = NumericFunction.TRUNC.Evaluate(args, -1, (short) -1);
             ClassicAssert.AreEqual((new NumberEval(-8)).NumberValue, ((NumberEval) result).NumberValue, "TRUNC");
         }
+
+        [Test]
+        public void TestFractionalNumDigits()
+        {
+            ValueEval[] args = { new NumberEval(1d / 3), new NumberEval(2.9) };
+            ValueEval result = NumericFunction.TRUNC.Evaluate(args, -1, (short)-1);
+            ClassicAssert.AreEqual(0.33, ((NumberEval)result).NumberValue, "TRUNC");
+
+            args = new ValueEval[] { new NumberEval(1.2345), new NumberEval(-0.5) };
+            result = NumericFunction.TRUNC.Evaluate(args, -1, (short)-1);
+            ClassicAssert.AreEqual(1d, ((NumberEval)result).NumberValue, "TRUNC");
+
+            args = new ValueEval[] { new NumberEval(-8.95), new NumberEval(1.7) };
+            result = NumericFunction.TRUNC.Evaluate(args, -1, (short)-1);
+            ClassicAssert.AreEqual(-8.9, ((NumberEval)result).NumberValue, "TRUNC");
+        }
     }
 
 }

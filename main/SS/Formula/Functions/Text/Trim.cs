@@ -17,12 +17,13 @@
 namespace NPOI.SS.Formula.Functions
 {
     using System;
+    using System.Text.RegularExpressions;
     using NPOI.SS.Formula.Eval;
 
     /**
      * An implementation of the TRIM function:
      * Removes leading and trailing spaces from value if Evaluated operand
-     *  value Is string.
+     *  value Is string, and reduces each run of inner spaces to one space.
      * @author Manda Wilson &lt; wilson at c bio dot msk cc dot org &gt;
      */
     public class Trim : SingleArgTextFunc
@@ -30,7 +31,7 @@ namespace NPOI.SS.Formula.Functions
 
         public override ValueEval Evaluate(String arg)
         {
-            return new StringEval(arg.Trim());
+            return new StringEval(Regex.Replace(arg.Trim(' '), " {2,}", " "));
         }
     }
 }
