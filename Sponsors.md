@@ -204,7 +204,14 @@ directly.
      </a>
     <br/>
       Regnology Germany GmbH
-   </td>  
+   </td>
+    <td align="center">
+     <a href="https://github.com/equinlimited"> 
+       <img width="200" height="200" alt="image" src="https://github.com/user-attachments/assets/22d72580-7146-42b0-921e-e22d245b1bf8" />
+     </a>
+    <br/>
+      Equin Limited
+   </td>
    </tr>
 </table>
 
