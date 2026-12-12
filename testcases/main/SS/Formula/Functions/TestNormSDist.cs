@@ -53,6 +53,28 @@ namespace TestCases.SS.Formula.Functions
         }
 
         [Test]
+        public void TestCumulativeArgumentFromCell()
+        {
+            System.Threading.Thread.CurrentThread.CurrentCulture = System.Globalization.CultureInfo.CreateSpecificCulture("en-US");
+            HSSFWorkbook wb = new HSSFWorkbook();
+            ISheet sheet = wb.CreateSheet();
+            IRow row = sheet.CreateRow(0);
+            row.CreateCell(1).SetCellValue(true);
+            row.CreateCell(2).SetCellValue(false);
+            row.CreateCell(3).SetCellValue(0);
+            row.CreateCell(5).SetCellValue("abc");
+            HSSFFormulaEvaluator fe = new HSSFFormulaEvaluator(wb);
+            ICell cell = row.CreateCell(0);
+            SS.Util.Utils.AssertDouble(fe, cell, "NORM.S.DIST(1,B1)", 0.841344746068543, 0.000000001);
+            SS.Util.Utils.AssertDouble(fe, cell, "NORM.S.DIST(1,B1:B1)", 0.841344746068543, 0.000000001);
+            SS.Util.Utils.AssertDouble(fe, cell, "NORM.S.DIST(1,C1)", 0.241970724519143, 0.000000001);
+            SS.Util.Utils.AssertDouble(fe, cell, "NORM.S.DIST(1,D1)", 0.241970724519143, 0.000000001);
+            SS.Util.Utils.AssertDouble(fe, cell, "NORM.S.DIST(1,E1)", 0.241970724519143, 0.000000001);
+            SS.Util.Utils.AssertDouble(fe, cell, "NORM.S.DIST(1,)", 0.241970724519143, 0.000000001);
+            SS.Util.Utils.AssertError(fe, cell, "NORM.S.DIST(1,F1)", FormulaError.VALUE);
+        }
+
+        [Test]
         public void TestCumulativeArgument()
         {
             System.Threading.Thread.CurrentThread.CurrentCulture = System.Globalization.CultureInfo.CreateSpecificCulture("en-US");

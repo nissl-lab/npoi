@@ -55,6 +55,29 @@ namespace TestCases.SS.Formula.Functions
             SS.Util.Utils.AssertDouble(fe, cell, "NORM.DIST(A2,A3,A4,TRUE)", 0.908788780274132, 0.00000000000001);
         }
 
+        [Test]
+        public void TestCumulativeArgumentFromCell()
+        {
+            System.Threading.Thread.CurrentThread.CurrentCulture = System.Globalization.CultureInfo.CreateSpecificCulture("en-US");
+            HSSFWorkbook wb = new HSSFWorkbook();
+            ISheet sheet = wb.CreateSheet();
+            IRow row = sheet.CreateRow(0);
+            row.CreateCell(1).SetCellValue(true);
+            row.CreateCell(2).SetCellValue(false);
+            row.CreateCell(3).SetCellValue(0);
+            row.CreateCell(5).SetCellValue("abc");
+            HSSFFormulaEvaluator fe = new HSSFFormulaEvaluator(wb);
+            ICell cell = row.CreateCell(0);
+            SS.Util.Utils.AssertDouble(fe, cell, "NORMDIST(42,40,1.5,B1)", 0.908788780274132, 0.00000000000001);
+            SS.Util.Utils.AssertDouble(fe, cell, "NORM.DIST(42,40,1.5,B1)", 0.908788780274132, 0.00000000000001);
+            SS.Util.Utils.AssertDouble(fe, cell, "NORM.DIST(42,40,1.5,B1:B1)", 0.908788780274132, 0.00000000000001);
+            SS.Util.Utils.AssertDouble(fe, cell, "NORMDIST(42,40,1.5,C1)", 0.109340049783996, 0.00000000000001);
+            SS.Util.Utils.AssertDouble(fe, cell, "NORM.DIST(42,40,1.5,D1)", 0.109340049783996, 0.00000000000001);
+            SS.Util.Utils.AssertDouble(fe, cell, "NORMDIST(42,40,1.5,E1)", 0.109340049783996, 0.00000000000001);
+            SS.Util.Utils.AssertDouble(fe, cell, "NORM.DIST(42,40,1.5,)", 0.109340049783996, 0.00000000000001);
+            SS.Util.Utils.AssertError(fe, cell, "NORM.DIST(42,40,1.5,F1)", FormulaError.VALUE);
+        }
+
         private static ValueEval invokeValue(String number1, String number2, String number3, bool cumulative)
         {
             ValueEval[] args = new ValueEval[] { new StringEval(number1), new StringEval(number2), new StringEval(number3), BoolEval.ValueOf(cumulative) };

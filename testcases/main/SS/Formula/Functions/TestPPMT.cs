@@ -79,6 +79,20 @@ namespace TestCases.SS.Formula.Functions
         }
 
         [Test]
+        public void TestOptionalArgumentsInFormula()
+        {
+            HSSFWorkbook wb = new HSSFWorkbook();
+            IRow row = wb.CreateSheet().CreateRow(0);
+            row.CreateCell(2).SetCellValue(1);
+            row.CreateCell(3).SetCellValue(2000);
+            HSSFFormulaEvaluator fe = new HSSFFormulaEvaluator(wb);
+            ICell cell = row.CreateCell(0);
+            SS.Util.Utils.AssertDouble(fe, cell, "PPMT(0.08,10,24,10000,,1)", -277.2316162045156, 1e-9);
+            SS.Util.Utils.AssertDouble(fe, cell, "PPMT(0.08,10,24,10000,B1,C1)", -277.2316162045156, 1e-9);
+            SS.Util.Utils.AssertDouble(fe, cell, "PPMT(0.08,10,24,10000,D1)", -359.2921746010529, 1e-9);
+        }
+
+        [Test]
         public void TestWrongNumberOfArguments()
         {
             ValueEval[] three = { new NumberEval(0.08), new NumberEval(10), new NumberEval(24) };
