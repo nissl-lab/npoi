@@ -1832,11 +1832,11 @@ namespace NPOI.XSSF.UserModel
                         XSSFRow row = (XSSFRow) GetRow(i);
                         if(row != null)
                         {
-                            for(int j = cell.ColumnIndex; j <= ref1.LastColumn; j++)
+                            int firstColumn = i == cell.RowIndex ? cell.ColumnIndex + 1 : ref1.FirstColumn;
+                            for(int j = firstColumn; j <= ref1.LastColumn; j++)
                             {
                                 XSSFCell nextCell = (XSSFCell) row.GetCell(j);
                                 if(nextCell != null
-                                   && nextCell != cell
                                    && nextCell.CellType == CellType.Formula)
                                 {
                                     CT_CellFormula nextF = nextCell.GetCTCell().f;
@@ -1845,11 +1845,11 @@ namespace NPOI.XSSF.UserModel
                                     {
                                         nextF.Value = nextCell.GetCellFormula(evalWb);
                                         CellRangeAddress nextRef = new CellRangeAddress(
-                                            nextCell.RowIndex, ref1.LastRow,
-                                            nextCell.ColumnIndex, ref1.LastColumn);
+                                            i, ref1.LastRow,
+                                            i == ref1.LastRow ? j : ref1.FirstColumn, ref1.LastColumn);
                                         nextF.@ref = nextRef.FormatAsString();
 
-                                        sharedFormulas[(int) nextF.si] = nextF;
+                                        OnReadCell(nextCell);
                                         breakit = true;
                                         break;
                                     }
@@ -5534,6 +5534,15 @@ namespace NPOI.XSSF.UserModel
                 // by the data later
                 if(ShouldRemoveAtIndex(startRow, endRow, n, rownum))
                 {
+                    foreach(ICell cell in row)
+                    {
+                        // the support for deleting cells that are part of array formulas is not implemented yet
+                        if(!cell.IsPartOfArrayFormulaGroup)
+                        {
+                            cell.SetBlank();
+                        }
+                    }
+
                     // remove row from worksheet.GetSheetData row array
                     //int idx = _rows.headMap(row.getRowNum()).size();
                     int idx = _rows.IndexOfValue(row);

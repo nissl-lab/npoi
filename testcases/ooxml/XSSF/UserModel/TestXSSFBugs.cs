@@ -3733,5 +3733,98 @@ namespace TestCases.XSSF.UserModel
                 }
             }
         }
+
+        [Test]
+        public void Test65306()
+        {
+            using (XSSFWorkbook wb1 = XSSFTestDataSamples.OpenSampleWorkbook("bug65306.xlsx"))
+            {
+                XSSFSheet sheet = (XSSFSheet)wb1.GetSheetAt(0);
+                ClassicAssert.IsNotNull(sheet);
+                ICell a1 = sheet.GetRow(0).GetCell(0);
+                ICell b1 = sheet.GetRow(0).GetCell(1);
+                ICell a2 = sheet.GetRow(1).GetCell(0);
+                ICell b2 = sheet.GetRow(1).GetCell(1);
+                ClassicAssert.AreEqual(1.0, a1.NumericCellValue);
+                ClassicAssert.AreEqual(2.0, a2.NumericCellValue);
+                ClassicAssert.AreEqual("$A$1+3*$A$2", b1.CellFormula);
+                ClassicAssert.AreEqual("$A$1+3*$A$2", b2.CellFormula);
+                sheet.ShiftRows(1, 1, -1);
+                ClassicAssert.IsNull(sheet.GetRow(1), "row 2 was removed?");
+                a1 = sheet.GetRow(0).GetCell(0);
+                b1 = sheet.GetRow(0).GetCell(1);
+                ClassicAssert.AreEqual(2.0, a1.NumericCellValue);
+                ClassicAssert.AreEqual("#REF!+3*$A$1", b1.CellFormula);
+
+                using (XSSFWorkbook wb2 = XSSFTestDataSamples.WriteOutAndReadBack(wb1))
+                {
+                    ClassicAssert.AreEqual("#REF!+3*$A$1", wb2.GetSheetAt(0).GetRow(0).GetCell(1).CellFormula);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Blanking the first row of shared formula H2:J17 (si=0) moves the master to H3, the first cell of
+        /// the next row. Like Excel, the new master keeps the ref of the whole remaining range.
+        /// </summary>
+        [Test]
+        public void TestSharedFormulaMasterMovesToNextRowBug67442()
+        {
+            using (XSSFWorkbook wb = XSSFTestDataSamples.OpenSampleWorkbook("testSharedFormulasRangeSetBlankBug.xlsx"))
+            {
+                XSSFSheet sheet = (XSSFSheet)wb.GetSheetAt(0);
+                Dictionary<string, string> formulas = FormulasOf(sheet);
+                Dictionary<string, string> values = new Dictionary<string, string>();
+                foreach (string address in formulas.Keys)
+                {
+                    CellReference cellRef = new CellReference(address);
+                    values[address] = sheet.GetRow(cellRef.Row).GetCell(cellRef.Col).StringCellValue;
+                }
+
+                IRow row2 = sheet.GetRow(1);
+                ClassicAssert.AreEqual("H2:J17", ((XSSFCell)row2.GetCell(7)).GetCTCell().f.@ref);
+                row2.GetCell(7).SetBlank();
+                row2.GetCell(8).SetBlank();
+                row2.GetCell(9).SetBlank();
+
+                CT_CellFormula master = ((XSSFCell)sheet.GetRow(2).GetCell(7)).GetCTCell().f;
+                ClassicAssert.AreEqual(ST_CellFormulaType.shared, master.t);
+                ClassicAssert.AreEqual(0, master.si);
+                ClassicAssert.AreEqual("H3:J17", master.@ref);
+                ClassicAssert.AreEqual("CONCATENATE(B3,$E3,\" \",$F$24)", master.Value);
+                formulas.Remove("H2");
+                formulas.Remove("I2");
+                formulas.Remove("J2");
+                ClassicAssert.AreEqual(formulas, FormulasOf(sheet));
+
+                using (XSSFWorkbook wb2 = XSSFTestDataSamples.WriteOutAndReadBack(wb))
+                {
+                    XSSFSheet sheet2 = (XSSFSheet)wb2.GetSheetAt(0);
+                    ClassicAssert.AreEqual(formulas, FormulasOf(sheet2));
+                    wb2.GetCreationHelper().CreateFormulaEvaluator().EvaluateAll();
+                    foreach (string address in formulas.Keys)
+                    {
+                        CellReference cellRef = new CellReference(address);
+                        ClassicAssert.AreEqual(values[address], sheet2.GetRow(cellRef.Row).GetCell(cellRef.Col).StringCellValue, address);
+                    }
+                }
+            }
+        }
+
+        private static Dictionary<string, string> FormulasOf(XSSFSheet sheet)
+        {
+            Dictionary<string, string> formulas = new Dictionary<string, string>();
+            foreach (IRow row in sheet)
+            {
+                foreach (ICell cell in row)
+                {
+                    if (cell.CellType == CellType.Formula)
+                    {
+                        formulas[cell.Address.FormatAsString()] = cell.CellFormula;
+                    }
+                }
+            }
+            return formulas;
+        }
     }
 }
