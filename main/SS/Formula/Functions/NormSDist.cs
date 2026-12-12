@@ -17,13 +17,8 @@ namespace NPOI.SS.Formula.Functions
         {
             try
             {
-                ValueEval cumulativeEval = OperandResolver.GetSingleValue(arg2, srcRowIndex, srcColumnIndex);
-                bool? cumulative = OperandResolver.CoerceValueToBoolean(cumulativeEval, false);
-                if (cumulative == null)
-                {
-                    return ErrorEval.VALUE_INVALID;
-                }
-                return Evaluate(srcRowIndex, srcColumnIndex, arg1, cumulative.Value);
+                bool cumulative = NormDist.EvaluateCumulative(arg2, srcRowIndex, srcColumnIndex);
+                return Evaluate(srcRowIndex, srcColumnIndex, arg1, cumulative);
             }
             catch (EvaluationException e)
             {
