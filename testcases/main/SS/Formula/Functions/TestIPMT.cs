@@ -20,6 +20,8 @@
 namespace TestCases.SS.Formula.Functions
 {
     using NPOI.HSSF.UserModel;
+    using NPOI.SS.Formula.Eval;
+    using NPOI.SS.Formula.Functions;
     using NPOI.SS.UserModel;
     using NUnit.Framework;using NUnit.Framework.Legacy;
     using TestCases.HSSF;
@@ -52,6 +54,51 @@ namespace TestCases.SS.Formula.Functions
             fe.Evaluate(ex1cell2);
             ClassicAssert.AreEqual(-292.45, ex1cell2.NumericCellValue, 0.1);
 
+        }
+
+        [Test]
+        public void TestFutureValueAndType()
+        {
+            ConfirmValue(-412.0850242655112, 0.05 / 12, 10, 360, 100000);
+            ConfirmValue(-412.0850242655112, 0.05 / 12, 10, 360, 100000, 0);
+            ConfirmValue(-410.37512789926427, 0.05 / 12, 10, 360, 100000, 0, 1);
+            ConfirmValue(-620.4433646415396, 0.08, 10, 24, 10000, 2000);
+            ConfirmValue(-574.4845968903148, 0.08, 10, 24, 10000, 2000, 1);
+            ConfirmValue(-574.4845968903148, 0.08, 10, 24, 10000, 2000, 2);
+            ConfirmValue(0, 0.08, 1, 24, 10000, 2000, 1);
+            ConfirmValue(-800, 0.08, 1, 24, 10000, 2000, 0);
+        }
+
+        [Test]
+        public void TestMissingOptionalArguments()
+        {
+            ValueEval[] args = { new NumberEval(0.05 / 12), new NumberEval(10), new NumberEval(360),
+                new NumberEval(100000), MissingArgEval.instance, new NumberEval(1) };
+            ValueEval result = new IPMT().Evaluate(args, 0, 0);
+            ClassicAssert.IsInstanceOf<NumberEval>(result);
+            ClassicAssert.AreEqual(-410.37512789926427, ((NumberEval)result).NumberValue, 1e-9);
+        }
+
+        [Test]
+        public void TestWrongNumberOfArguments()
+        {
+            ValueEval[] three = { new NumberEval(0.08), new NumberEval(10), new NumberEval(24) };
+            ClassicAssert.AreEqual(ErrorEval.VALUE_INVALID, new IPMT().Evaluate(three, 0, 0));
+            ValueEval[] seven = { new NumberEval(0.08), new NumberEval(10), new NumberEval(24),
+                new NumberEval(10000), new NumberEval(0), new NumberEval(0), new NumberEval(0) };
+            ClassicAssert.AreEqual(ErrorEval.VALUE_INVALID, new IPMT().Evaluate(seven, 0, 0));
+        }
+
+        private static void ConfirmValue(double expected, params double[] args)
+        {
+            ValueEval[] evals = new ValueEval[args.Length];
+            for (int i = 0; i < args.Length; i++)
+            {
+                evals[i] = new NumberEval(args[i]);
+            }
+            ValueEval result = new IPMT().Evaluate(evals, 0, 0);
+            ClassicAssert.IsInstanceOf<NumberEval>(result);
+            ClassicAssert.AreEqual(expected, ((NumberEval)result).NumberValue, 1e-9);
         }
     }
 
