@@ -4046,11 +4046,16 @@ namespace NPOI.XSSF.UserModel
             {
                 var table = entry.Value;
                 uint id = 1;
+                HashSet<string> usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 for (int i = 0; i < wb.NumberOfSheets; i++)
                 {
                     foreach (XSSFTable t in ((XSSFSheet)wb.GetSheetAt(i)).GetTables())
                     {
                         id = Math.Max(id, t.GetCTTable().id + 1);
+                        if (!string.IsNullOrEmpty(t.Name))
+                            usedNames.Add(t.Name);
+                        if (!string.IsNullOrEmpty(t.DisplayName))
+                            usedNames.Add(t.DisplayName);
                     }
                 }
 
@@ -4071,7 +4076,7 @@ namespace NPOI.XSSF.UserModel
                 string oldName = table.Name;
                 string baseName = oldName ?? "Table" + id;
                 string newName = baseName;
-                for (int n = 2; wb.GetTable(newName) != null || wb.GetName(newName) != null; n++)
+                for (int n = 2; usedNames.Contains(newName) || wb.GetName(newName) != null; n++)
                 {
                     newName = baseName + n;
                 }
@@ -4084,7 +4089,8 @@ namespace NPOI.XSSF.UserModel
                 {
                     var structuredRef = new Regex("(?<![\\w.])" + Regex.Escape(oldName) + "\\[",
                         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-                    string retarget(string f) => f == null ? null : structuredRef.Replace(f, newName + "[");
+                    string replacement = newName + "[";
+                    string retarget(string f) => RetargetStructuredReferences(f, structuredRef, replacement);
                     if (ct.tableColumns != null)
                     {
                         foreach (CT_TableColumn col in ct.tableColumns.tableColumn)
@@ -4114,6 +4120,51 @@ namespace NPOI.XSSF.UserModel
                 worksheet.tableParts.tablePart.RemoveAll(tp => tp.id == entry.Key);
                 worksheet.tableParts.count = (uint)worksheet.tableParts.tablePart.Count;
             }
+        }
+
+        private static string RetargetStructuredReferences(string formula, Regex structuredRef, string replacement)
+        {
+            if (string.IsNullOrEmpty(formula))
+                return formula;
+            if (formula.IndexOf('"') < 0)
+                return structuredRef.Replace(formula, replacement);
+
+            System.Text.StringBuilder sb = new System.Text.StringBuilder(formula.Length);
+            int segStart = 0;
+            int i = 0;
+            while (i < formula.Length)
+            {
+                if (formula[i] == '"')
+                {
+                    if (i > segStart)
+                        sb.Append(structuredRef.Replace(formula.Substring(segStart, i - segStart), replacement));
+                    int quoteStart = i;
+                    i++;
+                    while (i < formula.Length)
+                    {
+                        if (formula[i] == '"')
+                        {
+                            i++;
+                            if (i < formula.Length && formula[i] == '"')
+                            {
+                                i++;
+                                continue;
+                            }
+                            break;
+                        }
+                        i++;
+                    }
+                    sb.Append(formula, quoteStart, i - quoteStart);
+                    segStart = i;
+                }
+                else
+                {
+                    i++;
+                }
+            }
+            if (segStart < formula.Length)
+                sb.Append(structuredRef.Replace(formula.Substring(segStart), replacement));
+            return sb.ToString();
         }
 
         #region ISheet Members

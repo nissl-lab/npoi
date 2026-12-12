@@ -172,6 +172,57 @@ namespace TestCases.XSSF
                 }
             }
         }
+
+        [Test]
+        public void TestCloneSheetAvoidsExistingDisplayNameCollision()
+        {
+            using (XSSFWorkbook wb = new XSSFWorkbook())
+            {
+                XSSFSheet sheet1 = (XSSFSheet)wb.CreateSheet("Data");
+                XSSFTable t1 = sheet1.CreateTable();
+                t1.Name = "Sales";
+                t1.DisplayName = "Sales";
+                t1.GetCTTable().@ref = "A1:B2";
+
+                XSSFSheet sheet2 = (XSSFSheet)wb.CreateSheet("Other");
+                XSSFTable t2 = sheet2.CreateTable();
+                t2.Name = "OtherTable";
+                t2.DisplayName = "Sales2";
+                t2.GetCTTable().@ref = "A1:B2";
+
+                wb.CloneSheet(0);
+                using (XSSFWorkbook wbBack = (XSSFWorkbook)XSSFTestDataSamples.WriteOutAndReadBack(wb))
+                {
+                    XSSFTable copy = ((XSSFSheet)wbBack.GetSheetAt(2)).GetTables()[0];
+                    ClassicAssert.AreEqual("Sales3", copy.Name, "the copy skips a name already used as a DisplayName");
+                    ClassicAssert.AreEqual("Sales3", copy.DisplayName, "the copy display name is unique");
+                }
+            }
+        }
+
+        [Test]
+        public void TestCloneSheetPreservesStringLiteralsInTableFormulas()
+        {
+            using (XSSFWorkbook wb = XSSFTestDataSamples.OpenSampleWorkbook("ExcelTables.xlsx"))
+            {
+                XSSFSheet sheet = (XSSFSheet)wb.GetSheetAt(0);
+                string literalOnly = "\"TableName[Age]\"";
+                string mixed = "\"\"\"TableName[Age]\"\"\"&TableName[Age]";
+                sheet.GetRow(1).GetCell(8).SetCellFormula(literalOnly);
+                sheet.GetRow(2).GetCell(8).SetCellFormula(mixed);
+
+                wb.CloneSheet(0);
+                using (XSSFWorkbook wbBack = (XSSFWorkbook)XSSFTestDataSamples.WriteOutAndReadBack(wb))
+                {
+                    XSSFSheet clone = (XSSFSheet)wbBack.GetSheetAt(1);
+                    ClassicAssert.AreEqual(literalOnly, clone.GetRow(1).GetCell(8).CellFormula,
+                        "string literals containing the old table name are not rewritten");
+                    ClassicAssert.AreEqual("\"\"\"TableName[Age]\"\"\"&TableName2[Age]",
+                        clone.GetRow(2).GetCell(8).CellFormula,
+                        "structured references outside string literals are retargeted");
+                }
+            }
+        }
     }
 
 }
