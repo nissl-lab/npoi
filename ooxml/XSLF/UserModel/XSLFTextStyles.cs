@@ -42,6 +42,7 @@ namespace NPOI.XSLF.UserModel
                     var layout = FindPlaceholder(slide.GetSlideLayout(), placeholder, true);
                     if (layout != null)
                     {
+                        placeholder = Placeholder(layout);
                         foreach (var properties in ShapeListProperties(layout, level))
                             yield return properties;
                     }
@@ -74,6 +75,8 @@ namespace NPOI.XSLF.UserModel
 
         internal static string ResolveFont(string font, XSLFSimpleShape shape)
         {
+            if (!IsSupportedFont(font))
+                throw new NotSupportedException("Only explicit Latin font families and +mj-lt/+mn-lt are resolved.");
             if (font == "+mj-lt" || font == "+mn-lt")
             {
                 var theme = shape.GetSheet().GetTheme();
@@ -82,9 +85,12 @@ namespace NPOI.XSLF.UserModel
                     throw new POIXMLException("Cannot resolve the Latin theme font: " + font);
                 return resolved;
             }
-            if (string.IsNullOrEmpty(font) || font[0] == '+')
-                throw new NotSupportedException("Only explicit Latin font families and +mj-lt/+mn-lt are resolved.");
             return font;
+        }
+
+        internal static bool IsSupportedFont(string font)
+        {
+            return !string.IsNullOrWhiteSpace(font) && (font[0] != '+' || font == "+mj-lt" || font == "+mn-lt");
         }
 
         private static IEnumerable<XmlElement> ShapeListProperties(XSLFSimpleShape shape, int level)
@@ -119,9 +125,13 @@ namespace NPOI.XSLF.UserModel
 
         private static XmlElement Placeholder(XSLFSimpleShape shape)
         {
-            var nv = XSLFShapeHelper.Child(shape.GetXmlObject(), "nvSpPr", P);
+            var xml = shape.GetXmlObject();
+            var nv = XSLFShapeHelper.Child(xml, "nvSpPr", P);
             var properties = nv == null ? null : XSLFShapeHelper.Child(nv, "nvPr", P);
-            return properties == null ? null : XSLFShapeHelper.Child(properties, "ph", P);
+            var placeholder = properties == null ? null : XSLFShapeHelper.Child(properties, "ph", P);
+            if (xml.GetElementsByTagName("ph", P).Count > (placeholder == null ? 0 : 1))
+                throw new NotSupportedException("Opaque placeholder content is not resolved.");
+            return placeholder;
         }
 
         private static XSLFSimpleShape FindPlaceholder(XSLFSheet sheet, XmlElement source, bool byIndex)

@@ -323,8 +323,12 @@ namespace NPOI.XSLF.UserModel
 
         protected internal override void Commit()
         {
-            GetProperties().ExtendedProperties.GetUnderlyingProperties().Slides = slides.Count;
-            XSLFXmlHelper.Write(GetPackagePart(), presentation);
+            if (!HasWrappedSlideList() && !(presentation.sldIdLst?.AnyElements?.Length > 0))
+            {
+                GetProperties().ExtendedProperties.GetUnderlyingProperties().Slides = slides.Count;
+            }
+            using var stream = OpenPartForWrite();
+            XSLFXmlHelper.Write(stream, presentation);
         }
 
         /// <summary>
@@ -495,11 +499,16 @@ namespace NPOI.XSLF.UserModel
         private void EnsureCanCreateSlide()
         {
             EnsureWritable();
-            if (presentation.AnyElements?.Any(element =>
-                element.GetElementsByTagName("sldIdLst", CT_Presentation.Namespace).Count > 0) == true)
+            if (HasWrappedSlideList())
             {
                 throw new NotSupportedException("Creating slides with opaque wrapped slide lists is not supported.");
             }
+        }
+
+        private bool HasWrappedSlideList()
+        {
+            return presentation.AnyElements?.Any(element =>
+                element.GetElementsByTagName("sldIdLst", CT_Presentation.Namespace).Count > 0) == true;
         }
 
         private XSLFSlideLayout FindBlankLayout()

@@ -27,7 +27,8 @@ namespace NPOI.XSLF.UserModel
         public XSLFTextParagraph ParentParagraph { get; }
 
         /// <summary>
-        /// Gets displayed text, or LF for a break. Setting text supports regular runs only.
+        /// Gets displayed text, empty text for a field without cached text, or LF for a break.
+        /// Setting text supports regular runs only.
         /// Use AddLineBreak or shape SetText for line/paragraph breaks.
         /// </summary>
         public string Text
@@ -39,7 +40,10 @@ namespace NPOI.XSLF.UserModel
                     return "\n";
                 if (Kind != "r" && Kind != "fld")
                     throw new NotSupportedException("Opaque inline text is not interpreted.");
-                var text = XSLFShapeHelper.RequiredChild(xml, "t", XSLFTextHelper.A);
+                var text = Kind == "fld" ? XSLFShapeHelper.Child(xml, "t", XSLFTextHelper.A) :
+                    XSLFShapeHelper.RequiredChild(xml, "t", XSLFTextHelper.A);
+                if (text == null)
+                    return string.Empty;
                 if (text.ChildNodes.OfType<XmlElement>().Any())
                     throw new NotSupportedException("Nested text XML is not interpreted.");
                 return text.InnerText;
@@ -116,7 +120,7 @@ namespace NPOI.XSLF.UserModel
                     XSLFTextHelper.VerifyText(value);
                     if (string.IsNullOrWhiteSpace(value))
                         throw new ArgumentException("A nonempty font family is required.", nameof(value));
-                    if (value[0] == '+' && value != "+mj-lt" && value != "+mn-lt")
+                    if (!XSLFTextStyles.IsSupportedFont(value))
                         throw new NotSupportedException("Only Latin theme-font tokens are supported.");
                 }
                 var properties = XSLFTextHelper.RunProperties(this, false);

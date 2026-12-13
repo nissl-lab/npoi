@@ -238,6 +238,32 @@ namespace TestCases.XSLF.UserModel
         }
 
         [Test]
+        public void IndexOnlySlidePlaceholderUsesMatchedLayoutTypeForMasterFormatting()
+        {
+            using var presentation = new XMLSlideShow();
+            var master = presentation.GetSlideMasters()[0];
+            master.GetXmlObject().AnyElements = new[]
+            {
+                Xml("<p:txStyles><p:titleStyle><a:lvl1pPr><a:defRPr sz=\"3600\"/></a:lvl1pPr></p:titleStyle>" +
+                    "<p:bodyStyle><a:lvl1pPr><a:defRPr sz=\"2400\"/></a:lvl1pPr></p:bodyStyle></p:txStyles>")
+            };
+            var title = master.CreateTextBox();
+            Placeholder(title, "title", "0");
+            ListStyle(title, "<a:lvl1pPr algn=\"ctr\"/>");
+            var body = master.CreateTextBox();
+            Placeholder(body, "body", "1");
+            ListStyle(body, "<a:lvl1pPr algn=\"l\"/>");
+            Placeholder(master.GetSlideLayouts()[0].CreateTextBox(), "title", "7");
+            var run = NewRun(presentation);
+            Append(run.ParentParagraph.ParentShape.GetXmlObject()["nvSpPr", P]["nvPr", P], "<p:ph idx=\"7\"/>");
+
+            using var reopened = Open(Save(presentation));
+            var saved = FirstRun(reopened);
+            Assert.That(saved.ParentParagraph.TextAlign, Is.EqualTo(TextAlignment.Center));
+            Assert.That(saved.FontSize, Is.EqualTo(36));
+        }
+
+        [Test]
         public void AllNineListLevelsAndDefaultPropertiesAreReadWithoutChangingXml()
         {
             using var presentation = new XMLSlideShow();
@@ -342,6 +368,7 @@ namespace TestCases.XSLF.UserModel
         [TestCase("hyperlink")]
         [TestCase("unknown")]
         [TestCase("format")]
+        [TestCase("font")]
         public void UnsupportedContentBlocksWholeReplacementWithoutChangingAnyXml(string kind)
         {
             using var presentation = new XMLSlideShow();
@@ -356,7 +383,8 @@ namespace TestCases.XSLF.UserModel
             else
             {
                 run.IsBold = true;
-                Append(run.GetXmlObject()["rPr", A], kind == "hyperlink" ? "<a:hlinkClick action=\"ppaction://nextslide\"/>" :
+                Append(run.GetXmlObject()["rPr", A], kind == "font" ? "<a:latin typeface=\"+mn-ea\"/>" :
+                    kind == "hyperlink" ? "<a:hlinkClick action=\"ppaction://nextslide\"/>" :
                     "<a:solidFill><a:srgbClr val=\"ABCDEF\"/></a:solidFill>");
             }
             var shape = paragraph.ParentShape;
@@ -386,6 +414,24 @@ namespace TestCases.XSLF.UserModel
             Assert.That(savedUnsupported.OuterXml, Is.EqualTo(unsupportedXml));
             if (kind == "field")
                 Assert.That(saved.TextParagraphs[0].TextRuns.Last().Text, Is.EqualTo("1"));
+        }
+
+        [Test]
+        public void FieldWithoutCachedTextReadsAsEmptyButRegularRunStillRequiresText()
+        {
+            using var presentation = new XMLSlideShow();
+            var run = NewRun(presentation);
+            run.Text = "Before";
+            var paragraph = run.ParentParagraph;
+            Append(paragraph.GetXmlObject(), "<a:fld id=\"{11111111-1111-1111-1111-111111111111}\" type=\"slidenum\"/>");
+            paragraph.AddNewTextRun().Text = "After";
+            using var reopened = Open(Save(presentation));
+            var saved = FirstRun(reopened);
+            Assert.That(saved.ParentParagraph.TextRuns[1].Text, Is.Empty);
+            Assert.That(saved.ParentParagraph.Text, Is.EqualTo("BeforeAfter"));
+            Assert.That(saved.ParentParagraph.ParentShape.Text, Is.EqualTo("BeforeAfter"));
+            saved.GetXmlObject().RemoveChild(saved.GetXmlObject()["t", A]);
+            Assert.Throws<POIXMLException>(() => _ = saved.Text);
         }
 
         [Test]
@@ -512,6 +558,29 @@ namespace TestCases.XSLF.UserModel
             }
             else
                 Assert.Throws<POIXMLException>(() => _ = run.FontSize);
+        }
+
+        [TestCase("slide")]
+        [TestCase("layout")]
+        [TestCase("master")]
+        public void WrappedPlaceholderInSupportedShapeRejectsInheritedFormatting(string kind)
+        {
+            using var presentation = new XMLSlideShow();
+            var run = NewRun(presentation);
+            var master = presentation.GetSlideMasters()[0];
+            var shape = run.ParentParagraph.ParentShape;
+            if (kind != "slide")
+                Placeholder(shape, "body", "7");
+            var wrapped = kind == "slide" ? shape : kind == "layout" ?
+                master.GetSlideLayouts()[0].CreateTextBox() : master.CreateTextBox();
+            Append(wrapped.GetXmlObject()["nvSpPr", P]["nvPr", P],
+                "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\">" +
+                "<mc:Fallback><p:ph type=\"body\" idx=\"7\"/></mc:Fallback></mc:AlternateContent>");
+            using var reopened = Open(Save(presentation));
+            var saved = FirstRun(reopened);
+            Assert.Throws<NotSupportedException>(() => _ = saved.FontSize);
+            saved.FontSize = 28;
+            Assert.That(saved.FontSize, Is.EqualTo(28));
         }
 
         [Test]
