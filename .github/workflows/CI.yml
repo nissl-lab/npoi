@@ -34,6 +34,7 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: |
+            8.0
             10.0
       - uses: actions/checkout@v4
       - name: 'Run: Clean, Test, Pack'
@@ -52,6 +53,7 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: |
+            8.0
             10.0
       - uses: actions/checkout@v4
       - name: 'Run: Clean, Test, Pack'
