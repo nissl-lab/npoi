@@ -42,6 +42,8 @@
 
   <ItemGroup>
     <Compile Include="..\main\Polyfills.cs" Link="Polyfills.cs" />
+    <Compile Include="..\main\Util\DecimalConversion.cs" Link="Util\DecimalConversion.cs" />
+    <Compile Include="..\main\Util\DoubleRounding.cs" Link="Util\DoubleRounding.cs" />
   </ItemGroup>
 
   <ItemGroup>

@@ -189,7 +189,7 @@ namespace NPOI.XSSF.UserModel
         {
             get
             {
-                return (short) ((decimal) DefaultRowHeightInPoints * TWIPS_PER_POINT);
+                return (short) (DecimalConversion.SingleToDecimal(DefaultRowHeightInPoints) * TWIPS_PER_POINT);
             }
             set
             {
@@ -2453,7 +2453,7 @@ namespace NPOI.XSSF.UserModel
             double width = (col == null)
                 ? DefaultColumnWidth
                 : col.Width;
-            return Math.Round(width * 256, 2);
+            return DoubleRounding.Round(width * 256, 2);
         }
 
         /// <summary>
@@ -7036,7 +7036,7 @@ namespace NPOI.XSSF.UserModel
                 }
 
 lblforbreak:
-                int EMUwidth = Units.PixelToEMU((int) Math.Round(width_px, 1));
+                int EMUwidth = Units.PixelToEMU((int) DoubleRounding.Round(width_px, 1));
                 if(x >= EMUwidth)
                 {
                     x -= EMUwidth;

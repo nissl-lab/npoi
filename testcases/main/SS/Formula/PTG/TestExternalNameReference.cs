@@ -22,6 +22,7 @@ namespace TestCases.SS.Formula.PTG
     using NPOI.HSSF.UserModel;
     using NPOI.SS.UserModel;
     using NPOI.SS.Util;
+    using NPOI.Util;
     using TestCases.HSSF;
     /**
      * Tests for proper calculation of named ranges from external workbooks.
@@ -120,7 +121,7 @@ namespace TestCases.SS.Formula.PTG
             Evaluator.EvaluateFormulaCell(ccell);
             Evaluator.EvaluateFormulaCell(tccell);
             ClassicAssert.AreEqual(NEW_PART_COST, uccell.NumericCellValue);
-            double ctotal = decimal.ToDouble((decimal)NEW_PART_COST * (decimal)NEW_QUANT);
+            double ctotal = DecimalConversion.ToDouble(DecimalConversion.ToDecimal(NEW_PART_COST) * DecimalConversion.ToDecimal(NEW_QUANT));
             ClassicAssert.AreEqual(ctotal, ccell.NumericCellValue);
             ClassicAssert.AreEqual(NEW_PART_COST * NEW_QUANT * MARKUP_COST_2, tccell.NumericCellValue);
         }

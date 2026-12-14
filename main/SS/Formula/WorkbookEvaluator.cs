@@ -1013,7 +1013,7 @@ namespace NPOI.SS.Formula
                 return EvaluateNameFormula(nameRecord.NameDefinition, ec);
             }
 
-            throw new Exception("Don't now how to Evalate name '" + nameRecord.NameText + "'");
+            throw new RuntimeException("Don't know how to evaluate name '" + nameRecord.NameText + "'");
         }
         
         internal ValueEval EvaluateNameFormula(Ptg[] ptgs, OperationEvaluationContext ec)
