@@ -246,6 +246,35 @@ namespace TestCases.XSSF
                     "calculated column formula is still retargeted when ref is unset");
             }
         }
+
+        [Test]
+        public void TestCloneSheetRetargetsStructuredRefUsingDisplayName()
+        {
+            using (XSSFWorkbook wb = XSSFTestDataSamples.OpenSampleWorkbook("ExcelTables.xlsx"))
+            {
+                XSSFSheet sheet = (XSSFSheet)wb.GetSheetAt(0);
+                XSSFTable table = sheet.GetTables()[0];
+                table.Name = "InternalName";
+                table.DisplayName = "ShownName";
+                ((XSSFCell)sheet.GetRow(1).GetCell(8)).GetCTCell().f =
+                    new NPOI.OpenXmlFormats.Spreadsheet.CT_CellFormula { Value = "ShownName[Age]+1" };
+                table.GetCTTable().tableColumns.tableColumn[0].calculatedColumnFormula =
+                    new NPOI.OpenXmlFormats.Spreadsheet.CT_TableFormula { Value = "ShownName[Age]*2" };
+
+                wb.CloneSheet(0);
+                using (XSSFWorkbook wbBack = (XSSFWorkbook)XSSFTestDataSamples.WriteOutAndReadBack(wb))
+                {
+                    XSSFSheet clone = (XSSFSheet)wbBack.GetSheetAt(1);
+                    XSSFTable copy = clone.GetTables()[0];
+                    ClassicAssert.AreEqual(copy.DisplayName + "[Age]+1",
+                        clone.GetRow(1).GetCell(8).CellFormula,
+                        "cell structured reference using DisplayName is retargeted to the cloned table's DisplayName");
+                    ClassicAssert.AreEqual(copy.DisplayName + "[Age]*2",
+                        copy.GetCTTable().tableColumns.tableColumn[0].calculatedColumnFormula.Value,
+                        "calculated column formula using DisplayName is retargeted to the cloned table's DisplayName");
+                }
+            }
+        }
     }
 
 }

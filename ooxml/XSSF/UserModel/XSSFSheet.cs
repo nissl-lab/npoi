@@ -4073,8 +4073,8 @@ namespace NPOI.XSSF.UserModel
                     clonedTable.ReadFrom(ConvertStreamToXml(ms));
                 }
 
-                string oldName = table.Name;
-                string baseName = oldName ?? "Table" + id;
+                string oldName = string.IsNullOrEmpty(table.DisplayName) ? table.Name : table.DisplayName;
+                string baseName = string.IsNullOrEmpty(table.Name) ? (string.IsNullOrEmpty(oldName) ? "Table" + id : oldName) : table.Name;
                 string newName = baseName;
                 for (int n = 2; usedNames.Contains(newName) || wb.GetName(newName) != null; n++)
                 {
@@ -4085,7 +4085,7 @@ namespace NPOI.XSSF.UserModel
                 clonedTable.Name = newName;
                 clonedTable.DisplayName = newName;
 
-                if (oldName != null)
+                if (!string.IsNullOrEmpty(oldName))
                 {
                     var structuredRef = new Regex("(?<![\\w.])" + Regex.Escape(oldName) + "\\[",
                         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
