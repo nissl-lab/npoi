@@ -250,8 +250,6 @@ directly.
 
 [@DigiBee-Ltd](https://github.com/DigiBee-Ltd)
 
-[Windber Research Institute](https://github.com/Windber-Research-Institute)
-
 Thank you to all sponsors supporting NPOI through GitHub Sponsors
 and other approved channels.
 
