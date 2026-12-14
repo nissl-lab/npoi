@@ -52,13 +52,7 @@ g. Works on both Windows and Linux
 
 System Requirement
 ===================
-.NET 8
-
-.NET Standard 2.1 (.NET Core 3.x, .NET 5, .NET 6)
-
-.NET Standard 2.0 (.NET Core 2.x)
-
-.NET Framework 4.0 and above
+NPOI 2.7.7 requires .NET 8 or later.
 
 Contributors
 ===================
