@@ -223,6 +223,29 @@ namespace TestCases.XSSF
                 }
             }
         }
+
+        [Test]
+        public void TestCloneSheetWithTableMissingRef()
+        {
+            using (XSSFWorkbook wb = new XSSFWorkbook())
+            {
+                XSSFSheet sheet = (XSSFSheet)wb.CreateSheet("Data");
+                XSSFTable table = sheet.CreateTable();
+                table.Name = "Sales";
+                table.DisplayName = "Sales";
+                var col = table.GetCTTable().AddNewTableColumns().AddNewTableColumn();
+                col.id = 1;
+                col.name = "Total";
+                col.calculatedColumnFormula = new NPOI.OpenXmlFormats.Spreadsheet.CT_TableFormula { Value = "Sales[Amount]*2" };
+
+                XSSFSheet clone = (XSSFSheet)wb.CloneSheet(0);
+                XSSFTable copy = clone.GetTables()[0];
+                ClassicAssert.AreEqual("Sales2", copy.Name, "cloned table without ref gets a unique name");
+                ClassicAssert.AreEqual("Sales2[Amount]*2",
+                    copy.GetCTTable().tableColumns.tableColumn[0].calculatedColumnFormula.Value,
+                    "calculated column formula is still retargeted when ref is unset");
+            }
+        }
     }
 
 }

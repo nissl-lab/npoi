@@ -4101,16 +4101,19 @@ namespace NPOI.XSSF.UserModel
                                 col.totalsRowFormula.Value = retarget(col.totalsRowFormula.Value);
                         }
                     }
-                    var area = clonedTable.CellReferences;
-                    for (int r = area.FirstCell.Row; r <= area.LastCell.Row; r++)
+                    if (clonedTable.StartCellReference is CellReference firstCell &&
+                        clonedTable.EndCellReference is CellReference lastCell)
                     {
-                        if (GetRow(r) is not XSSFRow row)
-                            continue;
-                        for (int c = area.FirstCell.Col; c <= area.LastCell.Col; c++)
+                        for (int r = firstCell.Row; r <= lastCell.Row; r++)
                         {
-                            var f = (row.GetCell(c) as XSSFCell)?.GetCTCell().f;
-                            if (f != null && !string.IsNullOrEmpty(f.Value))
-                                f.Value = retarget(f.Value);
+                            if (GetRow(r) is not XSSFRow row)
+                                continue;
+                            for (int c = firstCell.Col; c <= lastCell.Col; c++)
+                            {
+                                var f = (row.GetCell(c) as XSSFCell)?.GetCTCell().f;
+                                if (f != null && !string.IsNullOrEmpty(f.Value))
+                                    f.Value = retarget(f.Value);
+                            }
                         }
                     }
                 }
