@@ -183,6 +183,40 @@ namespace TestCases.XSSF.Streaming
             CheckColumnWidth(shortMsgWidth, 4, false);
         }
 
+        [Test]
+        public void UpdateColumnWidths_MatchesPerCellWidths() {
+            tracker.TrackAllColumns();
+            sheet.AddMergedRegion(CellRangeAddress.ValueOf("A1:B1"));
+            IRow row1 = sheet.CreateRow(0);
+            row1.CreateCell(0).SetCellValue(LONG_MESSAGE);
+            row1.CreateCell(1).SetCellValue(SHORT_MESSAGE);
+            IRow row2 = sheet.CreateRow(1);
+            row2.CreateCell(0).SetCellValue(SHORT_MESSAGE);
+            row2.CreateCell(1).SetCellValue(12345.678);
+            tracker.UpdateColumnWidths(row1);
+            tracker.UpdateColumnWidths(row2);
+
+            sheet.AddMergedRegion(CellRangeAddress.ValueOf("A3:B3"));
+            IRow row3 = sheet.CreateRow(2);
+            row3.CreateCell(0).SetCellValue(LONG_MESSAGE + LONG_MESSAGE);
+            row3.CreateCell(1).SetCellValue(SHORT_MESSAGE);
+            tracker.UpdateColumnWidths(row3);
+
+            DataFormatter formatter = new DataFormatter();
+            int defaultCharWidth = SheetUtil.GetDefaultCharWidth(workbook);
+            foreach (bool useMergedCells in new[] { false, true }) {
+                for (int column = 0; column <= 1; column++) {
+                    double expected = -1;
+                    foreach (IRow row in new[] { row1, row2, row3 }) {
+                        expected = Math.Max(expected,
+                            SheetUtil.GetCellWidth(row.GetCell(column), defaultCharWidth, formatter, useMergedCells));
+                    }
+                    ClassicAssert.AreEqual((int)(256 * expected), tracker.GetBestFitColumnWidth(column, useMergedCells),
+                        $"column {column}, useMergedCells {useMergedCells}");
+                }
+            }
+        }
+
         private void CheckColumnWidth(int expectedWidth, int column, bool useMergedCells) {
             int bestFitWidth = tracker.GetBestFitColumnWidth(column, useMergedCells);
             if (bestFitWidth < 0 && expectedWidth < 0) return;
