@@ -212,6 +212,13 @@ directly.
     <br/>
       COAS Software Systems
    </td>
+  <td align="center">
+     <a href="https://github.com/WiseTechGlobal"> 
+       <img width="200" height="200" alt="image" src="https://github.com/user-attachments/assets/b9750436-7f4c-49cf-ada3-0ca2e80e7648" />
+     </a>
+    <br/>
+      WiseTech Global
+   </td>
    </tr>
 </table>
 
