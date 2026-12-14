@@ -39,7 +39,7 @@ class CustomGitHubActionsAttribute : GitHubActionsAttribute
 
         var newSteps = new List<GitHubActionsStep>(job.Steps);
 
-        newSteps.Insert(0, new GitHubActionsSetupDotNetStep(["10.0"]));
+        newSteps.Insert(0, new GitHubActionsSetupDotNetStep(["8.0", "10.0"]));
 
         job.Steps = newSteps.ToArray();
 

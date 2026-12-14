@@ -3,7 +3,7 @@
   <!-- This is an umbrella project that gathers dependencies for dotnet pack -->
   
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <PackageId>NPOI</PackageId>
     <OutputPath>..\solution\$(Configuration)\</OutputPath>

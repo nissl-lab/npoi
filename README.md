@@ -52,7 +52,7 @@ g. Works on both Windows and Linux
 
 System Requirement
 ===================
-NPOI 2.7.7 requires .NET 8 or later.
+NPOI 2.7.7 requires .NET 8 or later. The NuGet package includes builds for .NET 8 and .NET 10.
 
 Contributors
 ===================
