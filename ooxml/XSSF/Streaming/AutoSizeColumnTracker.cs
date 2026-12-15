@@ -27,7 +27,6 @@ namespace NPOI.XSSF.Streaming
         private readonly int defaultCharWidth;
         private readonly DataFormatter dataFormatter = new DataFormatter();
         private List<CellRangeAddress> mergedRegions = new List<CellRangeAddress>();
-        private int mergedRegionCount = -1;
 
 
         /// <summary>
@@ -314,12 +313,7 @@ namespace NPOI.XSSF.Streaming
             // track new columns
             ImplicitlyTrackColumnsInRow(row);
 
-            int numMergedRegions = row.Sheet.NumMergedRegions;
-            if (numMergedRegions != mergedRegionCount)
-            {
-                mergedRegions = numMergedRegions == 0 ? new List<CellRangeAddress>() : row.Sheet.MergedRegions;
-                mergedRegionCount = numMergedRegions;
-            }
+            mergedRegions = row.Sheet.MergedRegions;
 
             // update the widths
             // for-loop over the shorter of the number of cells in the row and the number of tracked columns
