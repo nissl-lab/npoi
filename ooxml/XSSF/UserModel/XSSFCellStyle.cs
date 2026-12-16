@@ -181,10 +181,9 @@ namespace NPOI.XSSF.UserModel
                     // Copy the font
                     try
                     {
-                        CT_Font ctFont =
-                              src.GetFont().GetCTFont().Clone();
-                        XSSFFont font = new XSSFFont(ctFont);
-                        font.RegisterTo(_stylesSource);
+                        var font = src.GetFont().CopyWithColorMap(src._stylesSource, _stylesSource);
+                        // Reuse the font that CopyTo may already have registered for this content.
+                        font.RegisterTo(_stylesSource, false);
                         SetFont(font);
                     }
                     catch (XmlException e)
