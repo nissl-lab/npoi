@@ -4441,7 +4441,7 @@ namespace NPOI.XSSF.UserModel
                 {
                     foreach(XSSFFont font in sourceStyles.Fonts)
                     {
-                        styles.PutFont(font.CopyWithColorMap(sourceStyles, styles));
+                        font.CopyWithColorMap(sourceStyles, styles).RegisterTo(styles, false);
                     }
                 }
             }

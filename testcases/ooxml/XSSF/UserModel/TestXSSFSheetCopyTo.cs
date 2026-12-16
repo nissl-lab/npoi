@@ -216,6 +216,59 @@ namespace TestCases.XSSF.UserModel
         }
 
         [Test]
+        public void CopySheetToWorkbookShouldRegisterCopiedFontIndex()
+        {
+            using var srcWorkbook = new XSSFWorkbook();
+            var srcFont = srcWorkbook.CreateFont();
+            srcFont.FontName = "SourceWhite";
+            srcFont.Color = IndexedColors.White.Index;
+            var srcStyle = srcWorkbook.CreateCellStyle();
+            srcStyle.SetFont(srcFont);
+            var srcCell = srcWorkbook.CreateSheet("Source").CreateRow(0).CreateCell(0);
+            srcCell.CellStyle = srcStyle;
+            srcCell.SetCellValue("source");
+
+            using var destWorkbook = new XSSFWorkbook();
+            srcWorkbook.GetSheetAt(0).CopyTo(destWorkbook, "Copied", true, true);
+
+            var copiedStyle = (XSSFCellStyle)destWorkbook.GetSheet("Copied").GetRow(0).GetCell(0).CellStyle;
+            var fontIndex = copiedStyle.FontIndex;
+            var copiedFont = (XSSFFont)destWorkbook.GetFontAt(fontIndex);
+            ClassicAssert.AreEqual((int)fontIndex, copiedFont.IndexAsInt);
+            ClassicAssert.AreEqual((int)fontIndex, copiedStyle.GetFont().IndexAsInt);
+
+            var otherStyle = (XSSFCellStyle)destWorkbook.CreateCellStyle();
+            otherStyle.SetFont(copiedFont);
+            ClassicAssert.AreEqual(fontIndex, otherStyle.FontIndex);
+            ClassicAssert.AreEqual("SourceWhite", otherStyle.GetFont().FontName);
+        }
+
+        [Test]
+        public void CopySheetToWorkbookShouldRegisterCopiedThemeFont()
+        {
+            using var srcWorkbook = XSSFTestDataSamples.OpenSampleWorkbook("50784-font_theme_colours.xlsx");
+            using var destWorkbook = new XSSFWorkbook();
+            destWorkbook.GetStylesSource().SetTheme(srcWorkbook.GetStylesSource().GetTheme());
+            var srcSheet = (XSSFSheet)srcWorkbook.GetSheetAt(0);
+
+            srcSheet.CopyTo(destWorkbook, "Copied", true, true);
+
+            var copiedStyle = (XSSFCellStyle)destWorkbook.GetSheet("Copied").GetRow(0).GetCell(0).CellStyle;
+            var fontIndex = copiedStyle.FontIndex;
+            var copiedFont = (XSSFFont)destWorkbook.GetFontAt(fontIndex);
+            ClassicAssert.AreEqual((int)fontIndex, copiedFont.IndexAsInt);
+            var color = copiedFont.GetXSSFColor();
+            ClassicAssert.IsTrue(color.IsThemed);
+            ClassicAssert.AreEqual(9, color.Theme);
+            ClassicAssert.IsNotNull(color.RGB);
+            ClassicAssert.AreEqual(destWorkbook.GetTheme().GetThemeColor(color.Theme).ARGBHex, color.ARGBHex);
+
+            var otherStyle = (XSSFCellStyle)destWorkbook.CreateCellStyle();
+            otherStyle.SetFont(copiedFont);
+            ClassicAssert.AreEqual(fontIndex, otherStyle.FontIndex);
+        }
+
+        [Test]
         public void CopySheetToWorkbookShouldResolveRichTextIndexedFontColorWithSourcePalette()
         {
             using var srcWorkbook = new XSSFWorkbook();
