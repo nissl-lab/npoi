@@ -11,6 +11,22 @@ using NPOI.Util;
 
 namespace NPOI.OpenXmlFormats.Wordprocessing
 {
+    internal static class ChoiceNames
+    {
+        // An item list and its element-name list are both public, so a caller can change one without the other.
+        // An item without a name, or with a name that does not fit its type, is written with the tag its type selects, so no item is dropped.
+        internal static void WriteAll<T>(StreamWriter sw, ArrayList items, List<T> names, Func<StreamWriter, object, T?, bool> write) where T : struct
+        {
+            for (var i = 0; i < items.Count; i++)
+            {
+                var kind = names != null && i < names.Count ? names[i] : (T?)null;
+                if (!write(sw, items[i], kind) && kind != null)
+                {
+                    write(sw, items[i], null);
+                }
+            }
+        }
+    }
 
 
     [Serializable]
@@ -280,76 +296,7 @@ namespace NPOI.OpenXmlFormats.Wordprocessing
         {
             sw.WriteStartW(nodeName);
             sw.Write('>');
-            for (var i = 0; i < this.Items.Count; i++)
-            {
-                var o = this.Items[i];
-                var kind = this.ItemsElementName[i];
-                if (kind == ItemsChoiceType30.customXmlMoveToRangeEnd && o is CT_Markup markup)
-                {
-                    markup.Write(sw, "customXmlMoveToRangeEnd");
-                }
-
-                else if (kind == ItemsChoiceType30.moveToRangeEnd && o is CT_MarkupRange range)
-                {
-                    range.Write(sw, "moveToRangeEnd");
-                }
-                else if (kind == ItemsChoiceType30.moveToRangeStart && o is CT_MoveBookmark bookmark)
-                {
-                    bookmark.Write(sw, "moveToRangeStart");
-                }
-                else if (kind == ItemsChoiceType30.customXmlDelRangeEnd && o is CT_Markup ctMarkup)
-                {
-                    ctMarkup.Write(sw, "customXmlDelRangeEnd");
-                }
-                else if (kind == ItemsChoiceType30.moveFromRangeStart && o is CT_MoveBookmark moveBookmark)
-                {
-                    moveBookmark.Write(sw, "moveFromRangeStart");
-                }
-                else if (kind == ItemsChoiceType30.bookmarkEnd && o is CT_MarkupRange markupRange)
-                {
-                    markupRange.Write(sw, "bookmarkEnd");
-                }
-                else if (kind == ItemsChoiceType30.bookmarkStart && o is CT_Bookmark ctBookmark)
-                {
-                    ctBookmark.Write(sw, "bookmarkStart");
-                }
-                else if (kind == ItemsChoiceType30.commentRangeEnd && o is CT_MarkupRange ctMarkupRange)
-                {
-                    ctMarkupRange.Write(sw, "commentRangeEnd");
-                }
-                else if (kind == ItemsChoiceType30.commentRangeStart && o is CT_MarkupRange range1)
-                {
-                    range1.Write(sw, "commentRangeStart");
-                }
-                else if (kind == ItemsChoiceType30.customXmlMoveToRangeStart && o is CT_TrackChange change)
-                {
-                    change.Write(sw, "customXmlMoveToRangeStart");
-                }
-                else if (kind == ItemsChoiceType30.customXmlInsRangeEnd && o is CT_Markup markup1)
-                {
-                    markup1.Write(sw, "customXmlInsRangeEnd");
-                }
-                else if (kind == ItemsChoiceType30.customXmlInsRangeStart && o is CT_TrackChange trackChange)
-                {
-                    trackChange.Write(sw, "customXmlInsRangeStart");
-                }
-                else if (kind == ItemsChoiceType30.customXmlDelRangeStart && o is CT_TrackChange ctTrackChange)
-                {
-                    ctTrackChange.Write(sw, "customXmlDelRangeStart");
-                }
-                else if (kind == ItemsChoiceType30.customXmlMoveFromRangeEnd && o is CT_Markup ctMarkup1)
-                {
-                    ctMarkup1.Write(sw, "customXmlMoveFromRangeEnd");
-                }
-                else if (kind == ItemsChoiceType30.customXmlMoveFromRangeStart && o is CT_TrackChange change1)
-                {
-                    change1.Write(sw, "customXmlMoveFromRangeStart");
-                }
-                else if (kind == ItemsChoiceType30.moveFromRangeEnd && o is CT_MarkupRange markupRange1)
-                {
-                    markupRange1.Write(sw, "moveFromRangeEnd");
-                }
-            }
+            ChoiceNames.WriteAll(sw, this.Items, this.ItemsElementName, WriteItem);
             if (this.tblPr != null)
             {
                 this.tblPr.Write(sw, "tblPr");
@@ -358,124 +305,202 @@ namespace NPOI.OpenXmlFormats.Wordprocessing
             {
                 this.tblGrid.Write(sw, "tblGrid");
             }
-            for (var i = 0; i < this.Items1.Count; i++)
-            {
-                var o = this.Items1[i];
-                var kind = this.Items1ElementName[i];
-                if (kind == Items1ChoiceType.sdt && o is CT_SdtRow row)
-                {
-                    row.Write(sw, "sdt");
-                }
-                else if (kind == Items1ChoiceType.customXml && o is CT_CustomXmlRow xmlRow)
-                {
-                    xmlRow.Write(sw, "customXml");
-                }
-                else if (kind == Items1ChoiceType.customXmlInsRangeEnd && o is CT_Markup markup)
-                {
-                    markup.Write(sw, "customXmlInsRangeEnd");
-                }
-                else if (kind == Items1ChoiceType.customXmlInsRangeStart && o is CT_TrackChange change)
-                {
-                    change.Write(sw, "customXmlInsRangeStart");
-                }
-                else if (kind == Items1ChoiceType.customXmlMoveFromRangeEnd && o is CT_Markup ctMarkup)
-                {
-                    ctMarkup.Write(sw, "customXmlMoveFromRangeEnd");
-                }
-                else if (kind == Items1ChoiceType.customXmlMoveFromRangeStart && o is CT_TrackChange trackChange)
-                {
-                    trackChange.Write(sw, "customXmlMoveFromRangeStart");
-                }
-                else if (kind == Items1ChoiceType.customXmlMoveToRangeEnd && o is CT_Markup markup1)
-                {
-                    markup1.Write(sw, "customXmlMoveToRangeEnd");
-                }
-                else if (kind == Items1ChoiceType.customXmlMoveToRangeStart && o is CT_TrackChange ctTrackChange)
-                {
-                    ctTrackChange.Write(sw, "customXmlMoveToRangeStart");
-                }
-                else if (kind == Items1ChoiceType.del && o is CT_RunTrackChange runTrackChange)
-                {
-                    runTrackChange.Write(sw, "del");
-                }
-                else if (kind == Items1ChoiceType.ins && o is CT_RunTrackChange ctRunTrackChange)
-                {
-                    ctRunTrackChange.Write(sw, "ins");
-                }
-                else if (kind == Items1ChoiceType.moveFrom && o is CT_RunTrackChange change1)
-                {
-                    change1.Write(sw, "moveFrom");
-                }
-                else if (kind == Items1ChoiceType.moveFromRangeEnd && o is CT_MarkupRange range)
-                {
-                    range.Write(sw, "moveFromRangeEnd");
-                }
-                else if (kind == Items1ChoiceType.commentRangeStart && o is CT_MarkupRange markupRange)
-                {
-                    markupRange.Write(sw, "commentRangeStart");
-                }
-                else if (kind == Items1ChoiceType.moveTo && o is CT_RunTrackChange trackChange1)
-                {
-                    trackChange1.Write(sw, "moveTo");
-                }
-                else if (kind == Items1ChoiceType.moveToRangeEnd && o is CT_MarkupRange ctMarkupRange)
-                {
-                    ctMarkupRange.Write(sw, "moveToRangeEnd");
-                }
-                else if (kind == Items1ChoiceType.moveToRangeStart && o is CT_MoveBookmark bookmark)
-                {
-                    bookmark.Write(sw, "moveToRangeStart");
-                }
-                else if (kind == Items1ChoiceType.permEnd && o is CT_Perm perm)
-                {
-                    perm.Write(sw, "permEnd");
-                }
-                else if (kind == Items1ChoiceType.permStart && o is CT_PermStart start)
-                {
-                    start.Write(sw, "permStart");
-                }
-                else if (kind == Items1ChoiceType.proofErr && o is CT_ProofErr err)
-                {
-                    err.Write(sw, "proofErr");
-                }
-                else if (kind == Items1ChoiceType.oMath && o is CT_OMath math)
-                {
-                    math.Write(sw, "oMath");
-                }
-                else if (kind == Items1ChoiceType.tr && o is CT_Row ctRow)
-                {
-                    ctRow.Write(sw, "tr");
-                }
-                else if (kind == Items1ChoiceType.moveFromRangeStart && o is CT_MoveBookmark moveBookmark)
-                {
-                    moveBookmark.Write(sw, "moveFromRangeStart");
-                }
-                else if (kind == Items1ChoiceType.customXmlDelRangeEnd && o is CT_Markup ctMarkup1)
-                {
-                    ctMarkup1.Write(sw, "customXmlDelRangeEnd");
-                }
-                else if (kind == Items1ChoiceType.customXmlDelRangeStart && o is CT_TrackChange ctTrackChange1)
-                {
-                    ctTrackChange1.Write(sw, "customXmlDelRangeStart");
-                }
-                else if (kind == Items1ChoiceType.oMathPara && o is CT_OMathPara para)
-                {
-                    para.Write(sw, "oMathPara");
-                }
-                else if (kind == Items1ChoiceType.bookmarkEnd && o is CT_MarkupRange range1)
-                {
-                    range1.Write(sw, "bookmarkEnd");
-                }
-                else if (kind == Items1ChoiceType.bookmarkStart && o is CT_Bookmark ctBookmark)
-                {
-                    ctBookmark.Write(sw, "bookmarkStart");
-                }
-                else if (kind == Items1ChoiceType.commentRangeEnd && o is CT_MarkupRange markupRange1)
-                {
-                    markupRange1.Write(sw, "commentRangeEnd");
-                }
-            }
+            ChoiceNames.WriteAll(sw, this.Items1, this.Items1ElementName, WriteItem1);
             sw.WriteEndW(nodeName);
+        }
+
+        private static bool WriteItem(StreamWriter sw, object o, ItemsChoiceType30? kind)
+        {
+            if (o is CT_Markup markup && (kind is null or ItemsChoiceType30.customXmlMoveToRangeEnd))
+            {
+                markup.Write(sw, "customXmlMoveToRangeEnd");
+            }
+            else if (o is CT_MarkupRange range && (kind is null or ItemsChoiceType30.moveToRangeEnd))
+            {
+                range.Write(sw, "moveToRangeEnd");
+            }
+            else if (o is CT_MoveBookmark bookmark && (kind is null or ItemsChoiceType30.moveToRangeStart))
+            {
+                bookmark.Write(sw, "moveToRangeStart");
+            }
+            else if (o is CT_Markup ctMarkup && (kind is null or ItemsChoiceType30.customXmlDelRangeEnd))
+            {
+                ctMarkup.Write(sw, "customXmlDelRangeEnd");
+            }
+            else if (o is CT_MoveBookmark moveBookmark && (kind is null or ItemsChoiceType30.moveFromRangeStart))
+            {
+                moveBookmark.Write(sw, "moveFromRangeStart");
+            }
+            else if (o is CT_MarkupRange markupRange && (kind is null or ItemsChoiceType30.bookmarkEnd))
+            {
+                markupRange.Write(sw, "bookmarkEnd");
+            }
+            else if (o is CT_Bookmark ctBookmark && (kind is null or ItemsChoiceType30.bookmarkStart))
+            {
+                ctBookmark.Write(sw, "bookmarkStart");
+            }
+            else if (o is CT_MarkupRange ctMarkupRange && (kind is null or ItemsChoiceType30.commentRangeEnd))
+            {
+                ctMarkupRange.Write(sw, "commentRangeEnd");
+            }
+            else if (o is CT_MarkupRange range1 && (kind is null or ItemsChoiceType30.commentRangeStart))
+            {
+                range1.Write(sw, "commentRangeStart");
+            }
+            else if (o is CT_TrackChange change && (kind is null or ItemsChoiceType30.customXmlMoveToRangeStart))
+            {
+                change.Write(sw, "customXmlMoveToRangeStart");
+            }
+            else if (o is CT_Markup markup1 && (kind is null or ItemsChoiceType30.customXmlInsRangeEnd))
+            {
+                markup1.Write(sw, "customXmlInsRangeEnd");
+            }
+            else if (o is CT_TrackChange trackChange && (kind is null or ItemsChoiceType30.customXmlInsRangeStart))
+            {
+                trackChange.Write(sw, "customXmlInsRangeStart");
+            }
+            else if (o is CT_TrackChange ctTrackChange && (kind is null or ItemsChoiceType30.customXmlDelRangeStart))
+            {
+                ctTrackChange.Write(sw, "customXmlDelRangeStart");
+            }
+            else if (o is CT_Markup ctMarkup1 && (kind is null or ItemsChoiceType30.customXmlMoveFromRangeEnd))
+            {
+                ctMarkup1.Write(sw, "customXmlMoveFromRangeEnd");
+            }
+            else if (o is CT_TrackChange change1 && (kind is null or ItemsChoiceType30.customXmlMoveFromRangeStart))
+            {
+                change1.Write(sw, "customXmlMoveFromRangeStart");
+            }
+            else if (o is CT_MarkupRange markupRange1 && (kind is null or ItemsChoiceType30.moveFromRangeEnd))
+            {
+                markupRange1.Write(sw, "moveFromRangeEnd");
+            }
+            else
+            {
+                return false;
+            }
+            return true;
+        }
+
+        private static bool WriteItem1(StreamWriter sw, object o, Items1ChoiceType? kind)
+        {
+            if (o is CT_SdtRow row && (kind is null or Items1ChoiceType.sdt))
+            {
+                row.Write(sw, "sdt");
+            }
+            else if (o is CT_CustomXmlRow xmlRow && (kind is null or Items1ChoiceType.customXml))
+            {
+                xmlRow.Write(sw, "customXml");
+            }
+            else if (o is CT_Markup markup && (kind is null or Items1ChoiceType.customXmlInsRangeEnd))
+            {
+                markup.Write(sw, "customXmlInsRangeEnd");
+            }
+            else if (o is CT_TrackChange change && (kind is null or Items1ChoiceType.customXmlInsRangeStart))
+            {
+                change.Write(sw, "customXmlInsRangeStart");
+            }
+            else if (o is CT_Markup ctMarkup && (kind is null or Items1ChoiceType.customXmlMoveFromRangeEnd))
+            {
+                ctMarkup.Write(sw, "customXmlMoveFromRangeEnd");
+            }
+            else if (o is CT_TrackChange trackChange && (kind is null or Items1ChoiceType.customXmlMoveFromRangeStart))
+            {
+                trackChange.Write(sw, "customXmlMoveFromRangeStart");
+            }
+            else if (o is CT_Markup markup1 && (kind is null or Items1ChoiceType.customXmlMoveToRangeEnd))
+            {
+                markup1.Write(sw, "customXmlMoveToRangeEnd");
+            }
+            else if (o is CT_TrackChange ctTrackChange && (kind is null or Items1ChoiceType.customXmlMoveToRangeStart))
+            {
+                ctTrackChange.Write(sw, "customXmlMoveToRangeStart");
+            }
+            else if (o is CT_RunTrackChange runTrackChange && (kind is null or Items1ChoiceType.del))
+            {
+                runTrackChange.Write(sw, "del");
+            }
+            else if (o is CT_RunTrackChange ctRunTrackChange && (kind is null or Items1ChoiceType.ins))
+            {
+                ctRunTrackChange.Write(sw, "ins");
+            }
+            else if (o is CT_RunTrackChange change1 && (kind is null or Items1ChoiceType.moveFrom))
+            {
+                change1.Write(sw, "moveFrom");
+            }
+            else if (o is CT_MarkupRange range && (kind is null or Items1ChoiceType.moveFromRangeEnd))
+            {
+                range.Write(sw, "moveFromRangeEnd");
+            }
+            else if (o is CT_MarkupRange markupRange && (kind is null or Items1ChoiceType.commentRangeStart))
+            {
+                markupRange.Write(sw, "commentRangeStart");
+            }
+            else if (o is CT_RunTrackChange trackChange1 && (kind is null or Items1ChoiceType.moveTo))
+            {
+                trackChange1.Write(sw, "moveTo");
+            }
+            else if (o is CT_MarkupRange ctMarkupRange && (kind is null or Items1ChoiceType.moveToRangeEnd))
+            {
+                ctMarkupRange.Write(sw, "moveToRangeEnd");
+            }
+            else if (o is CT_MoveBookmark bookmark && (kind is null or Items1ChoiceType.moveToRangeStart))
+            {
+                bookmark.Write(sw, "moveToRangeStart");
+            }
+            else if (o is CT_Perm perm && (kind is null or Items1ChoiceType.permEnd))
+            {
+                perm.Write(sw, "permEnd");
+            }
+            else if (o is CT_PermStart start && (kind is null or Items1ChoiceType.permStart))
+            {
+                start.Write(sw, "permStart");
+            }
+            else if (o is CT_ProofErr err && (kind is null or Items1ChoiceType.proofErr))
+            {
+                err.Write(sw, "proofErr");
+            }
+            else if (o is CT_OMath math && (kind is null or Items1ChoiceType.oMath))
+            {
+                math.Write(sw, "oMath");
+            }
+            else if (o is CT_Row ctRow && (kind is null or Items1ChoiceType.tr))
+            {
+                ctRow.Write(sw, "tr");
+            }
+            else if (o is CT_MoveBookmark moveBookmark && (kind is null or Items1ChoiceType.moveFromRangeStart))
+            {
+                moveBookmark.Write(sw, "moveFromRangeStart");
+            }
+            else if (o is CT_Markup ctMarkup1 && (kind is null or Items1ChoiceType.customXmlDelRangeEnd))
+            {
+                ctMarkup1.Write(sw, "customXmlDelRangeEnd");
+            }
+            else if (o is CT_TrackChange ctTrackChange1 && (kind is null or Items1ChoiceType.customXmlDelRangeStart))
+            {
+                ctTrackChange1.Write(sw, "customXmlDelRangeStart");
+            }
+            else if (o is CT_OMathPara para && (kind is null or Items1ChoiceType.oMathPara))
+            {
+                para.Write(sw, "oMathPara");
+            }
+            else if (o is CT_MarkupRange range1 && (kind is null or Items1ChoiceType.bookmarkEnd))
+            {
+                range1.Write(sw, "bookmarkEnd");
+            }
+            else if (o is CT_Bookmark ctBookmark && (kind is null or Items1ChoiceType.bookmarkStart))
+            {
+                ctBookmark.Write(sw, "bookmarkStart");
+            }
+            else if (o is CT_MarkupRange markupRange1 && (kind is null or Items1ChoiceType.commentRangeEnd))
+            {
+                markupRange1.Write(sw, "commentRangeEnd");
+            }
+            else
+            {
+                return false;
+            }
+            return true;
         }
 
         [XmlElement("bookmarkEnd", typeof(CT_MarkupRange), Order = 0)]
@@ -3655,133 +3680,137 @@ namespace NPOI.OpenXmlFormats.Wordprocessing
             {
                 this.tcPr.Write(sw, "tcPr");
             }
-            var choices = this.ItemsElementName;
-            for(var i = 0; i < this.Items.Count; i++)
-            {
-                var o = this.Items[i];
-                var kind = choices != null && i < choices.Count ? choices[i] : (ItemsChoiceTableCellType?)null;
-                if(o is CT_MarkupRange range && (kind is null or ItemsChoiceTableCellType.commentRangeEnd))
-                {
-                    range.Write(sw, "commentRangeEnd");
-                }
-                else if (o is CT_OMath math)
-                {
-                    math.Write(sw, "oMath");
-                }
-                else if (o is CT_OMathPara para)
-                {
-                    para.Write(sw, "oMathPara");
-                }
-                else if (o is CT_AltChunk chunk)
-                {
-                    chunk.Write(sw, "altChunk");
-                }
-                else if(o is CT_MarkupRange markupRange && (kind is null or ItemsChoiceTableCellType.bookmarkEnd))
-                {
-                    markupRange.Write(sw, "bookmarkEnd");
-                }
-                else if(o is CT_Bookmark bookmark && (kind is null or ItemsChoiceTableCellType.bookmarkStart))
-                {
-                    bookmark.Write(sw, "bookmarkStart");
-                }
-                else if(o is CT_MoveBookmark moveBookmark && (kind is null or ItemsChoiceTableCellType.moveFromRangeStart))
-                {
-                    moveBookmark.Write(sw, "moveFromRangeStart");
-                }
-                else if(o is CT_MarkupRange ctMarkupRange && (kind is null or ItemsChoiceTableCellType.commentRangeStart))
-                {
-                    ctMarkupRange.Write(sw, "commentRangeStart");
-                }
-                else if (o is CT_CustomXmlBlock block)
-                {
-                    block.Write(sw, "customXml");
-                }
-                else if(o is CT_Markup markup && (kind is null or ItemsChoiceTableCellType.customXmlDelRangeEnd))
-                {
-                    markup.Write(sw, "customXmlDelRangeEnd");
-                }
-                else if(o is CT_TrackChange change && (kind is null or ItemsChoiceTableCellType.customXmlDelRangeStart))
-                {
-                    change.Write(sw, "customXmlDelRangeStart");
-                }
-                else if(o is CT_Markup ctMarkup && (kind is null or ItemsChoiceTableCellType.customXmlInsRangeEnd))
-                {
-                    ctMarkup.Write(sw, "customXmlInsRangeEnd");
-                }
-                else if(o is CT_TrackChange trackChange && (kind is null or ItemsChoiceTableCellType.customXmlInsRangeStart))
-                {
-                    trackChange.Write(sw, "customXmlInsRangeStart");
-                }
-                else if(o is CT_Markup markup1 && (kind is null or ItemsChoiceTableCellType.customXmlMoveFromRangeEnd))
-                {
-                    markup1.Write(sw, "customXmlMoveFromRangeEnd");
-                }
-                else if(o is CT_TrackChange ctTrackChange && (kind is null or ItemsChoiceTableCellType.customXmlMoveFromRangeStart))
-                {
-                    ctTrackChange.Write(sw, "customXmlMoveFromRangeStart");
-                }
-                else if(o is CT_Markup ctMarkup1 && (kind is null or ItemsChoiceTableCellType.customXmlMoveToRangeEnd))
-                {
-                    ctMarkup1.Write(sw, "customXmlMoveToRangeEnd");
-                }
-                else if(o is CT_TrackChange change1 && (kind is null or ItemsChoiceTableCellType.customXmlMoveToRangeStart))
-                {
-                    change1.Write(sw, "customXmlMoveToRangeStart");
-                }
-                else if(o is CT_RunTrackChange runTrackChange && (kind is null or ItemsChoiceTableCellType.del))
-                {
-                    runTrackChange.Write(sw, "del");
-                }
-                else if(o is CT_RunTrackChange ctRunTrackChange && (kind is null or ItemsChoiceTableCellType.ins))
-                {
-                    ctRunTrackChange.Write(sw, "ins");
-                }
-                else if(o is CT_RunTrackChange trackChange1 && (kind is null or ItemsChoiceTableCellType.moveFrom))
-                {
-                    trackChange1.Write(sw, "moveFrom");
-                }
-                else if(o is CT_MarkupRange range1 && (kind is null or ItemsChoiceTableCellType.moveFromRangeEnd))
-                {
-                    range1.Write(sw, "moveFromRangeEnd");
-                }
-                else if (o is CT_SdtBlock sdtBlock)
-                {
-                    sdtBlock.Write(sw, "sdt");
-                }
-                else if(o is CT_RunTrackChange runTrackChange1 && (kind is null or ItemsChoiceTableCellType.moveTo))
-                {
-                    runTrackChange1.Write(sw, "moveTo");
-                }
-                else if(o is CT_MarkupRange markupRange1 && (kind is null or ItemsChoiceTableCellType.moveToRangeEnd))
-                {
-                    markupRange1.Write(sw, "moveToRangeEnd");
-                }
-                else if(o is CT_MoveBookmark ctMoveBookmark && (kind is null or ItemsChoiceTableCellType.moveToRangeStart))
-                {
-                    ctMoveBookmark.Write(sw, "moveToRangeStart");
-                }
-                else if (o is CT_P p)
-                {
-                    p.Write(sw, "p");
-                }
-                else if(o is CT_Perm perm && (kind is null or ItemsChoiceTableCellType.permEnd))
-                {
-                    perm.Write(sw, "permEnd");
-                }
-                else if (o is CT_ProofErr err)
-                {
-                    err.Write(sw, "proofErr");
-                }
-                else if(o is CT_PermStart start && (kind is null or ItemsChoiceTableCellType.permStart))
-                {
-                    start.Write(sw, "permStart");
-                }
-                else if (o is CT_Tbl tbl)
-                {
-                    tbl.Write(sw, "tbl");
-                }
-            }
+            ChoiceNames.WriteAll(sw, this.Items, this.ItemsElementName, WriteItem);
             sw.WriteEndW(nodeName);
+        }
+
+        private static bool WriteItem(StreamWriter sw, object o, ItemsChoiceTableCellType? kind)
+        {
+            if(o is CT_MarkupRange range && (kind is null or ItemsChoiceTableCellType.commentRangeEnd))
+            {
+                range.Write(sw, "commentRangeEnd");
+            }
+            else if (o is CT_OMath math)
+            {
+                math.Write(sw, "oMath");
+            }
+            else if (o is CT_OMathPara para)
+            {
+                para.Write(sw, "oMathPara");
+            }
+            else if (o is CT_AltChunk chunk)
+            {
+                chunk.Write(sw, "altChunk");
+            }
+            else if(o is CT_MarkupRange markupRange && (kind is null or ItemsChoiceTableCellType.bookmarkEnd))
+            {
+                markupRange.Write(sw, "bookmarkEnd");
+            }
+            else if(o is CT_Bookmark bookmark && (kind is null or ItemsChoiceTableCellType.bookmarkStart))
+            {
+                bookmark.Write(sw, "bookmarkStart");
+            }
+            else if(o is CT_MoveBookmark moveBookmark && (kind is null or ItemsChoiceTableCellType.moveFromRangeStart))
+            {
+                moveBookmark.Write(sw, "moveFromRangeStart");
+            }
+            else if(o is CT_MarkupRange ctMarkupRange && (kind is null or ItemsChoiceTableCellType.commentRangeStart))
+            {
+                ctMarkupRange.Write(sw, "commentRangeStart");
+            }
+            else if (o is CT_CustomXmlBlock block)
+            {
+                block.Write(sw, "customXml");
+            }
+            else if(o is CT_Markup markup && (kind is null or ItemsChoiceTableCellType.customXmlDelRangeEnd))
+            {
+                markup.Write(sw, "customXmlDelRangeEnd");
+            }
+            else if(o is CT_TrackChange change && (kind is null or ItemsChoiceTableCellType.customXmlDelRangeStart))
+            {
+                change.Write(sw, "customXmlDelRangeStart");
+            }
+            else if(o is CT_Markup ctMarkup && (kind is null or ItemsChoiceTableCellType.customXmlInsRangeEnd))
+            {
+                ctMarkup.Write(sw, "customXmlInsRangeEnd");
+            }
+            else if(o is CT_TrackChange trackChange && (kind is null or ItemsChoiceTableCellType.customXmlInsRangeStart))
+            {
+                trackChange.Write(sw, "customXmlInsRangeStart");
+            }
+            else if(o is CT_Markup markup1 && (kind is null or ItemsChoiceTableCellType.customXmlMoveFromRangeEnd))
+            {
+                markup1.Write(sw, "customXmlMoveFromRangeEnd");
+            }
+            else if(o is CT_TrackChange ctTrackChange && (kind is null or ItemsChoiceTableCellType.customXmlMoveFromRangeStart))
+            {
+                ctTrackChange.Write(sw, "customXmlMoveFromRangeStart");
+            }
+            else if(o is CT_Markup ctMarkup1 && (kind is null or ItemsChoiceTableCellType.customXmlMoveToRangeEnd))
+            {
+                ctMarkup1.Write(sw, "customXmlMoveToRangeEnd");
+            }
+            else if(o is CT_TrackChange change1 && (kind is null or ItemsChoiceTableCellType.customXmlMoveToRangeStart))
+            {
+                change1.Write(sw, "customXmlMoveToRangeStart");
+            }
+            else if(o is CT_RunTrackChange runTrackChange && (kind is null or ItemsChoiceTableCellType.del))
+            {
+                runTrackChange.Write(sw, "del");
+            }
+            else if(o is CT_RunTrackChange ctRunTrackChange && (kind is null or ItemsChoiceTableCellType.ins))
+            {
+                ctRunTrackChange.Write(sw, "ins");
+            }
+            else if(o is CT_RunTrackChange trackChange1 && (kind is null or ItemsChoiceTableCellType.moveFrom))
+            {
+                trackChange1.Write(sw, "moveFrom");
+            }
+            else if(o is CT_MarkupRange range1 && (kind is null or ItemsChoiceTableCellType.moveFromRangeEnd))
+            {
+                range1.Write(sw, "moveFromRangeEnd");
+            }
+            else if (o is CT_SdtBlock sdtBlock)
+            {
+                sdtBlock.Write(sw, "sdt");
+            }
+            else if(o is CT_RunTrackChange runTrackChange1 && (kind is null or ItemsChoiceTableCellType.moveTo))
+            {
+                runTrackChange1.Write(sw, "moveTo");
+            }
+            else if(o is CT_MarkupRange markupRange1 && (kind is null or ItemsChoiceTableCellType.moveToRangeEnd))
+            {
+                markupRange1.Write(sw, "moveToRangeEnd");
+            }
+            else if(o is CT_MoveBookmark ctMoveBookmark && (kind is null or ItemsChoiceTableCellType.moveToRangeStart))
+            {
+                ctMoveBookmark.Write(sw, "moveToRangeStart");
+            }
+            else if (o is CT_P p)
+            {
+                p.Write(sw, "p");
+            }
+            else if(o is CT_Perm perm && (kind is null or ItemsChoiceTableCellType.permEnd))
+            {
+                perm.Write(sw, "permEnd");
+            }
+            else if (o is CT_ProofErr err)
+            {
+                err.Write(sw, "proofErr");
+            }
+            else if(o is CT_PermStart start && (kind is null or ItemsChoiceTableCellType.permStart))
+            {
+                start.Write(sw, "permStart");
+            }
+            else if (o is CT_Tbl tbl)
+            {
+                tbl.Write(sw, "tbl");
+            }
+            else
+            {
+                return false;
+            }
+            return true;
         }
 
         [XmlElement("oMath", typeof(CT_OMath), Namespace = "http://schemas.openxmlformats.org/officeDocument/2006/math", Order = 1)]
@@ -5899,125 +5928,129 @@ namespace NPOI.OpenXmlFormats.Wordprocessing
             {
                 this.trPr.Write(sw, "trPr");
             }
-            var choices = this.ItemsElementName;
-            for(var i = 0; i < this.Items.Count; i++)
-            {
-                var o = this.Items[i];
-                var kind = choices != null && i < choices.Count ? choices[i] : (ItemsChoiceTableRowType?)null;
-                if(o is CT_Bookmark bookmark && (kind is null or ItemsChoiceTableRowType.bookmarkStart))
-                {
-                    bookmark.Write(sw, "bookmarkStart");
-                }
-                else if(o is CT_MarkupRange range && (kind is null or ItemsChoiceTableRowType.commentRangeEnd))
-                {
-                    range.Write(sw, "commentRangeEnd");
-                }
-                else if(o is CT_MarkupRange markupRange && (kind is null or ItemsChoiceTableRowType.commentRangeStart))
-                {
-                    markupRange.Write(sw, "commentRangeStart");
-                }
-                else if(o is CT_TrackChange change && (kind is null or ItemsChoiceTableRowType.customXmlInsRangeStart))
-                {
-                    change.Write(sw, "customXmlInsRangeStart");
-                }
-                else if(o is CT_TrackChange trackChange && (kind is null or ItemsChoiceTableRowType.customXmlMoveFromRangeStart))
-                {
-                    trackChange.Write(sw, "customXmlMoveFromRangeStart");
-                }
-                else if(o is CT_Markup markup && (kind is null or ItemsChoiceTableRowType.customXmlMoveToRangeEnd))
-                {
-                    markup.Write(sw, "customXmlMoveToRangeEnd");
-                }
-                else if(o is CT_TrackChange ctTrackChange && (kind is null or ItemsChoiceTableRowType.customXmlMoveToRangeStart))
-                {
-                    ctTrackChange.Write(sw, "customXmlMoveToRangeStart");
-                }
-                else if(o is CT_RunTrackChange runTrackChange && (kind is null or ItemsChoiceTableRowType.del))
-                {
-                    runTrackChange.Write(sw, "del");
-                }
-                else if(o is CT_RunTrackChange ctRunTrackChange && (kind is null or ItemsChoiceTableRowType.moveTo))
-                {
-                    ctRunTrackChange.Write(sw, "moveTo");
-                }
-                else if (o is CT_OMath math)
-                {
-                    math.Write(sw, "oMath");
-                }
-                else if (o is CT_OMathPara para)
-                {
-                    para.Write(sw, "oMathPara");
-                }
-                else if(o is CT_MarkupRange ctMarkupRange && (kind is null or ItemsChoiceTableRowType.bookmarkEnd))
-                {
-                    ctMarkupRange.Write(sw, "bookmarkEnd");
-                }
-                else if (o is CT_CustomXmlCell cell)
-                {
-                    cell.Write(sw, "customXml");
-                }
-                else if(o is CT_TrackChange change1 && (kind is null or ItemsChoiceTableRowType.customXmlDelRangeStart))
-                {
-                    change1.Write(sw, "customXmlDelRangeStart");
-                }
-                else if(o is CT_Markup ctMarkup && (kind is null or ItemsChoiceTableRowType.customXmlInsRangeEnd))
-                {
-                    ctMarkup.Write(sw, "customXmlInsRangeEnd");
-                }
-                else if(o is CT_Markup markup1 && (kind is null or ItemsChoiceTableRowType.customXmlMoveFromRangeEnd))
-                {
-                    markup1.Write(sw, "customXmlMoveFromRangeEnd");
-                }
-                else if(o is CT_RunTrackChange trackChange1 && (kind is null or ItemsChoiceTableRowType.ins))
-                {
-                    trackChange1.Write(sw, "ins");
-                }
-                else if(o is CT_RunTrackChange runTrackChange1 && (kind is null or ItemsChoiceTableRowType.moveFrom))
-                {
-                    runTrackChange1.Write(sw, "moveFrom");
-                }
-                else if(o is CT_MarkupRange range1 && (kind is null or ItemsChoiceTableRowType.moveFromRangeEnd))
-                {
-                    range1.Write(sw, "moveFromRangeEnd");
-                }
-                else if(o is CT_MoveBookmark moveBookmark && (kind is null or ItemsChoiceTableRowType.moveFromRangeStart))
-                {
-                    moveBookmark.Write(sw, "moveFromRangeStart");
-                }
-                else if(o is CT_Markup ctMarkup1 && (kind is null or ItemsChoiceTableRowType.customXmlDelRangeEnd))
-                {
-                    ctMarkup1.Write(sw, "customXmlDelRangeEnd");
-                }
-                else if(o is CT_MarkupRange markupRange1 && (kind is null or ItemsChoiceTableRowType.moveToRangeEnd))
-                {
-                    markupRange1.Write(sw, "moveToRangeEnd");
-                }
-                else if(o is CT_MoveBookmark ctMoveBookmark && (kind is null or ItemsChoiceTableRowType.moveToRangeStart))
-                {
-                    ctMoveBookmark.Write(sw, "moveToRangeStart");
-                }
-                else if(o is CT_Perm perm && (kind is null or ItemsChoiceTableRowType.permEnd))
-                {
-                    perm.Write(sw, "permEnd");
-                }
-                else if(o is CT_PermStart start && (kind is null or ItemsChoiceTableRowType.permStart))
-                {
-                    start.Write(sw, "permStart");
-                }
-                else if (o is CT_ProofErr err)
-                {
-                    err.Write(sw, "proofErr");
-                }
-                else if (o is CT_SdtCell sdtCell)
-                {
-                    sdtCell.Write(sw, "sdt");
-                }
-                else if (o is CT_Tc tc)
-                {
-                    tc.Write(sw, "tc");
-                }
-            }
+            ChoiceNames.WriteAll(sw, this.Items, this.ItemsElementName, WriteItem);
             sw.WriteEndW(nodeName);
+        }
+
+        private static bool WriteItem(StreamWriter sw, object o, ItemsChoiceTableRowType? kind)
+        {
+            if(o is CT_Bookmark bookmark && (kind is null or ItemsChoiceTableRowType.bookmarkStart))
+            {
+                bookmark.Write(sw, "bookmarkStart");
+            }
+            else if(o is CT_MarkupRange range && (kind is null or ItemsChoiceTableRowType.commentRangeEnd))
+            {
+                range.Write(sw, "commentRangeEnd");
+            }
+            else if(o is CT_MarkupRange markupRange && (kind is null or ItemsChoiceTableRowType.commentRangeStart))
+            {
+                markupRange.Write(sw, "commentRangeStart");
+            }
+            else if(o is CT_TrackChange change && (kind is null or ItemsChoiceTableRowType.customXmlInsRangeStart))
+            {
+                change.Write(sw, "customXmlInsRangeStart");
+            }
+            else if(o is CT_TrackChange trackChange && (kind is null or ItemsChoiceTableRowType.customXmlMoveFromRangeStart))
+            {
+                trackChange.Write(sw, "customXmlMoveFromRangeStart");
+            }
+            else if(o is CT_Markup markup && (kind is null or ItemsChoiceTableRowType.customXmlMoveToRangeEnd))
+            {
+                markup.Write(sw, "customXmlMoveToRangeEnd");
+            }
+            else if(o is CT_TrackChange ctTrackChange && (kind is null or ItemsChoiceTableRowType.customXmlMoveToRangeStart))
+            {
+                ctTrackChange.Write(sw, "customXmlMoveToRangeStart");
+            }
+            else if(o is CT_RunTrackChange runTrackChange && (kind is null or ItemsChoiceTableRowType.del))
+            {
+                runTrackChange.Write(sw, "del");
+            }
+            else if(o is CT_RunTrackChange ctRunTrackChange && (kind is null or ItemsChoiceTableRowType.moveTo))
+            {
+                ctRunTrackChange.Write(sw, "moveTo");
+            }
+            else if (o is CT_OMath math)
+            {
+                math.Write(sw, "oMath");
+            }
+            else if (o is CT_OMathPara para)
+            {
+                para.Write(sw, "oMathPara");
+            }
+            else if(o is CT_MarkupRange ctMarkupRange && (kind is null or ItemsChoiceTableRowType.bookmarkEnd))
+            {
+                ctMarkupRange.Write(sw, "bookmarkEnd");
+            }
+            else if (o is CT_CustomXmlCell cell)
+            {
+                cell.Write(sw, "customXml");
+            }
+            else if(o is CT_TrackChange change1 && (kind is null or ItemsChoiceTableRowType.customXmlDelRangeStart))
+            {
+                change1.Write(sw, "customXmlDelRangeStart");
+            }
+            else if(o is CT_Markup ctMarkup && (kind is null or ItemsChoiceTableRowType.customXmlInsRangeEnd))
+            {
+                ctMarkup.Write(sw, "customXmlInsRangeEnd");
+            }
+            else if(o is CT_Markup markup1 && (kind is null or ItemsChoiceTableRowType.customXmlMoveFromRangeEnd))
+            {
+                markup1.Write(sw, "customXmlMoveFromRangeEnd");
+            }
+            else if(o is CT_RunTrackChange trackChange1 && (kind is null or ItemsChoiceTableRowType.ins))
+            {
+                trackChange1.Write(sw, "ins");
+            }
+            else if(o is CT_RunTrackChange runTrackChange1 && (kind is null or ItemsChoiceTableRowType.moveFrom))
+            {
+                runTrackChange1.Write(sw, "moveFrom");
+            }
+            else if(o is CT_MarkupRange range1 && (kind is null or ItemsChoiceTableRowType.moveFromRangeEnd))
+            {
+                range1.Write(sw, "moveFromRangeEnd");
+            }
+            else if(o is CT_MoveBookmark moveBookmark && (kind is null or ItemsChoiceTableRowType.moveFromRangeStart))
+            {
+                moveBookmark.Write(sw, "moveFromRangeStart");
+            }
+            else if(o is CT_Markup ctMarkup1 && (kind is null or ItemsChoiceTableRowType.customXmlDelRangeEnd))
+            {
+                ctMarkup1.Write(sw, "customXmlDelRangeEnd");
+            }
+            else if(o is CT_MarkupRange markupRange1 && (kind is null or ItemsChoiceTableRowType.moveToRangeEnd))
+            {
+                markupRange1.Write(sw, "moveToRangeEnd");
+            }
+            else if(o is CT_MoveBookmark ctMoveBookmark && (kind is null or ItemsChoiceTableRowType.moveToRangeStart))
+            {
+                ctMoveBookmark.Write(sw, "moveToRangeStart");
+            }
+            else if(o is CT_Perm perm && (kind is null or ItemsChoiceTableRowType.permEnd))
+            {
+                perm.Write(sw, "permEnd");
+            }
+            else if(o is CT_PermStart start && (kind is null or ItemsChoiceTableRowType.permStart))
+            {
+                start.Write(sw, "permStart");
+            }
+            else if (o is CT_ProofErr err)
+            {
+                err.Write(sw, "proofErr");
+            }
+            else if (o is CT_SdtCell sdtCell)
+            {
+                sdtCell.Write(sw, "sdt");
+            }
+            else if (o is CT_Tc tc)
+            {
+                tc.Write(sw, "tc");
+            }
+            else
+            {
+                return false;
+            }
+            return true;
         }
         public CT_Row Copy()
         {

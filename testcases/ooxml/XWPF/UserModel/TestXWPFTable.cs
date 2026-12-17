@@ -137,6 +137,50 @@ namespace TestCases.XWPF.UserModel
             ClassicAssert.AreEqual("2026-01-01T00:00:00Z", actual.Attributes["date", wordprocessingNamespace].Value);
         }
 
+        [Test]
+        public void TestTableItemsAddedWithoutElementNames()
+        {
+            const string wordprocessingNamespace = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+            var source = new XmlDocument();
+            source.LoadXml($"""
+                <w:tbl xmlns:w="{wordprocessingNamespace}">
+                  <w:bookmarkStart w:id="1" w:name="table"/>
+                  <w:tr>
+                    <w:bookmarkStart w:id="2" w:name="row"/>
+                    <w:tc><w:commentRangeEnd w:id="3"/><w:p/></w:tc>
+                  </w:tr>
+                </w:tbl>
+                """);
+            var namespaces = new XmlNamespaceManager(source.NameTable);
+            namespaces.AddNamespace("w", wordprocessingNamespace);
+            var table = CT_Tbl.Parse(source.DocumentElement, namespaces);
+            var row = table.GetTrArray(0);
+            var cell = row.GetTcArray(0);
+
+            // Appended items have no name; inserted ones also shift the names of the items after them.
+            table.Items.Add(new CT_Markup { id = "4" });
+            table.Items1.Add(new CT_Row());
+            row.Items.Insert(0, new CT_Tc());
+            cell.Items.Insert(0, new CT_P());
+
+            var saved = SerializeTable(table);
+
+            AssertChildren(saved.GetElementsByTagName("tbl", wordprocessingNamespace)[0], "bookmarkStart:1", "customXmlMoveToRangeEnd:4", "tr", "tr");
+            AssertChildren(saved.GetElementsByTagName("tr", wordprocessingNamespace)[0], "tc", "bookmarkStart:2", "tc");
+            AssertChildren(saved.GetElementsByTagName("tc", wordprocessingNamespace)[1], "p", "commentRangeEnd:3", "p");
+
+            void AssertChildren(XmlNode container, params string[] expected)
+            {
+                var actual = new List<string>();
+                foreach (XmlNode child in container.ChildNodes)
+                {
+                    var id = child.Attributes?["id", wordprocessingNamespace]?.Value;
+                    actual.Add(id == null ? child.LocalName : $"{child.LocalName}:{id}");
+                }
+                CollectionAssert.AreEqual(expected, actual);
+            }
+        }
+
         private static XmlDocument SerializeTable(CT_Tbl table)
         {
             var document = new CT_Document();
