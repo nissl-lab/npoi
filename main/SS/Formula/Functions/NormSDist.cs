@@ -10,6 +10,24 @@ namespace NPOI.SS.Formula.Functions
         public static NormSDist instance = new NormSDist();
         public override ValueEval Evaluate(int srcRowIndex, int srcColumnIndex, ValueEval arg1)
         {
+            return Evaluate(srcRowIndex, srcColumnIndex, arg1, true);
+        }
+
+        public ValueEval Evaluate(int srcRowIndex, int srcColumnIndex, ValueEval arg1, ValueEval arg2)
+        {
+            try
+            {
+                bool cumulative = NormDist.EvaluateCumulative(arg2, srcRowIndex, srcColumnIndex);
+                return Evaluate(srcRowIndex, srcColumnIndex, arg1, cumulative);
+            }
+            catch (EvaluationException e)
+            {
+                return e.GetErrorEval();
+            }
+        }
+
+        private static ValueEval Evaluate(int srcRowIndex, int srcColumnIndex, ValueEval arg1, bool cumulative)
+        {
             try
             {
                 Double xval = evaluateValue(arg1, srcRowIndex, srcColumnIndex);
@@ -17,12 +35,8 @@ namespace NPOI.SS.Formula.Functions
                 {
                     return ErrorEval.VALUE_INVALID;
                 }
-                else if (xval < 0)
-                {
-                    return ErrorEval.NUM_ERROR;
-                }
 
-                return new NumberEval(NormDist.probability(xval, 0, 1, true));
+                return new NumberEval(NormDist.probability(xval, 0, 1, cumulative));
             }
             catch (EvaluationException e)
             {
@@ -34,6 +48,10 @@ namespace NPOI.SS.Formula.Functions
             if (args.Length == 1)
             {
                 return Evaluate(ec.RowIndex, ec.ColumnIndex, args[0]);
+            }
+            else if (args.Length == 2)
+            {
+                return Evaluate(ec.RowIndex, ec.ColumnIndex, args[0], args[1]);
             }
 
             return ErrorEval.VALUE_INVALID;

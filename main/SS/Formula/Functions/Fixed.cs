@@ -88,11 +88,11 @@ namespace NPOI.SS.Formula.Functions
                 if (places < 0)
                 {
                     number = number / DecimalConversion.ToDecimal(Math.Pow(10, -places));
-                    number = Math.Round(number, 0);
+                    number = Math.Round(number, 0, MidpointRounding.AwayFromZero);
                     number = number * DecimalConversion.ToDecimal(Math.Pow(10, -places));
                 }
                 else
-                    number = Math.Round(number, places);
+                    number = Math.Round(number, places, MidpointRounding.AwayFromZero);
 
                 // Format number conditionally using a thousands separator.
                 /*NumberFormat nf = NumberFormat.GetNumberInstance(Locale.US);

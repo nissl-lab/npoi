@@ -40,7 +40,7 @@ namespace NPOI.SS.Formula.Functions
 
             int code = (int)text[0];
 
-            return new StringEval(code.ToString());
+            return new NumberEval(code);
         }
     }
 }

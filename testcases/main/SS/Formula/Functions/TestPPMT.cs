@@ -20,6 +20,8 @@
 namespace TestCases.SS.Formula.Functions
 {
     using NPOI.HSSF.UserModel;
+    using NPOI.SS.Formula.Eval;
+    using NPOI.SS.Formula.Functions;
     using NPOI.SS.UserModel;
     using NUnit.Framework;using NUnit.Framework.Legacy;
     using TestCases.HSSF;
@@ -52,6 +54,64 @@ namespace TestCases.SS.Formula.Functions
             fe.Evaluate(ex1cell2);
             ClassicAssert.AreEqual(-27598.05, ex1cell2.NumericCellValue, 0.1);
 
+        }
+
+        [Test]
+        public void TestFutureValueAndType()
+        {
+            ConfirmValue(-299.41014550087743, 0.08, 10, 24, 10000);
+            ConfirmValue(-203.77351404932824, 0.08, 5, 24, 10000, 0);
+            ConfirmValue(-359.2921746010529, 0.08, 10, 24, 10000, 2000);
+            ConfirmValue(-277.2316162045156, 0.08, 10, 24, 10000, 0, 1);
+            ConfirmValue(-332.6779394454188, 0.08, 10, 24, 10000, 2000, 1);
+            ConfirmValue(-332.6779394454188, 0.08, 10, 24, 10000, 2000, -1);
+            ConfirmValue(-907.1625363357336, 0.08, 1, 24, 10000, 2000, 1);
+        }
+
+        [Test]
+        public void TestMissingOptionalArguments()
+        {
+            ValueEval[] args = { new NumberEval(0.08), new NumberEval(10), new NumberEval(24),
+                new NumberEval(10000), MissingArgEval.instance, new NumberEval(1) };
+            ValueEval result = new PPMT().Evaluate(args, 0, 0);
+            ClassicAssert.IsInstanceOf<NumberEval>(result);
+            ClassicAssert.AreEqual(-277.2316162045156, ((NumberEval)result).NumberValue, 1e-9);
+        }
+
+        [Test]
+        public void TestOptionalArgumentsInFormula()
+        {
+            HSSFWorkbook wb = new HSSFWorkbook();
+            IRow row = wb.CreateSheet().CreateRow(0);
+            row.CreateCell(2).SetCellValue(1);
+            row.CreateCell(3).SetCellValue(2000);
+            HSSFFormulaEvaluator fe = new HSSFFormulaEvaluator(wb);
+            ICell cell = row.CreateCell(0);
+            SS.Util.Utils.AssertDouble(fe, cell, "PPMT(0.08,10,24,10000,,1)", -277.2316162045156, 1e-9);
+            SS.Util.Utils.AssertDouble(fe, cell, "PPMT(0.08,10,24,10000,B1,C1)", -277.2316162045156, 1e-9);
+            SS.Util.Utils.AssertDouble(fe, cell, "PPMT(0.08,10,24,10000,D1)", -359.2921746010529, 1e-9);
+        }
+
+        [Test]
+        public void TestWrongNumberOfArguments()
+        {
+            ValueEval[] three = { new NumberEval(0.08), new NumberEval(10), new NumberEval(24) };
+            ClassicAssert.AreEqual(ErrorEval.VALUE_INVALID, new PPMT().Evaluate(three, 0, 0));
+            ValueEval[] seven = { new NumberEval(0.08), new NumberEval(10), new NumberEval(24),
+                new NumberEval(10000), new NumberEval(0), new NumberEval(0), new NumberEval(0) };
+            ClassicAssert.AreEqual(ErrorEval.VALUE_INVALID, new PPMT().Evaluate(seven, 0, 0));
+        }
+
+        private static void ConfirmValue(double expected, params double[] args)
+        {
+            ValueEval[] evals = new ValueEval[args.Length];
+            for (int i = 0; i < args.Length; i++)
+            {
+                evals[i] = new NumberEval(args[i]);
+            }
+            ValueEval result = new PPMT().Evaluate(evals, 0, 0);
+            ClassicAssert.IsInstanceOf<NumberEval>(result);
+            ClassicAssert.AreEqual(expected, ((NumberEval)result).NumberValue, 1e-9);
         }
     }
 

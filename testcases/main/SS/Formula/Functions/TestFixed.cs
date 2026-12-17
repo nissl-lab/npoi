@@ -84,6 +84,14 @@ namespace TestCases.SS.Formula.Functions
             Confirm("FIXED(10,-2,TRUE)", "0");
             // rounding propagation
             Confirm("FIXED(99.9,0,TRUE)", "100");
+            // midpoint rounding away from zero
+            Confirm("FIXED(2.5,0,TRUE)", "3");
+            Confirm("FIXED(-2.5,0,TRUE)", "-3");
+            Confirm("FIXED(123.45,1,TRUE)", "123.5");
+            Confirm("FIXED(0.125,2,TRUE)", "0.13");
+            Confirm("FIXED(250,-2,TRUE)", "300");
+            Confirm("FIXED(-1234.567,-1)", "-1,230");
+            Confirm("FIXED(-1234.567,1)", "-1,234.6");
         }
 
         [Test]

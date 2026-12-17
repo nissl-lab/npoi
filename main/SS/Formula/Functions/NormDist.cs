@@ -36,14 +36,10 @@ namespace NPOI.SS.Formula.Functions
                 {
                     return ErrorEval.NUM_ERROR;
                 }
-                var cumulative = OperandResolver.CoerceValueToBoolean(arg4, false);
-                if (cumulative==null)
-                {
-                    return ErrorEval.VALUE_INVALID;
-                }
+                bool cumulative = EvaluateCumulative(arg4, srcRowIndex, srcColumnIndex);
 
                 return new NumberEval(probability(
-                        xval, mean, stdev, (bool)cumulative));
+                        xval, mean, stdev, cumulative));
             }
             catch (EvaluationException e)
             {
@@ -58,6 +54,17 @@ namespace NPOI.SS.Formula.Functions
             }
 
             return ErrorEval.VALUE_INVALID;
+        }
+
+        internal static bool EvaluateCumulative(ValueEval arg, int srcRowIndex, int srcColumnIndex)
+        {
+            ValueEval ve = OperandResolver.GetSingleValue(arg, srcRowIndex, srcColumnIndex);
+            if (ve == MissingArgEval.instance)
+            {
+                return false;
+            }
+            bool? cumulative = OperandResolver.CoerceValueToBoolean(ve, false);
+            return cumulative == true;
         }
 
         private static Double evaluateValue(ValueEval arg, int srcRowIndex, int srcColumnIndex)

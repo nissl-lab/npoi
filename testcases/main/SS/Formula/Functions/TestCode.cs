@@ -17,11 +17,11 @@ namespace TestCases.SS.Formula.Functions
             return new Code().Evaluate(args, -1, -1);
         }
 
-        private static void confirmValue(String msg, String number1, String expected)
+        private static void confirmValue(String msg, String number1, int expected)
         {
             ValueEval result = invokeValue(number1);
-            ClassicAssert.AreEqual(typeof(StringEval), result.GetType());
-            ClassicAssert.AreEqual(expected, ((StringEval)result).StringValue, msg);
+            ClassicAssert.AreEqual(typeof(NumberEval), result.GetType());
+            ClassicAssert.AreEqual(expected, ((NumberEval)result).NumberValue, 0, msg);
         }
 
         private static void confirmValueError(String msg, String number1, ErrorEval numError)
@@ -34,10 +34,10 @@ namespace TestCases.SS.Formula.Functions
         [Test]
         public void TestBasic()
         {
-            confirmValue("Displays the numeric code for A (65)", "A", "65");
-            confirmValue("Displays the numeric code for the first character in text ABCDEFGHI (65)", "ABCDEFGHI", "65");
+            confirmValue("Displays the numeric code for A (65)", "A", 65);
+            confirmValue("Displays the numeric code for the first character in text ABCDEFGHI (65)", "ABCDEFGHI", 65);
 
-            confirmValue("Displays the numeric code for ! (33)", "!", "33");
+            confirmValue("Displays the numeric code for ! (33)", "!", 33);
         }
         [Test]
         public void TestErrors()

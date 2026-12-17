@@ -38,7 +38,7 @@ namespace NPOI.SS.Formula.Functions
             {
                 double d0 = NumericFunction.SingleOperandEvaluate(arg0, srcRowIndex, srcColumnIndex);
                 double d1 = NumericFunction.SingleOperandEvaluate(arg1, srcRowIndex, srcColumnIndex);
-                double multi = Math.Pow(10d, d1);
+                double multi = Math.Pow(10d, (int)d1);
                 if (d0 < 0)
                     result = -Math.Floor(-d0*multi)/multi;
                 else

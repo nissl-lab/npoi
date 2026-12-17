@@ -35,6 +35,18 @@ namespace TestCases.SS.Formula.Functions
             assertEvaluateEquals(10.0, date, 21);
         }
         [Test]
+        public void TestIsoWeekNumbering()
+        {
+            assertEvaluateEquals(53.0, DateUtil.GetExcelDate(new DateTime(2021, 1, 1)), 21);
+            assertEvaluateEquals(53.0, DateUtil.GetExcelDate(new DateTime(2021, 1, 3)), 21);
+            assertEvaluateEquals(1.0, DateUtil.GetExcelDate(new DateTime(2021, 1, 4)), 21);
+            assertEvaluateEquals(52.0, DateUtil.GetExcelDate(new DateTime(2022, 1, 1)), 21);
+            assertEvaluateEquals(1.0, DateUtil.GetExcelDate(new DateTime(2024, 12, 30)), 21);
+            assertEvaluateEquals(1.0, DateUtil.GetExcelDate(new DateTime(2008, 12, 29)), 21);
+            assertEvaluateEquals(53.0, DateUtil.GetExcelDate(new DateTime(2020, 12, 31)), 21);
+            assertEvaluateEquals(1.0, DateUtil.GetExcelDate(new DateTime(2024, 12, 30, 18, 0, 0)), 21);
+        }
+        [Test]
         public void TestEvaluateInvalid()
         {
             assertEvaluateEquals("no args", ErrorEval.VALUE_INVALID);

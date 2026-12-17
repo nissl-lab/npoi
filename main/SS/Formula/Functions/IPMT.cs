@@ -21,31 +21,55 @@ namespace NPOI.SS.Formula.Functions
 {
     using NPOI.SS.Formula.Eval;
 
+    /// <summary>
+    /// Implementation of Excel's IPMT(rate, per, nper, pv, [fv], [type]) function,
+    /// which returns the interest portion of the payment for a given period.
+    /// </summary>
     public class IPMT : NumericFunction
     {
         protected override double Eval(ValueEval[] args, int srcCellRow, int srcCellCol)
         {
-
-            if (args.Length != 4)
+            if (args.Length < 4 || args.Length > 6)
                 throw new EvaluationException(ErrorEval.VALUE_INVALID);
 
-            double result;
+            double interestRate = ArgToDouble(args[0], srcCellRow, srcCellCol);
+            int period = ArgToInt(args[1], srcCellRow, srcCellCol);
+            int numberPayments = ArgToInt(args[2], srcCellRow, srcCellCol);
+            double PV = ArgToDouble(args[3], srcCellRow, srcCellCol);
+            double FV = args.Length > 4 ? OptionalArgToDouble(args[4], srcCellRow, srcCellCol) : 0;
+            int type = args.Length > 5 ? OptionalArgToType(args[5], srcCellRow, srcCellCol) : 0;
 
-            ValueEval v1 = OperandResolver.GetSingleValue(args[0], srcCellRow, srcCellCol);
-            ValueEval v2 = OperandResolver.GetSingleValue(args[1], srcCellRow, srcCellCol);
-            ValueEval v3 = OperandResolver.GetSingleValue(args[2], srcCellRow, srcCellCol);
-            ValueEval v4 = OperandResolver.GetSingleValue(args[3], srcCellRow, srcCellCol);
-
-            double interestRate = OperandResolver.CoerceValueToDouble(v1);
-            int period = OperandResolver.CoerceValueToInt(v2);
-            int numberPayments = OperandResolver.CoerceValueToInt(v3);
-            double PV = OperandResolver.CoerceValueToDouble(v4);
-
-            result = Finance.IPMT(interestRate, period, numberPayments, PV);
+            double result = Finance.IPMT(interestRate, period, numberPayments, PV, FV, type);
 
             CheckValue(result);
 
             return result;
+        }
+
+        internal static double ArgToDouble(ValueEval arg, int srcCellRow, int srcCellCol)
+        {
+            ValueEval ve = OperandResolver.GetSingleValue(arg, srcCellRow, srcCellCol);
+            return OperandResolver.CoerceValueToDouble(ve);
+        }
+
+        internal static int ArgToInt(ValueEval arg, int srcCellRow, int srcCellCol)
+        {
+            ValueEval ve = OperandResolver.GetSingleValue(arg, srcCellRow, srcCellCol);
+            return OperandResolver.CoerceValueToInt(ve);
+        }
+
+        internal static double OptionalArgToDouble(ValueEval arg, int srcCellRow, int srcCellCol)
+        {
+            if (arg == MissingArgEval.instance)
+            {
+                return 0;
+            }
+            return ArgToDouble(arg, srcCellRow, srcCellCol);
+        }
+
+        internal static int OptionalArgToType(ValueEval arg, int srcCellRow, int srcCellCol)
+        {
+            return OptionalArgToDouble(arg, srcCellRow, srcCellCol) != 0 ? 1 : 0;
         }
     }
 }
