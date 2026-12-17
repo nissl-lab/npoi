@@ -59,12 +59,12 @@ namespace NPOI.SS.Formula.Functions
             try
             {
                 double startDateAsNumber = GetValue(args[0]);
-                if (startDateAsNumber < 0 || startDateAsNumber >= MaxDateSerial + 1)
+                if (double.IsNaN(startDateAsNumber) || startDateAsNumber < 0 || startDateAsNumber >= MaxDateSerial + 1)
                 {
                     return ErrorEval.NUM_ERROR;
                 }
                 double offsetInMonthAsNumber = Math.Truncate(GetValue(args[1]));
-                if (Math.Abs(offsetInMonthAsNumber) > 12 * 10000)
+                if (double.IsNaN(offsetInMonthAsNumber) || Math.Abs(offsetInMonthAsNumber) > 12 * 10000)
                 {
                     return ErrorEval.NUM_ERROR;
                 }

@@ -56,6 +56,8 @@ namespace TestCases.SS.Formula.Functions
             checkError(2958465, 1, ErrorEval.NUM_ERROR);
             checkError(45000, 119987, ErrorEval.NUM_ERROR);
             checkError(45000, 1e20, ErrorEval.NUM_ERROR);
+            checkError(double.NaN, 0, ErrorEval.NUM_ERROR);
+            checkError(45000, double.NaN, ErrorEval.NUM_ERROR);
         }
 
         private void checkValue(double startDate, double monthInc, double expectedResult)
