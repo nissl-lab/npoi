@@ -1994,8 +1994,8 @@ namespace TestCases.XSSF.UserModel
         public void TestBug56688_1()
         {
             XSSFWorkbook excel = XSSFTestDataSamples.OpenSampleWorkbook("56688_1.xlsx");
-            //CheckValue(excel, "-1.0");  /* Not 0.0 because POI sees date "0" minus one month as invalid date, which is -1! */
-            CheckValue(excel, "-1");
+            // DATE_CELL and INCREMENT are blank, so this is EDATE(0,0); Excel saved 0 for B2
+            CheckValue(excel, "0");
 
             excel.Close();
         }
