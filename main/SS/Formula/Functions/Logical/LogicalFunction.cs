@@ -26,7 +26,7 @@ namespace NPOI.SS.Formula.Functions
      * @author Amol S. Deshmukh &lt; amolweb at ya hoo dot com &gt;
      *
      */
-    public abstract class LogicalFunction : Fixed1ArgFunction
+    public abstract class LogicalFunction : Fixed1ArgFunction, IArrayFunction
     {
         public override ValueEval Evaluate(int srcRowIndex, int srcColumnIndex, ValueEval arg0)
         {
@@ -49,6 +49,18 @@ namespace NPOI.SS.Formula.Functions
             return BoolEval.ValueOf(Evaluate(ve));
 
         }
+
+        public ValueEval EvaluateArray(ValueEval[] args, int srcRowIndex, int srcColumnIndex)
+        {
+            if(args.Length != 1)
+            {
+                return ErrorEval.VALUE_INVALID;
+            }
+
+            return ArrayFunction._evaluateOneArrayArg(args[0], srcRowIndex, srcColumnIndex,
+                valA => BoolEval.ValueOf(Evaluate(valA)));
+        }
+
         /**
          * @param arg any {@link ValueEval}, potentially {@link BlankEval} or {@link ErrorEval}.
          */

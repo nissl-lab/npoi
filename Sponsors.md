@@ -15,16 +15,12 @@ also applies an Open Source Maintenance Fee (OSMF) policy for qualifying
 organizations and users of binary distributions. This is part of the project's
 sustainability model and is separate from GitHub sponsorship.
 
-In other words:
+To simplify compliance, the OSMF obligation is collected directly via GitHub Sponsors:
 
-- GitHub Sponsors and corporate support help fund ongoing maintenance and
-  community work.
-- The OSMF / maintenance fee policy is a separate licensing/compliance
-  requirement for certain organizations and commercial users of the binary
-  packages.
-- Sponsorship does not replace or waive any applicable OSMF obligations.
+- Fulfilling OSMF via GitHub Sponsors: Subscribing to a GitHub Sponsors tier that corresponds to your organization's size or tier requirements fully satisfies your mandatory OSMF obligation.
+- Voluntary Sponsorship & Support: Sponsorships from exempt organizations, individuals, or tiers above your requirement help fund ongoing open-source maintenance and community features.
 
-For the latest policy details and FAQ, please review the project documentation
+For the latest policy details and FAQ, please review the project [README](README.md)
 and the OSMF information referenced in the repository.
 
 ## Become a Sponsor
@@ -77,6 +73,20 @@ directly.
       ISS-Switzerland
 </td>
 <td align="center">
+      <a href="https://github.com/RevvitySignals">
+        <img width="200" height="200" alt="image" src="https://github.com/user-attachments/assets/b3cf0330-a7b7-4a32-8acb-d5eced40d33e" />
+      </a>
+      <br />
+      Revvity Signals
+</td>
+<td align="center">
+      <a href="https://github.com/varicent">
+        <img width="128" height="128" alt="image" src="https://github.com/user-attachments/assets/f96d46ad-45c5-4658-8387-8aeba48c9bad" />
+      </a>
+      <br />
+      Varicent
+</td>
+<td align="center">
       <a href="https://easylaser.com/">
      <img width="100" alt="image" src="https://github.com/user-attachments/assets/5e3fb6ab-93c3-49b3-89ea-eb0851763d68" />
       </a>
@@ -89,13 +99,6 @@ directly.
       </a>
       <br />
       CEPRES GmbH
-</td>
-<td align="center">
-      <a href="https://github.com/Porky-Products">
-     <img width="200" height="200" alt="image" src="https://github.com/user-attachments/assets/2ef3191a-2ac9-4f1c-9421-3bd9b0ac5296" />
-      </a>
-      <br />
-      Porky Products
 </td>
 <td align="center">
       <a href="https://github.com/Piro-AB">
@@ -111,15 +114,15 @@ directly.
       <br />
       Homie AG
 </td>
-
-<td align="center">
+  </tr>
+   <tr>
+  <td align="center">
       <a href="https://www.silex-partners.com/">
         <img width="100" alt="image" src="https://github.com/user-attachments/assets/fc4aa3ee-9340-4272-b425-07c91aabceea" />
       </a>
       <br />
       Silex
 </td>
-
 <td align="center">
       <a href="https://wem.io/">
         <img width="100 alt="image" src="https://github.com/user-attachments/assets/1c349370-946b-4d96-81fa-17743f11bbcf" />
@@ -133,11 +136,9 @@ directly.
       <br />
       Equin Limited
 </td>
-  </tr>
-   <tr>
   <td align="center">
      <a href="https://www.lifehelp.com/">
-     <img width="100" alt="image" src="https://github.com/user-attachments/assets/aa9d7ffb-bbe2-4da1-8c82-16daff20202a" />
+     <img width="150" alt="image" src="https://github.com/user-attachments/assets/aa9d7ffb-bbe2-4da1-8c82-16daff20202a" />
      </a>
     <br/>
      Life Help
@@ -149,13 +150,75 @@ directly.
     <br/>
      KEYSYS
    </td>
-
-     
-
+  <td align="center">
+     <a href="https://receiveup.com/">
+      <img width="304" height="120" alt="image" src="https://github.com/user-attachments/assets/4a846f3b-a738-487a-9749-2df02df4897e" />
+     </a>
+    <br/>
+     ReceiveUp
+   </td>     
+  <td align="center">
+     <a href="https://github.com/WolfeReiter">
+      <img width="200" height="200" alt="image" src="https://github.com/user-attachments/assets/7d31a699-1b10-4cbc-865f-6a93c00f902c" />
+     </a>
+    <br/>
+     WolfeReiter LLC
+   </td>      
+     <td align="center">
+     <a href="https://github.com/SelectViewData"> 
+     <img width="180" height="180" alt="image" src="https://github.com/user-attachments/assets/07050446-7ff8-4224-8dd8-aa3c976a8f6c" />
+     </a>
+    <br/>
+     SelectView Data Solutions
+   </td>  
+     <td align="center">
+     <a href="https://github.com/InterfaceTechnologies"> 
+       <img width="180" height="180" alt="image" src="https://github.com/user-attachments/assets/b8c23b1a-e54e-4de6-9cd7-3e270f2a10be" />
+     </a>
+    <br/>
+      Interface Technologies, Inc.
+   </td>  
+   <td align="center">
+     <a href="https://github.com/alimdevelop"> 
+      <img width="200" height="200" alt="image" src="https://github.com/user-attachments/assets/980c3dc4-c40a-403e-9c28-9d8774ba2d94" />
+     </a>
+    <br/>
+      Alim Co., Ltd.
+   </td>  
+   </tr>
+   <tr>
+   <td align="center">
+     <a href="https://github.com/pld-de"> 
+       <img width="200" height="200" alt="image" src="https://github.com/user-attachments/assets/e35531a5-53fd-4e5a-a1f1-efadf8a61098" />
+     </a>
+    <br/>
+      Project Lions Development GmbH
+   </td>  
+    <td align="center">
+     <a href="https://github.com/Regnology"> 
+       <img width="200" height="200" alt="image" src="https://github.com/user-attachments/assets/4505279d-3a00-463b-b017-fef66bf1ac08" />
+     </a>
+    <br/>
+      Regnology Germany GmbH
+   </td>
+    <td align="center">
+     <a href="https://github.com/coassoftwaresystems"> 
+       <img width="200" height="200" alt="image" src="https://github.com/user-attachments/assets/44c856d9-76c8-4e85-b78d-f5c16431dd57" />
+     </a>
+    <br/>
+      COAS Software Systems
+   </td>
+  <td align="center">
+     <a href="https://github.com/WiseTechGlobal"> 
+       <img width="200" height="200" alt="image" src="https://github.com/user-attachments/assets/b9750436-7f4c-49cf-ada3-0ca2e80e7648" />
+     </a>
+    <br/>
+      WiseTech Global
+   </td>
    </tr>
 </table>
 
-## Individual Sponsors
+## Other Sponsors (Individual/Other)
 
 [@kenjiuno](https://github.com/kenjiuno)
 
@@ -167,7 +230,23 @@ directly.
 
 [@maelstraggiotti](https://github.com/maelstraggiotti)
 
-Thank you to all individual sponsors supporting NPOI through GitHub Sponsors
+[@michael-safely](https://github.com/michael-safely)
+
+[@olsencjoSJI](https://github.com/olsencjoSJI)
+
+[@rsocol](https://github.com/rsocol)
+
+[@ebps-logistics](https://github.com/ebps-logistics)
+
+[@Windber-Research-Institute](https://github.com/Windber-Research-Institute)
+
+[@Gogich2000](https://github.com/Gogich2000)
+
+[@JacquesSeegers](https://github.com/JacquesSeegers)
+
+[@DigiBee-Ltd](https://github.com/DigiBee-Ltd)
+
+Thank you to all sponsors supporting NPOI through GitHub Sponsors
 and other approved channels.
 
 ## Recognition Policy

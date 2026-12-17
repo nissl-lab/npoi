@@ -135,7 +135,7 @@ namespace NPOI.SS.Formula.Eval
             retval[35] = new False(); // FALSE
             retval[36] = new And(); // AND
             retval[37] = new Or(); // OR
-            retval[38] = new Not(); // NOT
+            retval[38] = new BooleanFunction.NOTFunction(); // NOT
             retval[39] = NumericFunction.MOD; // MOD
             retval[40] = new DStarRunner(DStarRunner.DStarAlgorithmEnum.DCOUNT); // DCOUNT
             retval[41] = new DStarRunner(DStarRunner.DStarAlgorithmEnum.DSUM); // DSUM
