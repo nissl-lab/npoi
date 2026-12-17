@@ -31,9 +31,7 @@ For repository contributions, see [AGENTS.md](AGENTS.md).
 
 [Getting Started with NPOI](https://github.com/nissl-lab/npoi/wiki/Getting-Started-with-NPOI)
 
-[How NPOI library succeeds](https://tonyqus.medium.com/how-npoi-succeeds-67ceb7333eb)
-
-[How to use NPOI on Linux](https://github.com/nissl-lab/npoi/wiki/How-to-use-NPOI-on-Linux)
+[How NPOI library succeeds](https://tonyqus.medium.com/how-npoi-succeeds-67ceb7333eb
 
 [Useful Packages based on NPOI](https://github.com/nissl-lab/npoi/wiki/ORM-on-NPOI)
 
