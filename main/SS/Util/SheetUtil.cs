@@ -507,15 +507,29 @@ namespace NPOI.SS.Util
          */
         public static double GetCellWidth(ICell cell, int defaultCharWidth, DataFormatter formatter, bool useMergedCells)
         {
-            ISheet sheet = cell.Sheet;
-            IWorkbook wb = sheet.Workbook;
+            return GetCellWidth(cell, defaultCharWidth, formatter, useMergedCells, cell.Sheet.MergedRegions);
+        }
+
+        /// <summary>
+        /// Compute width of a single cell using a pre-fetched list of merged regions.
+        /// Use this when measuring many cells to avoid re-reading the merged regions of the sheet per cell.
+        /// </summary>
+        /// <param name="cell">the cell whose width is to be calculated</param>
+        /// <param name="defaultCharWidth">the width of a single character</param>
+        /// <param name="formatter">formatter used to prepare the text to be measured</param>
+        /// <param name="useMergedCells">whether to use merged cells</param>
+        /// <param name="mergedRegions">the merged regions of the sheet that contains <paramref name="cell"/></param>
+        /// <returns>the width in pixels or -1 if cell is empty</returns>
+        public static double GetCellWidth(ICell cell, int defaultCharWidth, DataFormatter formatter, bool useMergedCells,
+            IList<CellRangeAddress> mergedRegions)
+        {
+            IWorkbook wb = cell.Sheet.Workbook;
             IRow row = cell.Row;
             int column = cell.ColumnIndex;
 
             int colspan = 1;
-            for (int i = 0; i < sheet.NumMergedRegions; i++)
+            foreach (CellRangeAddress region in mergedRegions)
             {
-                CellRangeAddress region = sheet.GetMergedRegion(i);
                 if (ContainsCell(region, row.RowNum, column))
                 {
                     if (!useMergedCells)

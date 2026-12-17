@@ -15,16 +15,12 @@ also applies an Open Source Maintenance Fee (OSMF) policy for qualifying
 organizations and users of binary distributions. This is part of the project's
 sustainability model and is separate from GitHub sponsorship.
 
-In other words:
+To simplify compliance, the OSMF obligation is collected directly via GitHub Sponsors:
 
-- GitHub Sponsors and corporate support help fund ongoing maintenance and
-  community work.
-- The OSMF / maintenance fee policy is a separate licensing/compliance
-  requirement for certain organizations and commercial users of the binary
-  packages.
-- Sponsorship does not replace or waive any applicable OSMF obligations.
+- Fulfilling OSMF via GitHub Sponsors: Subscribing to a GitHub Sponsors tier that corresponds to your organization's size or tier requirements fully satisfies your mandatory OSMF obligation.
+- Voluntary Sponsorship & Support: Sponsorships from exempt organizations, individuals, or tiers above your requirement help fund ongoing open-source maintenance and community features.
 
-For the latest policy details and FAQ, please review the project documentation
+For the latest policy details and FAQ, please review the project [README](README.md)
 and the OSMF information referenced in the repository.
 
 ## Become a Sponsor
@@ -212,6 +208,13 @@ directly.
     <br/>
       COAS Software Systems
    </td>
+  <td align="center">
+     <a href="https://github.com/WiseTechGlobal"> 
+       <img width="200" height="200" alt="image" src="https://github.com/user-attachments/assets/b9750436-7f4c-49cf-ada3-0ca2e80e7648" />
+     </a>
+    <br/>
+      WiseTech Global
+   </td>
    </tr>
 </table>
 
@@ -242,8 +245,6 @@ directly.
 [@JacquesSeegers](https://github.com/JacquesSeegers)
 
 [@DigiBee-Ltd](https://github.com/DigiBee-Ltd)
-
-[Windber Research Institute](https://github.com/Windber-Research-Institute)
 
 Thank you to all sponsors supporting NPOI through GitHub Sponsors
 and other approved channels.
