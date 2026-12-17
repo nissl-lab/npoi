@@ -83,6 +83,18 @@ namespace TestCases.SS.Formula.Atp
                 new StringEval("2024/01/31"), new StringEval("2024/01/01") }, EC)).NumberValue);
         }
         [Test]
+        public void TestFractionalDatesAreTruncatedToWholeDays()
+        {
+            ClassicAssert.AreEqual(-23, (int)((NumericValueEval)NetworkdaysFunction.instance.Evaluate(new ValueEval[]{
+                new NumberEval(45322), new NumberEval(45292.5) }, EC)).NumberValue);
+            ClassicAssert.AreEqual(-23, (int)((NumericValueEval)NetworkdaysFunction.instance.Evaluate(new ValueEval[]{
+                new NumberEval(45322.5), new NumberEval(45292) }, EC)).NumberValue);
+            ClassicAssert.AreEqual(1, (int)((NumericValueEval)NetworkdaysFunction.instance.Evaluate(new ValueEval[]{
+                new NumberEval(45293.75), new NumberEval(45293.25) }, EC)).NumberValue);
+            ClassicAssert.AreEqual(1, (int)((NumericValueEval)NetworkdaysFunction.instance.Evaluate(new ValueEval[]{
+                new NumberEval(45293.25), new NumberEval(45293.75) }, EC)).NumberValue);
+        }
+        [Test]
         public void TestReturnNegativeNetworkdaysWithHolidaysWhenStartDateAfterEndDate()
         {
             ClassicAssert.AreEqual(-105, (int)((NumericValueEval)NetworkdaysFunction.instance.Evaluate(new ValueEval[]{

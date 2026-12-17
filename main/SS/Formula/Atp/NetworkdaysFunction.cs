@@ -69,8 +69,8 @@ namespace NPOI.SS.Formula.Atp
             double[] holidays;
             try
             {
-                start = ArgumentsEvaluator.EvaluateDateArg(args[0], srcCellRow, srcCellCol);
-                end = ArgumentsEvaluator.EvaluateDateArg(args[1], srcCellRow, srcCellCol);
+                start = System.Math.Floor(ArgumentsEvaluator.EvaluateDateArg(args[0], srcCellRow, srcCellCol));
+                end = System.Math.Floor(ArgumentsEvaluator.EvaluateDateArg(args[1], srcCellRow, srcCellCol));
                 ValueEval holidaysCell = args.Length == 3 ? args[2] : null;
                 holidays = ArgumentsEvaluator.EvaluateDatesArg(holidaysCell, srcCellRow, srcCellCol);
                 if (start > end)
