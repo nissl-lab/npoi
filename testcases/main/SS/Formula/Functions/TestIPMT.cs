@@ -103,6 +103,26 @@ namespace TestCases.SS.Formula.Functions
             ClassicAssert.AreEqual(ErrorEval.VALUE_INVALID, new IPMT().Evaluate(seven, 0, 0));
         }
 
+        [Test]
+        public void TestPeriodOutOfRange()
+        {
+            ConfirmNumError(0.08, 1, 0, 10000, 0, 1);
+            ConfirmNumError(0.1, 0, 3, 1000);
+            ConfirmNumError(0.1, 4, 3, 1000);
+            ConfirmNumError(0.1, 4, 3, 1000, 0, 1);
+            ConfirmValue(0, 0.1, 1, 3, 1000, 0, 1);
+        }
+
+        private static void ConfirmNumError(params double[] args)
+        {
+            ValueEval[] evals = new ValueEval[args.Length];
+            for (int i = 0; i < args.Length; i++)
+            {
+                evals[i] = new NumberEval(args[i]);
+            }
+            ClassicAssert.AreEqual(ErrorEval.NUM_ERROR, new IPMT().Evaluate(evals, 0, 0));
+        }
+
         private static void ConfirmValue(double expected, params double[] args)
         {
             ValueEval[] evals = new ValueEval[args.Length];
