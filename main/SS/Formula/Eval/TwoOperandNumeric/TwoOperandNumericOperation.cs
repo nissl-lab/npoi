@@ -6,6 +6,8 @@ namespace NPOI.SS.Formula.Eval
 
     public abstract class TwoOperandNumericOperation : Fixed2ArgFunction, IArrayFunction
     {
+        private const double DoubleMinNormal = 2.2250738585072014E-308;
+
         protected double SingleOperandEvaluate(ValueEval arg, int srcCellRow, int srcCellCol)
         {
             ValueEval ve = OperandResolver.GetSingleValue(arg, srcCellRow, srcCellCol);
@@ -18,36 +20,55 @@ namespace NPOI.SS.Formula.Eval
             {
                 return ErrorEval.VALUE_INVALID;
             }
-            Func<double, double, double> func = this.Evaluate;
-            return new ArrayEval(func).Evaluate(srcRowIndex, srcColumnIndex, args[0], args[1]);
+            
+            return ArrayFunction._evaluateTwoArrayArgs(args[0], args[1], srcRowIndex, srcColumnIndex,
+                (vA, vB) => {
+                try
+                {
+                    double d0 = OperandResolver.CoerceValueToDouble(vA);
+                    double d1 = OperandResolver.CoerceValueToDouble(vB);
+                    return ToValueEval(Evaluate(d0, d1));
+                }
+                catch(EvaluationException e)
+                {
+                    return e.GetErrorEval();
+                }
+                });
+        }
+
+        private ValueEval ToValueEval(double result)
+        {
+            if(result == 0.0)
+            { // this '==' matches +0.0 and -0.0
+                // Excel converts -0.0 to +0.0 for '*', '/', '%', '+' and '^'
+                if(!(this is SubtractEval)) {
+                    return NumberEval.ZERO;
+                }
+            }
+            else if(Math.Abs(result) < DoubleMinNormal)
+            {
+                // Excel does not support subnormal numbers: underflow gives 0
+                return NumberEval.ZERO;
+            }
+            if(double.IsNaN(result) || Double.IsInfinity(result))
+            {
+                return ErrorEval.NUM_ERROR;
+            }
+            return new NumberEval(result);
         }
 
         public override ValueEval Evaluate(int srcRowIndex, int srcColumnIndex, ValueEval arg0, ValueEval arg1)
         {
-            double result;
             try
             {
                 double d0 = SingleOperandEvaluate(arg0, srcRowIndex, srcColumnIndex);
                 double d1 = SingleOperandEvaluate(arg1, srcRowIndex, srcColumnIndex);
-                result = Evaluate(d0, d1);
-                if (result == 0.0)
-                { // this '==' matches +0.0 and -0.0
-                    // Excel Converts -0.0 to +0.0 for '*', '/', '%', '+' and '^'
-                    if (this is not SS.Formula.Eval.SubtractEval)
-                    {
-                        return NumberEval.ZERO;
-                    }
-                }
-                if (Double.IsNaN(result) || Double.IsInfinity(result))
-                {
-                    return ErrorEval.NUM_ERROR;
-                }
+                return ToValueEval(Evaluate(d0, d1));
             }
             catch (EvaluationException e)
             {
                 return e.GetErrorEval();
             }
-            return new NumberEval(result);
         }
 
         public abstract double Evaluate(double d0, double d1);

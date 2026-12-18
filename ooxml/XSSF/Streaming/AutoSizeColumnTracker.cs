@@ -26,6 +26,7 @@ namespace NPOI.XSSF.Streaming
     {
         private readonly int defaultCharWidth;
         private readonly DataFormatter dataFormatter = new DataFormatter();
+        private List<CellRangeAddress> mergedRegions = new List<CellRangeAddress>();
 
 
         /// <summary>
@@ -312,6 +313,8 @@ namespace NPOI.XSSF.Streaming
             // track new columns
             ImplicitlyTrackColumnsInRow(row);
 
+            mergedRegions = row.Sheet.MergedRegions;
+
             // update the widths
             // for-loop over the shorter of the number of cells in the row and the number of tracked columns
             // these two for-loops should do the same thing
@@ -325,9 +328,6 @@ namespace NPOI.XSSF.Streaming
 
                     // FIXME: if cell belongs to a merged region, some of the merged region may have fallen outside of the random access window
                     // In this case, getting the column width may result in an error. Need to gracefully handle this.
-
-                    // FIXME: Most cells are not merged, so calling getCellWidth twice re-computes the same value twice.
-                    // Need to rewrite this to avoid unnecessary computation if this proves to be a performance bottleneck.
 
                     if (cell != null)
                     {
@@ -345,9 +345,6 @@ namespace NPOI.XSSF.Streaming
 
                     // FIXME: if cell belongs to a merged region, some of the merged region may have fallen outside of the random access window
                     // In this case, getting the column width may result in an error. Need to gracefully handle this.
-
-                    // FIXME: Most cells are not merged, so calling getCellWidth twice re-computes the same value twice.
-                    // Need to rewrite this to avoid unnecessary computation if this proves to be a performance bottleneck.
 
                     if (maxColumnWidths.TryGetValue(column, out ColumnWidthPair pair))
                     {
@@ -389,9 +386,21 @@ namespace NPOI.XSSF.Streaming
          */
         private void UpdateColumnWidth(ICell cell, ColumnWidthPair pair)
         {
-            double unmergedWidth = SheetUtil.GetCellWidth(cell, defaultCharWidth, dataFormatter, false);
-            double mergedWidth = SheetUtil.GetCellWidth(cell, defaultCharWidth, dataFormatter, true);
+            double mergedWidth = SheetUtil.GetCellWidth(cell, defaultCharWidth, dataFormatter, true, mergedRegions);
+            double unmergedWidth = IsInMergedRegion(cell) ? -1 : mergedWidth;
             pair.SetMaxColumnWidths(unmergedWidth, mergedWidth);
+        }
+
+        private bool IsInMergedRegion(ICell cell)
+        {
+            foreach (CellRangeAddress region in mergedRegions)
+            {
+                if (SheetUtil.ContainsCell(region, cell.RowIndex, cell.ColumnIndex))
+                {
+                    return true;
+                }
+            }
+            return false;
         }
     }
 

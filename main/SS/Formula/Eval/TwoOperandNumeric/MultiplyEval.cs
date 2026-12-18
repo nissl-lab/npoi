@@ -17,6 +17,7 @@
 
 namespace NPOI.SS.Formula.Eval
 {
+    using NPOI.Util;
     /**
      * @author Amol S. Deshmukh &lt; amolweb at ya hoo dot com &gt;
      *  
@@ -27,10 +28,10 @@ namespace NPOI.SS.Formula.Eval
         {
             try
             {
-                decimal dec0 = (decimal)d0;
-                decimal dec1 = (decimal)d1;
+                decimal dec0 = DecimalConversion.ToDecimal(d0);
+                decimal dec1 = DecimalConversion.ToDecimal(d1);
 
-                return decimal.ToDouble(dec0 * dec1);
+                return DecimalConversion.ToDouble(dec0 * dec1);
             }
             catch (System.OverflowException)
             {

@@ -131,6 +131,32 @@ partial class Build : NukeBuild
             );
         });
 
+    // .NET 11 changed decimal/double conversions and Math.Round(double, digits); the evaluator keeps .NET 10's results
+    // through NPOI.Util.DecimalConversion and DoubleRounding. On net472 and net10.0 a plain cast passes the same tests,
+    // so only a run on the .NET 11 runtime catches a new cast added later.
+    Target TestOnNet11 => _ => _
+        .DependsOn(Compile, InstallFonts)
+        .After(Test)
+        // Pack deletes the compiled test assemblies before it builds the package.
+        .Before(Pack)
+        .Executes(() =>
+        {
+            // Without a .NET 11 runtime, LatestMajor quietly runs on .NET 10 and every test passes.
+            bool hasNet11 = DotNet("--list-runtimes", logOutput: false)
+                .Any(line => line.Text.StartsWith("Microsoft.NETCore.App 11.", StringComparison.Ordinal));
+            Assert.True(hasNet11, "TestOnNet11 needs the .NET 11 runtime (install the 11.0 SDK).");
+
+            DotNetTest(_ => _
+                .EnableNoBuild()
+                .EnableNoRestore()
+                .SetConfiguration(Configuration)
+                .SetProjectFile(Solution)
+                .SetFramework("net10.0")
+                .SetProcessEnvironmentVariable("DOTNET_ROLL_FORWARD", "LatestMajor")
+                .When(_ => Host is GitHubActions, settings => settings.SetLoggers("GitHubActions"))
+            );
+        });
+
     Target InstallFonts => _ => _
         .OnlyWhenDynamic(() => RuntimeInformation.IsOSPlatform(OSPlatform.Linux) && Host is GitHubActions)
         .Executes(() =>

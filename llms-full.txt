@@ -1,0 +1,232 @@
+# NPOI usage guide
+
+> A self-contained introduction for tools and developers using NPOI from C#.
+
+## Scope and version
+
+NPOI reads and writes Office documents without Microsoft Office, COM, or interop.
+This guide describes the source tree containing this file, not a guarantee that
+every feature exists in every published NuGet package. Check the installed
+version and its source tag when resolving API differences. Examples use modern
+C# syntax and are independent snippets; file paths are placeholders.
+
+The main libraries target net472, netstandard2.0, netstandard2.1, net8.0, and
+net10.0. These are library targets, not a requirement that consuming applications
+all run .NET 10. Building the current repository requires the .NET 10 SDK.
+Historical package compatibility may differ.
+
+Install the published package in a consuming project:
+
+```sh
+dotnet add package NPOI
+```
+
+Select and pin an appropriate published version in the consuming application's
+dependency configuration. Do not assume the repository's development version
+has already been published.
+
+## Format and API selection
+
+- HSSF (NPOI.HSSF.UserModel.HSSFWorkbook): binary Excel .xls; 65,536 rows.
+- XSSF (NPOI.XSSF.UserModel.XSSFWorkbook): OOXML Excel .xlsx; full in-memory model.
+- SXSSF (NPOI.XSSF.Streaming.SXSSFWorkbook): sequential .xlsx writing with a
+  configurable row window and temporary files. Flushed rows cannot be accessed
+  as normal in-memory rows. Shared strings, styles, and other workbook metadata
+  can still grow in memory; this is not a guarantee of constant total memory.
+- XWPF (NPOI.XWPF.UserModel.XWPFDocument): Word .docx.
+- XSLF (NPOI.XSLF.UserModel.XMLSlideShow): initial transitional .pptx foundation,
+  not full PowerPoint support.
+- Legacy .doc and .ppt code lives in scratchpad; do not treat it as a promise
+  of the same supported API surface as .docx or .xlsx.
+
+For format-independent spreadsheets use NPOI.SS.UserModel.IWorkbook, ISheet,
+IRow, and ICell. Sheet, row, and column indices are zero-based. Use creation
+methods to add objects; GetRow and GetCell can return null for missing content.
+
+## Create an XLSX workbook
+
+```csharp
+using System.IO;
+using NPOI.SS.UserModel;
+using NPOI.XSSF.UserModel;
+
+using IWorkbook workbook = new XSSFWorkbook();
+ISheet sheet = workbook.CreateSheet("Report");
+IRow header = sheet.CreateRow(0);
+header.CreateCell(0).SetCellValue("Product");
+header.CreateCell(1).SetCellValue("Quantity");
+IRow row = sheet.CreateRow(1);
+row.CreateCell(0).SetCellValue("Notebook");
+row.CreateCell(1).SetCellValue(12);
+using FileStream output = File.Create("report.xlsx");
+workbook.Write(output, leaveOpen: true);
+```
+
+Use HSSFWorkbook and an .xls filename for binary Excel output. Changing the
+extension alone does not convert the workbook's format.
+
+## Read an XLS or XLSX workbook
+
+```csharp
+using System;
+using System.IO;
+using NPOI.SS.UserModel;
+
+using FileStream input = File.OpenRead("report.xlsx");
+using IWorkbook workbook = WorkbookFactory.Create(input);
+ISheet sheet = workbook.GetSheetAt(0);
+DataFormatter formatter = new DataFormatter();
+for (int rowIndex = sheet.FirstRowNum; rowIndex <= sheet.LastRowNum; rowIndex++)
+{
+    IRow row = sheet.GetRow(rowIndex);
+    if (row == null)
+        continue;
+    ICell cell = row.GetCell(0);
+    Console.WriteLine(cell == null ? "" : formatter.FormatCellValue(cell));
+}
+```
+
+Check NumberOfSheets before accessing a sheet when input may be empty.
+Keep input open while the workbook is in use. Save modifications to a separate
+output file, especially when opening a file-backed OOXML package.
+
+DataFormatter is useful for display text. For calculations or data import,
+inspect CellType and read the appropriate typed value. Dates in spreadsheets
+are numeric values with formatting; use date-format checks such as
+DateUtil.IsCellDateFormatted before interpreting a number as a date.
+A missing cell and a blank cell are different states.
+
+## Styles and dates
+
+Create and reuse workbook-level styles instead of creating a new style for
+every cell. Style and font counts are limited by the file format. Do not assign
+a style from another workbook directly; use appropriate copying APIs.
+
+```csharp
+ICellStyle dateStyle = workbook.CreateCellStyle();
+dateStyle.DataFormat = workbook.CreateDataFormat().GetFormat("yyyy-mm-dd");
+ICell dateCell = sheet.CreateRow(2).CreateCell(0);
+dateCell.SetCellValue(new System.DateTime(2026, 1, 15));
+dateCell.CellStyle = dateStyle;
+```
+
+This fragment assumes workbook and sheet variables from an open spreadsheet.
+Set numeric values as numbers when arithmetic is required; formatting is
+separate from the stored value.
+
+## Formulas
+
+```csharp
+IRow totals = sheet.CreateRow(3);
+totals.CreateCell(0).SetCellValue(2);
+totals.CreateCell(1).SetCellValue(3);
+ICell result = totals.CreateCell(2);
+result.SetCellFormula("A4+B4");
+IFormulaEvaluator evaluator = workbook.GetCreationHelper().CreateFormulaEvaluator();
+evaluator.EvaluateFormulaCell(result);
+```
+
+This fragment assumes an open workbook and sheet. Formula strings omit the
+leading equals sign. Setting a formula does not by itself calculate its cached
+result. NPOI's evaluator does not implement all Excel functions or external
+workbook scenarios. After changing cells, invalidate the evaluator cache with
+ClearAllCachedResultValues before reusing it. Validate formula behavior against
+the installed version and representative files.
+
+## Large sequential XLSX export
+
+```csharp
+using System.IO;
+using NPOI.SS.UserModel;
+using NPOI.XSSF.Streaming;
+
+using SXSSFWorkbook workbook = new SXSSFWorkbook(100);
+ISheet sheet = workbook.CreateSheet("Export");
+for (int i = 0; i < 100000; i++)
+{
+    IRow row = sheet.CreateRow(i);
+    row.CreateCell(0).SetCellValue(i);
+}
+using FileStream output = File.Create("export.xlsx");
+workbook.Write(output, leaveOpen: true);
+```
+
+The window here retains up to 100 unflushed rows per sheet. Provide adequate
+temporary disk space and always dispose the workbook, including on exceptions.
+Check streaming-specific behavior before using auto-sizing, templates, or
+operations that need access to earlier rows.
+
+## Create a DOCX document
+
+```csharp
+using System.IO;
+using NPOI.XWPF.UserModel;
+
+using XWPFDocument document = new XWPFDocument();
+XWPFParagraph paragraph = document.CreateParagraph();
+XWPFRun run = paragraph.CreateRun();
+run.SetText("Hello from NPOI");
+using FileStream output = File.Create("hello.docx");
+document.Write(output);
+```
+
+Word text may span multiple runs. A replacement algorithm that only examines
+one run at a time can miss text crossing run boundaries. Preserve formatting,
+tables, and other structure when editing existing documents. NPOI is not a
+general Office rendering or PDF conversion engine.
+
+## Initial PPTX support
+
+The current README documents creating an XMLSlideShow, adding blank slides,
+saving, and reopening transitional .pptx packages. It also documents accessing
+masters, layouts, and read-only theme metadata, and selecting a layout from
+the same presentation. New features must be checked against the source revision
+or installed package.
+
+Do not promise high-level text boxes, pictures, tables, charts, notes,
+rendering, or animation APIs based on this foundation. Strict OOXML and
+macro-enabled presentations are not supported by the documented foundation.
+Read README.md and the XSLF tests for the precise supported scope.
+
+## Resources, deployment, and common errors
+
+- Dispose documents, workbooks, and owned streams. IWorkbook.Write accepts
+  leaveOpen (default false); pass true when the caller needs the stream afterward.
+  Do not assume every document API has identical stream-ownership behavior.
+- A filename extension must match the actual document format.
+- AutoSizeColumn depends on text measurement. Font availability can change
+  results across Windows and Linux, and native SkiaSharp components may be used.
+- The current source supports
+  AppContext.SetSwitch("NPOI.UseEstimatedColumnWidths", true) at application
+  startup before creating workbooks. This estimates widths for XLS, XLSX, and
+  streaming XLSX. Check availability in the installed version. It does not
+  prevent other drawing APIs from loading SkiaSharp or unload an already loaded
+  native library.
+- For a NuGet vulnerability failure such as NU1903, identify the direct or
+  transitive dependency and upgrade to a version patched for the reported
+  advisory. Do not disable audit checks as the fix. Repository versions live
+  primarily in Directory.Packages.props; build/_build.csproj manages its own.
+- Round-trip representative documents after edits. Preservation of arbitrary
+  unsupported Office content should not be assumed without verification.
+
+## License and binary distribution
+
+Source code is licensed under Apache License 2.0; see LICENSE. Project-provided
+binary releases have additional maintenance fee terms described in OSMFEULA.txt
+and README.md (introduced for releases since 2.8.0). The agreement specifies
+applicability for revenue-generating users with annual gross revenue of at least
+US$10,000 and includes exemptions and source/self-compilation provisions.
+Consult those files for the actual terms; this guide does not replace them.
+Do not describe every binary use as unconditionally free.
+
+## Further references
+
+- llms.txt: Short documentation index.
+- README.md: Project overview and current feature limitations.
+- AGENTS.md: Contributor architecture, dependency, build, and test guidance.
+- https://www.nuget.org/packages/NPOI: Published packages.
+- https://github.com/nissl-lab/npoi/wiki/Getting-Started-with-NPOI
+- https://github.com/nissl-lab/npoi/wiki/How-to-use-NPOI-on-Linux
+- testcases/: Regression tests and sample documents.
+- Apache POI Java documentation provides background; translate API names and
+  verify NPOI behavior instead of copying Java examples verbatim.
