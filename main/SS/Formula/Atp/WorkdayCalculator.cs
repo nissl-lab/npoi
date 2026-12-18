@@ -209,11 +209,12 @@ namespace NPOI.SS.Formula.Atp
             int nonWeekendHolidays = 0;
             double startDay = Math.Floor(start < end ? start : end);
             double endDay = Math.Floor(end > start ? end : start);
+            HashSet<double> counted = new HashSet<double>();
             foreach (double holiday in holidays)
             {
-                // Excel drops the time of day of a holiday
+                // Excel drops the time of day of a holiday, and counts a day listed twice once
                 double holidayDay = Math.Floor(holiday);
-                if (WorkdayCalculator.IsInARange(startDay, endDay, holidayDay))
+                if (counted.Add(holidayDay) && WorkdayCalculator.IsInARange(startDay, endDay, holidayDay))
                 {
                     if (!IsWeekend(holidayDay))
                     {

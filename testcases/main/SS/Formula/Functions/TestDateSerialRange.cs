@@ -164,6 +164,44 @@ namespace TestCases.SS.Formula.Functions
         }
 
         [Test]
+        public void TestHolidayListedTwice()
+        {
+            using HSSFWorkbook wb = new HSSFWorkbook();
+            ICell cell = wb.CreateSheet().CreateRow(0).CreateCell(0);
+            HSSFFormulaEvaluator fe = new HSSFFormulaEvaluator(wb);
+            // Excel counts a day once, also when two times of day on it are listed
+            Utils.AssertDouble(fe, cell, "NETWORKDAYS(45292,45292,{45292,45292.5})", 0);
+            Utils.AssertDouble(fe, cell, "NETWORKDAYS(45292,45292,{45292,45292})", 0);
+            Utils.AssertDouble(fe, cell, "NETWORKDAYS(45292,45292,{45292.2,45292.8})", 0);
+            Utils.AssertDouble(fe, cell, "NETWORKDAYS(45292,45294,{45292,45292.5})", 2);
+            Utils.AssertDouble(fe, cell, "WORKDAY(45291,2,{45292,45292.5})", 45294);
+            Utils.AssertDouble(fe, cell, "WORKDAY.INTL(45291,2,1,{45292,45292.5})", 45294);
+        }
+
+        [Test]
+        public void TestNetworkdaysTimesOnOneDay()
+        {
+            using HSSFWorkbook wb = new HSSFWorkbook();
+            ICell cell = wb.CreateSheet().CreateRow(0).CreateCell(0);
+            HSSFFormulaEvaluator fe = new HSSFFormulaEvaluator(wb);
+            // a later time on the same day is not a reversed range
+            Utils.AssertDouble(fe, cell, "NETWORKDAYS(45292.8,45292.2)", 1);
+            Utils.AssertDouble(fe, cell, "NETWORKDAYS(45292.2,45292.8)", 1);
+            Utils.AssertDouble(fe, cell, "NETWORKDAYS(45297.8,45297.2)", 0);
+        }
+
+        [Test]
+        public void TestTextDateIn9999()
+        {
+            using HSSFWorkbook wb = new HSSFWorkbook();
+            ICell cell = wb.CreateSheet().CreateRow(0).CreateCell(0);
+            HSSFFormulaEvaluator fe = new HSSFFormulaEvaluator(wb);
+            Utils.AssertDouble(fe, cell, "WORKDAY(\"9999-12-31\",0)", 2958465);
+            Utils.AssertDouble(fe, cell, "WORKDAY(\"9999-12-30\",0)", 2958464);
+            Utils.AssertDouble(fe, cell, "NETWORKDAYS(\"9999-12-31\",2958465)", 1);
+        }
+
+        [Test]
         public void TestNaNSerial()
         {
             OperationEvaluationContext ec = new OperationEvaluationContext(null, null, 1, 1, 1, null);
