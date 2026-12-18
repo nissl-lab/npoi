@@ -71,12 +71,36 @@ namespace NPOI.SS.Formula.Atp
                 days = (int)Math.Floor(ArgumentsEvaluator.EvaluateNumberArg(args[1], srcCellRow, srcCellCol));
                 ValueEval holidaysCell = args.Length == 3 ? args[2] : null;
                 holidays = ArgumentsEvaluator.EvaluateDatesArg(holidaysCell, srcCellRow, srcCellCol);
-                return new NumberEval(DateUtil.GetExcelDate(WorkdayCalculator.instance.CalculateWorkdays(start, days, holidays)));
+                return CheckResult(() => WorkdayCalculator.instance.CalculateWorkdays(start, days, holidays));
             }
             catch (EvaluationException e)
             {
                 return e.GetErrorEval();
             }
+        }
+
+        /// <summary>
+        /// Excel reports a result before 1900-01-00 or after 9999-12-31 as #NUM!.
+        /// </summary>
+        internal static ValueEval CheckResult(Func<DateTime> calculate)
+        {
+            DateTime date;
+            try
+            {
+                date = calculate();
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                // the result went past DateTime.MaxValue, 9999-12-31
+                return ErrorEval.NUM_ERROR;
+            }
+            // DateUtil reads 1899-12-31 as an invalid date, Excel shows it as day 0
+            double result = date == new DateTime(1899, 12, 31) ? 0 : DateUtil.GetExcelDate(date);
+            if (result < 0 || result >= DateUtil.MAX_EXCEL_DATE_SERIAL + 1)
+            {
+                return ErrorEval.NUM_ERROR;
+            }
+            return new NumberEval(result);
         }
 
     }

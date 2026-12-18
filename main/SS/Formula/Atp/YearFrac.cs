@@ -96,9 +96,18 @@ namespace NPOI.SS.Formula.Atp
                     return dVal;
                 }
                 DateTime date = DateParser.ParseDate(strVal);
-                return NPOI.SS.UserModel.DateUtil.GetExcelDate(date, false);
+                return CheckDate(NPOI.SS.UserModel.DateUtil.GetExcelDate(date, false));
             }
-            return OperandResolver.CoerceValueToDouble(ve);
+            return CheckDate(OperandResolver.CoerceValueToDouble(ve));
+        }
+
+        private static double CheckDate(double serial)
+        {
+            if (serial < 0 || serial >= NPOI.SS.UserModel.DateUtil.MAX_EXCEL_DATE_SERIAL + 1)
+            {
+                throw new EvaluationException(ErrorEval.NUM_ERROR);
+            }
+            return serial;
         }
 
 

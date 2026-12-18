@@ -44,25 +44,25 @@ namespace NPOI.SS.Formula.Functions
         private static DateTime getDate(ValueEval eval, int srcRowIndex, int srcColumnIndex)
         {
             ValueEval ve = OperandResolver.GetSingleValue(eval, srcRowIndex, srcColumnIndex);
-            try
+            if (ve is StringEval se && Double.IsNaN(OperandResolver.ParseDouble(se.StringValue)))
             {
-                double d0 = NumericFunction.SingleOperandEvaluate(ve, srcRowIndex, srcColumnIndex);
-                return getDate(d0);
-            }
-            catch(Exception e)
-            {
-                String strText1 = OperandResolver.CoerceValueToString(ve);
-                DateTime result = DateTime.MinValue;
-                if(DateTime.TryParse(strText1,out result))
+                if (DateTime.TryParse(se.StringValue, out DateTime result))
                     return result;
 
                 throw new EvaluationException(ErrorEval.VALUE_INVALID);
             }
+            return getDate(NumericFunction.SingleOperandEvaluate(ve, srcRowIndex, srcColumnIndex));
         }
 
         private static DateTime getDate(double date)
         {
-            DateTime d = DateUtil.GetJavaDate(date, false);
+            if (date < 0 || date >= DateUtil.MAX_EXCEL_DATE_SERIAL + 1)
+            {
+                // not a date Excel can work with
+                throw new EvaluationException(ErrorEval.NUM_ERROR);
+            }
+            // DateUtil does not take a time of day on 9999-12-31; DAYS only counts whole days
+            DateTime d = DateUtil.GetJavaDate(date > DateUtil.MAX_EXCEL_DATE_SERIAL ? Math.Floor(date) : date, false);
             return d.ToLocalTime();
         }
     }

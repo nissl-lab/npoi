@@ -920,6 +920,12 @@ namespace NPOI.SS.UserModel
 
 
         /// <summary>
+        /// The serial number of the last date Excel supports, 9999-12-31, in the 1900 date system.
+        /// Excel's date functions report a date serial beyond it, or below 0, as #NUM!.
+        /// </summary>
+        public const int MAX_EXCEL_DATE_SERIAL = 2958465;
+
+        /// <summary>
         /// Given a double, Checks if it Is a valid Excel date.
         /// </summary>
         /// <param name="value">the double value.</param>

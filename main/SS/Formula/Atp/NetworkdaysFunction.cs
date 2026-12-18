@@ -79,9 +79,9 @@ namespace NPOI.SS.Formula.Atp
                 holidays = ArgumentsEvaluator.EvaluateDatesArg(holidaysCell, srcCellRow, srcCellCol);
                 return new NumberEval(WorkdayCalculator.instance.CalculateWorkdays(start, end, holidays));
             }
-            catch (EvaluationException)
+            catch (EvaluationException e)
             {
-                return ErrorEval.VALUE_INVALID;
+                return e.GetErrorEval();
             }
         }
     }

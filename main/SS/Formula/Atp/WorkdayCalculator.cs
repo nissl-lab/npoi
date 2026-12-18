@@ -81,7 +81,8 @@ namespace NPOI.SS.Formula.Atp
          */
         public DateTime CalculateWorkdays(double start, int workdays, double[] holidays)
         {
-            DateTime startDate = DateUtil.GetJavaDate(start);
+            // Excel drops the time of day
+            DateTime startDate = DateUtil.GetJavaDate(Math.Floor(start));
             //Calendar endDate = Calendar.getInstance();
             //endDate.setTime(startDate);
             int direction = workdays < 0 ? -1 : 1;
@@ -126,7 +127,8 @@ namespace NPOI.SS.Formula.Atp
             List<int> weekendDays = new List<int>() { 7, 1 };
             if (weekendTypeMap.TryGetValue(weekendType, out List<int> value))
                 weekendDays= value;
-            DateTime startDate = DateUtil.GetJavaDate(start);
+            // Excel drops the time of day
+            DateTime startDate = DateUtil.GetJavaDate(Math.Floor(start));
             int direction = workdays < 0 ? -1 : 1;
             var endDate=startDate;
             double excelEndDate = DateUtil.GetExcelDate(endDate);

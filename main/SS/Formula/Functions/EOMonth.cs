@@ -42,8 +42,6 @@ namespace NPOI.SS.Formula.Functions
         public static FreeRefFunction instance = new EOMonth();
 
 
-        // 9999-12-31
-        private const int MaxDateSerial = 2958465;
         private static readonly DateTime DayZero = new DateTime(1899, 12, 31);
         private static readonly DateTime FirstDayAfterLeapBug = new DateTime(1900, 3, 1);
 
@@ -57,7 +55,7 @@ namespace NPOI.SS.Formula.Functions
             try
             {
                 double startDateAsNumber = GetValue(args[0], ec);
-                if (startDateAsNumber < 0 || startDateAsNumber >= MaxDateSerial + 1)
+                if (startDateAsNumber < 0 || startDateAsNumber >= DateUtil.MAX_EXCEL_DATE_SERIAL + 1)
                 {
                     return ErrorEval.NUM_ERROR;
                 }
