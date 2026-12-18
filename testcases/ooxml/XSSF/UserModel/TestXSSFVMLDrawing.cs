@@ -22,7 +22,10 @@ using NUnit.Framework;using NUnit.Framework.Legacy;
 using System;
 using System.Collections;
 using System.IO;
+using System.Linq;
+using System.Text;
 using System.Text.RegularExpressions;
+using System.Xml;
 
 namespace TestCases.XSSF.UserModel
 {
@@ -139,6 +142,91 @@ namespace TestCases.XSSF.UserModel
             // Assert
             Assert.DoesNotThrow(testDelegate);
         }
+
+        [Test]
+        public void TestOfficeAttributesUseNamespaceAndPreserveFloatingPointShapeType()
+        {
+            const string officeNamespace = "urn:schemas-microsoft-com:office:office";
+            const string xml = "<xml xmlns:v=\"urn:schemas-microsoft-com:vml\" " +
+                "xmlns:office=\"urn:schemas-microsoft-com:office:office\">" +
+                "<v:shapetype id=\"_x0000_t75\" office:spt=\"75.5\"/>" +
+                "<v:shape id=\"_x0000_s1025\" type=\"#_x0000_t75\" office:ole=\"\"/>" +
+                "</xml>";
+            var vml = new XSSFVMLDrawing();
+            using (var input = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(xml)))
+            {
+                vml.Read(input);
+            }
+
+            var items = vml.GetItems();
+            var shapeType = (CT_Shapetype)items[0];
+            var shape = (CT_Shape)items[1];
+            ClassicAssert.AreEqual(75.5f, shapeType.spt);
+            ClassicAssert.AreEqual(string.Empty, shape.ole);
+
+            using var output = new MemoryStream();
+            vml.Write(output);
+            var document = new XmlDocument();
+            using var writtenVml = new MemoryStream(output.ToArray());
+            document.Load(writtenVml);
+            var namespaceManager = new XmlNamespaceManager(document.NameTable);
+            namespaceManager.AddNamespace("v", "urn:schemas-microsoft-com:vml");
+            var writtenShapeType = document.SelectSingleNode("/xml/v:shapetype", namespaceManager);
+            var writtenShape = document.SelectSingleNode("/xml/v:shape", namespaceManager);
+            ClassicAssert.AreEqual("75.5", writtenShapeType.Attributes["spt", officeNamespace].Value);
+            ClassicAssert.IsNotNull(writtenShape.Attributes["ole", officeNamespace]);
+        }
+        [TestCase(false)]
+        [TestCase(true)]
+        public void TestCreateCommentEnsuresShapeType(bool hasCommentType)
+        {
+            var xml = "<xml xmlns:v=\"urn:schemas-microsoft-com:vml\" " +
+                "xmlns:o=\"urn:schemas-microsoft-com:office:office\">" +
+                "<v:shapetype id=\"_x0000_t75\" o:spt=\"75\"/>" +
+                (hasCommentType ? "<v:shapetype id=\"customCommentType\" o:spt=\"202\"/>" : "") +
+                "</xml>";
+            var vml = new XSSFVMLDrawing();
+            using (var input = new MemoryStream(Encoding.UTF8.GetBytes(xml)))
+                vml.Read(input);
+
+            var comment = vml.newCommentShape();
+            vml.newCommentShape();
+            var types = vml.GetItems().OfType<CT_Shapetype>().Where(t => t.spt == 202).ToList();
+            ClassicAssert.AreEqual(1, types.Count);
+            ClassicAssert.AreEqual("#" + types[0].id, comment.type);
+            ClassicAssert.AreEqual(hasCommentType ? "customCommentType" : "_x0000_t202", types[0].id);
+
+            using var output = new MemoryStream();
+            vml.Write(output);
+            var reopened = new XSSFVMLDrawing();
+            using var written = new MemoryStream(output.ToArray());
+            reopened.Read(written);
+            ClassicAssert.AreEqual(comment.type, reopened.newCommentShape().type);
+            ClassicAssert.AreEqual(1, reopened.GetItems().OfType<CT_Shapetype>().Count(t => t.spt == 202));
+        }
+
+        [TestCase("o")]
+        [TestCase("office")]
+        public void TestImportedLegacyShapeIdsAreReserved(string prefix)
+        {
+            var xml = "<xml xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:" + prefix +
+                "=\"urn:schemas-microsoft-com:office:office\">" +
+                "<v:shape id=\"Picture 1\" " + prefix + ":spid=\"_x0000_s232730\"/>" +
+                "<v:shape id=\"_x0000_s232729\"/>" +
+                "</xml>";
+            var vml = new XSSFVMLDrawing();
+            using (var input = new MemoryStream(Encoding.UTF8.GetBytes(xml)))
+                vml.Read(input);
+
+            ClassicAssert.AreEqual("_x0000_s232730", ((CT_Shape)vml.GetItems()[0]).spid);
+            var id = vml.AllocateShapeId(1025);
+            ClassicAssert.AreEqual(232731, id);
+            var ole = vml.newOleShape(new XSSFClientAnchor(0, 0, 0, 0, 0, 0, 2, 3),
+                "rId1", "_x0000_s" + id);
+            ClassicAssert.AreEqual("_x0000_s232731", ole.id);
+            ClassicAssert.AreEqual("_x0000_s232732", vml.newCommentShape().id);
+        }
+
         [Test]
         public void TestRemoveCommentShape()
         {
