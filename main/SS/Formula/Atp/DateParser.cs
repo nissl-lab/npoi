@@ -78,6 +78,11 @@ namespace NPOI.SS.Formula.Atp
                 // when 4 digit value appears first, the format is YYYY/MM/DD, regardless of OS settings
                 return MakeDate(f0, f1, f2);
             }
+            if (f0 >= 1000)
+            {
+                // Excel does not read text as a date before 1900 or after 9999
+                throw new EvaluationException(ErrorEval.VALUE_INVALID);
+            }
 #if !HIDE_UNREACHABLE_CODE
             // otherwise the format seems to depend on OS settings (default date format)
             if (false)

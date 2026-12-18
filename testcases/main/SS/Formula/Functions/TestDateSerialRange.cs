@@ -143,6 +143,10 @@ namespace TestCases.SS.Formula.Functions
             // Excel does not read the text as a date
             Utils.AssertError(fe, cell, "DAYS(\"1899-12-31\",0)", FormulaError.VALUE);
             Utils.AssertError(fe, cell, "DAYS(10,\"1899-12-31\")", FormulaError.VALUE);
+            Utils.AssertError(fe, cell, "WORKDAY(\"1899-12-31\",1)", FormulaError.VALUE);
+            Utils.AssertError(fe, cell, "NETWORKDAYS(\"1899-12-31\",45292)", FormulaError.VALUE);
+            Utils.AssertError(fe, cell, "NETWORKDAYS(\"1000-01-01\",45292)", FormulaError.VALUE);
+            Utils.AssertError(fe, cell, "YEARFRAC(\"1899-12-31\",45292)", FormulaError.VALUE);
             Utils.AssertDouble(fe, cell, "DAYS(\"1900-01-02\",\"1900-01-01\")", 1);
         }
 
