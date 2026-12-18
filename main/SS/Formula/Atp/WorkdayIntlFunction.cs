@@ -52,12 +52,12 @@ namespace NPOI.SS.Formula.Atp
                 }
                 ValueEval holidaysCell = args.Length>=4 ? args[3] : null;
                 holidays = ArgumentsEvaluator.EvaluateDatesArg(holidaysCell, srcCellRow, srcCellCol);
-                return new NumberEval(DateUtil.GetExcelDate(
-                    WorkdayCalculator.instance.CalculateWorkdays(start, days, weekendType, holidays)));
+                return WorkdayFunction.CheckResult(
+                    () => WorkdayCalculator.instance.CalculateWorkdays(start, days, weekendType, holidays));
             }
-            catch (EvaluationException)
+            catch (EvaluationException e)
             {
-                return ErrorEval.VALUE_INVALID;
+                return e.GetErrorEval();
             }
         }
     }

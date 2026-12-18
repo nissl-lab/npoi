@@ -73,10 +73,15 @@ namespace NPOI.SS.Formula.Atp
                 throw new EvaluationException(ErrorEval.VALUE_INVALID);
             }
 
-            if (f0 >= 1900 && f0 < 9999)
+            if (f0 >= 1900 && f0 <= 9999)
             {
                 // when 4 digit value appears first, the format is YYYY/MM/DD, regardless of OS settings
                 return MakeDate(f0, f1, f2);
+            }
+            if (f0 >= 1000)
+            {
+                // Excel does not read text as a date before 1900 or after 9999
+                throw new EvaluationException(ErrorEval.VALUE_INVALID);
             }
 #if !HIDE_UNREACHABLE_CODE
             // otherwise the format seems to depend on OS settings (default date format)
@@ -101,7 +106,8 @@ namespace NPOI.SS.Formula.Atp
             }
             DateTime cal = new DateTime(year, month, 1, 0, 0, 0);
             //cal.set(Calendar.MILLISECOND, 0);
-            int maxDay = cal.AddMonths(1).AddDays(-1).Day;
+            // AddMonths(1) would go past DateTime.MaxValue in December 9999
+            int maxDay = DateTime.DaysInMonth(year, month);
             if (day < 1 || day > maxDay /*cal.GetActualMaximum(Calendar.DAY_OF_MONTH)*/)
             {
                 throw new EvaluationException(ErrorEval.VALUE_INVALID);

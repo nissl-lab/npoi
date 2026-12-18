@@ -83,11 +83,12 @@ namespace NPOI.SS.Formula.Functions
                 // extract first parameter
                 ValueEval serialDateVE = OperandResolver.GetSingleValue(args[0], srcRowIndex, srcColumnIndex);
                 double serialDate = OperandResolver.CoerceValueToDouble(serialDateVE);
-                if (!DateUtil.IsValidExcelDate(serialDate))
+                if (Double.IsNaN(serialDate) || serialDate < 0 || serialDate >= DateUtil.MAX_EXCEL_DATE_SERIAL + 1)
                 {
                     return ErrorEval.NUM_ERROR;						// EXCEL uses this and no VALUE_ERROR
                 }
-                DateTime date = DateUtil.GetJavaCalendar(serialDate, false);		// (XXX 1904-windowing not respected)
+                // DateUtil does not take a time of day on 9999-12-31; the weekday only needs the date
+                DateTime date = DateUtil.GetJavaCalendar(serialDate > DateUtil.MAX_EXCEL_DATE_SERIAL ? Math.Floor(serialDate) : serialDate, false);		// (XXX 1904-windowing not respected)
                 int weekday = (int)date.DayOfWeek + 1;	// => sunday = 1, monday = 2, ..., saturday = 7
 
                 // extract second parameter
