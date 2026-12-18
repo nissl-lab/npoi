@@ -46,13 +46,13 @@ namespace NPOI.SS.Formula.Atp
             weekendTypeMap.Add(5, new List<int>() { 4, 5 });
             weekendTypeMap.Add(6, new List<int>() { 5, 6 });
             weekendTypeMap.Add(7, new List<int>() { 6, 7 });
-            weekendTypeMap.Add(11, new List<int>() { 2 });
-            weekendTypeMap.Add(12, new List<int>() { 3 });
-            weekendTypeMap.Add(13, new List<int>() { 4 });
-            weekendTypeMap.Add(14, new List<int>() { 5 });
-            weekendTypeMap.Add(15, new List<int>() { 6 });
-            weekendTypeMap.Add(16, new List<int>() { 7 });
-            weekendTypeMap.Add(17, new List<int>() { 1 });
+            weekendTypeMap.Add(11, new List<int>() { 1 });
+            weekendTypeMap.Add(12, new List<int>() { 2 });
+            weekendTypeMap.Add(13, new List<int>() { 3 });
+            weekendTypeMap.Add(14, new List<int>() { 4 });
+            weekendTypeMap.Add(15, new List<int>() { 5 });
+            weekendTypeMap.Add(16, new List<int>() { 6 });
+            weekendTypeMap.Add(17, new List<int>() { 7 });
         }
 
         /**
@@ -134,7 +134,7 @@ namespace NPOI.SS.Formula.Atp
             double excelEndDate = DateUtil.GetExcelDate(endDate);
             while (workdays != 0)
             {
-                endDate=endDate.AddDays(6*direction);
+                endDate=endDate.AddDays(direction);
                 excelEndDate += direction;
                 if (!isWeekend(endDate, weekendDays) && !isHoliday(excelEndDate, holidays))
                 {

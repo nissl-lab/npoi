@@ -93,7 +93,7 @@ namespace NPOI.SS.Formula.Atp
                 Double dVal = OperandResolver.ParseDouble(strVal);
                 if (!double.IsNaN(dVal))
                 {
-                    return dVal;
+                    return CheckDate(dVal);
                 }
                 DateTime date = DateParser.ParseDate(strVal);
                 return CheckDate(NPOI.SS.UserModel.DateUtil.GetExcelDate(date, false));

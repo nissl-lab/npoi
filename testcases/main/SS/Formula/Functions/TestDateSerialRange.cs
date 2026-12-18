@@ -54,6 +54,7 @@ namespace TestCases.SS.Formula.Functions
             Utils.AssertError(fe, cell, "WORKDAY(-1,-1)", FormulaError.NUM);
             Utils.AssertError(fe, cell, "WORKDAY.INTL(-1,-1)", FormulaError.NUM);
             Utils.AssertError(fe, cell, "YEARFRAC(-1,1)", FormulaError.NUM);
+            Utils.AssertError(fe, cell, "YEARFRAC(\"-1\",1)", FormulaError.NUM);
             Utils.AssertError(fe, cell, "WEEKDAY(-1)", FormulaError.NUM);
             Utils.AssertError(fe, cell, "DAY(-1)", FormulaError.NUM);
             // a result before 1900-01-00
@@ -76,6 +77,7 @@ namespace TestCases.SS.Formula.Functions
                 Utils.AssertError(fe, cell, "WORKDAY(" + serial + ",1)", FormulaError.NUM);
                 Utils.AssertError(fe, cell, "WORKDAY.INTL(" + serial + ",1)", FormulaError.NUM);
                 Utils.AssertError(fe, cell, "YEARFRAC(1," + serial + ")", FormulaError.NUM);
+                Utils.AssertError(fe, cell, "YEARFRAC(1,\"" + serial + "\")", FormulaError.NUM);
                 Utils.AssertError(fe, cell, "WEEKDAY(" + serial + ")", FormulaError.NUM);
                 Utils.AssertError(fe, cell, "DAY(" + serial + ")", FormulaError.NUM);
                 Utils.AssertError(fe, cell, "MONTH(" + serial + ")", FormulaError.NUM);
