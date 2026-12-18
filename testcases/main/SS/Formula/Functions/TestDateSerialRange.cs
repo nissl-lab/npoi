@@ -18,6 +18,10 @@
 namespace TestCases.SS.Formula.Functions
 {
     using NPOI.HSSF.UserModel;
+    using NPOI.SS.Formula;
+    using NPOI.SS.Formula.Atp;
+    using NPOI.SS.Formula.Eval;
+    using NPOI.SS.Formula.Functions;
     using NPOI.SS.UserModel;
     using NUnit.Framework;
     using NUnit.Framework.Legacy;
@@ -128,6 +132,35 @@ namespace TestCases.SS.Formula.Functions
             Utils.AssertError(fe, cell, "WORKDAY(1,NA())", FormulaError.NA);
             Utils.AssertError(fe, cell, "WORKDAY.INTL(NA(),1)", FormulaError.NA);
             Utils.AssertError(fe, cell, "NETWORKDAYS(\"a\",\"b\")", FormulaError.VALUE);
+        }
+
+        [Test]
+        public void TestTextDateBefore1900()
+        {
+            using HSSFWorkbook wb = new HSSFWorkbook();
+            ICell cell = wb.CreateSheet().CreateRow(0).CreateCell(0);
+            HSSFFormulaEvaluator fe = new HSSFFormulaEvaluator(wb);
+            // Excel does not read the text as a date
+            Utils.AssertError(fe, cell, "DAYS(\"1899-12-31\",0)", FormulaError.VALUE);
+            Utils.AssertError(fe, cell, "DAYS(10,\"1899-12-31\")", FormulaError.VALUE);
+            Utils.AssertDouble(fe, cell, "DAYS(\"1900-01-02\",\"1900-01-01\")", 1);
+        }
+
+        [Test]
+        public void TestNaNSerial()
+        {
+            OperationEvaluationContext ec = new OperationEvaluationContext(null, null, 1, 1, 1, null);
+            ValueEval nan = new NumberEval(double.NaN);
+            ValueEval one = new NumberEval(1);
+            ClassicAssert.AreEqual(ErrorEval.NUM_ERROR, CalendarFieldFunction.DAY.Evaluate(new ValueEval[] { nan }, 1, 1));
+            ClassicAssert.AreEqual(ErrorEval.NUM_ERROR, CalendarFieldFunction.HOUR.Evaluate(new ValueEval[] { nan }, 1, 1));
+            ClassicAssert.AreEqual(ErrorEval.NUM_ERROR, WeekdayFunc.instance.Evaluate(new ValueEval[] { nan }, 1, 1));
+            ClassicAssert.AreEqual(ErrorEval.NUM_ERROR, YearFrac.instance.Evaluate(new ValueEval[] { nan, one }, ec));
+            ClassicAssert.AreEqual(ErrorEval.NUM_ERROR, YearFrac.instance.Evaluate(new ValueEval[] { nan, nan }, ec));
+            ClassicAssert.AreEqual(ErrorEval.NUM_ERROR, WorkdayFunction.instance.Evaluate(new ValueEval[] { nan, one }, ec));
+            ClassicAssert.AreEqual(ErrorEval.NUM_ERROR, WorkdayIntlFunction.instance.Evaluate(new ValueEval[] { nan, one }, ec));
+            ClassicAssert.AreEqual(ErrorEval.NUM_ERROR, NetworkdaysFunction.instance.Evaluate(new ValueEval[] { one, nan }, ec));
+            ClassicAssert.AreEqual(ErrorEval.NUM_ERROR, Days.Instance.Evaluate(new ValueEval[] { nan, one }, ec));
         }
     }
 }

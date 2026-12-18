@@ -83,7 +83,7 @@ namespace NPOI.SS.Formula.Functions
                 // extract first parameter
                 ValueEval serialDateVE = OperandResolver.GetSingleValue(args[0], srcRowIndex, srcColumnIndex);
                 double serialDate = OperandResolver.CoerceValueToDouble(serialDateVE);
-                if (serialDate < 0 || serialDate >= DateUtil.MAX_EXCEL_DATE_SERIAL + 1)
+                if (Double.IsNaN(serialDate) || serialDate < 0 || serialDate >= DateUtil.MAX_EXCEL_DATE_SERIAL + 1)
                 {
                     return ErrorEval.NUM_ERROR;						// EXCEL uses this and no VALUE_ERROR
                 }

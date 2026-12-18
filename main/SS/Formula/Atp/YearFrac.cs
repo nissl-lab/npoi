@@ -103,7 +103,7 @@ namespace NPOI.SS.Formula.Atp
 
         private static double CheckDate(double serial)
         {
-            if (serial < 0 || serial >= NPOI.SS.UserModel.DateUtil.MAX_EXCEL_DATE_SERIAL + 1)
+            if (Double.IsNaN(serial) || serial < 0 || serial >= NPOI.SS.UserModel.DateUtil.MAX_EXCEL_DATE_SERIAL + 1)
             {
                 throw new EvaluationException(ErrorEval.NUM_ERROR);
             }

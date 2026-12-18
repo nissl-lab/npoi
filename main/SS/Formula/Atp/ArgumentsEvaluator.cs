@@ -68,7 +68,7 @@ namespace NPOI.SS.Formula.Atp
             {
                 result = OperandResolver.CoerceValueToDouble(ve);
             }
-            if (result < 0 || result >= DateUtil.MAX_EXCEL_DATE_SERIAL + 1)
+            if (Double.IsNaN(result) || result < 0 || result >= DateUtil.MAX_EXCEL_DATE_SERIAL + 1)
             {
                 // not a date Excel can work with
                 throw new EvaluationException(ErrorEval.NUM_ERROR);

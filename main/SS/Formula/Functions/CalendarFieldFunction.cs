@@ -65,7 +65,7 @@ namespace NPOI.SS.Formula.Functions
                 return e.GetErrorEval();
             }
             // Excel rounds to the second, so the last half second of 9999-12-31 is past the last date
-            if (val < 0 || val + HalfSecond >= DateUtil.MAX_EXCEL_DATE_SERIAL + 1)
+            if (Double.IsNaN(val) || val < 0 || val + HalfSecond >= DateUtil.MAX_EXCEL_DATE_SERIAL + 1)
             {
                 return ErrorEval.NUM_ERROR;
             }
