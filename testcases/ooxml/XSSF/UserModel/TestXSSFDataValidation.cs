@@ -423,5 +423,40 @@ namespace TestCases.XSSF.UserModel
             List<ValueEval> values = dve.GetValidationValuesForCell(new CellReference("County Ranking", 8, 6, false, false));
             ClassicAssert.AreEqual(32, values.Count, "wrong # of valid values");
         }
+
+        [Test]
+        public void TestDataValidationWithFormulaOnAnotherSheet()
+        {
+            XSSFWorkbook wb = XSSFTestDataSamples.OpenSampleWorkbook("external_data_validation_sample.xlsx");
+            try
+            {
+                ISheet sheet = wb.GetSheetAt(0);
+                List<IDataValidation> dataValidations = sheet.GetDataValidations();
+
+                ClassicAssert.AreEqual(1, dataValidations.Count);
+                IDataValidation validation = dataValidations[0];
+                ClassicAssert.AreEqual(ValidationType.LIST, validation.ValidationConstraint.GetValidationType());
+                ClassicAssert.AreEqual("Sheet2!$B$2:$B$5", validation.ValidationConstraint.Formula1);
+                ClassicAssert.AreEqual(1, validation.Regions.CountRanges());
+                ClassicAssert.AreEqual(new CellRangeAddress(2, 2, 1, 1), validation.Regions.CellRangeAddresses[0]);
+                ClassicAssert.IsTrue(validation.EmptyCellAllowed);
+                ClassicAssert.IsTrue(validation.ShowErrorBox);
+                ClassicAssert.IsTrue(validation.ShowPromptBox);
+
+                XSSFWorkbook wbReadBack = XSSFTestDataSamples.WriteOutAndReadBack(wb);
+                try
+                {
+                    ClassicAssert.AreEqual(1, wbReadBack.GetSheetAt(0).GetDataValidations().Count);
+                }
+                finally
+                {
+                    wbReadBack.Close();
+                }
+            }
+            finally
+            {
+                wb.Close();
+            }
+        }
     }
 }

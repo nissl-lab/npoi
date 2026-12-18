@@ -3880,46 +3880,111 @@ namespace NPOI.XSSF.UserModel
             return dataValidationHelper;
         }
 
+        private const string X14_DATA_VALIDATIONS_EXT_URI = "{CCE6A557-97BC-4b89-ADB6-D9C93CAAB3DF}";
+        private const string X14_NAMESPACE = "http://schemas.microsoft.com/office/spreadsheetml/2009/9/main";
+        private const string XM_NAMESPACE = "http://schemas.microsoft.com/office/excel/2006/main";
+
         //YK: GetXYZArray() array accessors are deprecated in xmlbeans with JDK 1.5 support
         public List<IDataValidation> GetDataValidations()
         {
             EnsureWorksheetLoaded();
             List<IDataValidation> xssfValidations = new List<IDataValidation>();
+            List<CT_DataValidation> ctDataValidations = new List<CT_DataValidation>();
             CT_DataValidations dataValidations = worksheet.dataValidations;
             if(dataValidations != null && dataValidations.count > 0)
             {
-                foreach(CT_DataValidation ctDataValidation in dataValidations.dataValidation)
+                ctDataValidations.AddRange(dataValidations.dataValidation);
+            }
+            ctDataValidations.AddRange(GetX14DataValidations(worksheet));
+
+            foreach(CT_DataValidation ctDataValidation in ctDataValidations)
+            {
+                CellRangeAddressList addressList = new CellRangeAddressList();
+
+                string[] regions = ctDataValidation.sqref.Split(' ');
+                for(int i = 0; i < regions.Length; i++)
                 {
-                    CellRangeAddressList addressList = new CellRangeAddressList();
-
-                    string[] regions = ctDataValidation.sqref.Split(' ');
-                    for(int i = 0; i < regions.Length; i++)
+                    if(regions[i].Length == 0)
                     {
-                        if(regions[i].Length == 0)
-                        {
-                            continue;
-                        }
-
-                        string[] parts = regions[i].Split(':');
-                        CellReference begin = new CellReference(parts[0]);
-                        CellReference end = parts.Length > 1
-                            ? new CellReference(parts[1])
-                            : begin;
-                        CellRangeAddress cellRangeAddress = new CellRangeAddress(
-                            begin.Row,
-                            end.Row,
-                            begin.Col,
-                            end.Col);
-                        addressList.AddCellRangeAddress(cellRangeAddress);
+                        continue;
                     }
 
-                    XSSFDataValidation xssfDataValidation =
-                        new XSSFDataValidation(addressList, ctDataValidation);
-                    xssfValidations.Add(xssfDataValidation);
+                    string[] parts = regions[i].Split(':');
+                    CellReference begin = new CellReference(parts[0]);
+                    CellReference end = parts.Length > 1
+                        ? new CellReference(parts[1])
+                        : begin;
+                    CellRangeAddress cellRangeAddress = new CellRangeAddress(
+                        begin.Row,
+                        end.Row,
+                        begin.Col,
+                        end.Col);
+                    addressList.AddCellRangeAddress(cellRangeAddress);
                 }
+
+                XSSFDataValidation xssfDataValidation =
+                    new XSSFDataValidation(addressList, ctDataValidation);
+                xssfValidations.Add(xssfDataValidation);
             }
 
             return xssfValidations;
+        }
+
+        /// <summary>
+        /// Excel stores data validations that reference another sheet in the x14 extension
+        /// list instead of the standard dataValidations element, so they have to be read
+        /// from the raw extension xml.
+        /// </summary>
+        private static List<CT_DataValidation> GetX14DataValidations(CT_Worksheet worksheet)
+        {
+            List<CT_DataValidation> validations = new List<CT_DataValidation>();
+            CT_ExtensionList extLst = worksheet.extLst;
+            if(extLst?.ext == null)
+            {
+                return validations;
+            }
+
+            foreach(CT_Extension ext in extLst.ext)
+            {
+                if(!string.Equals(ext.uri, X14_DATA_VALIDATIONS_EXT_URI, StringComparison.OrdinalIgnoreCase)
+                    || string.IsNullOrEmpty(ext.Any))
+                {
+                    continue;
+                }
+
+                XmlDocument doc = new XmlDocument();
+                try
+                {
+                    doc.LoadXml(ext.Any);
+                }
+                catch(XmlException)
+                {
+                    continue;
+                }
+
+                XmlNamespaceManager nsMgr = new XmlNamespaceManager(doc.NameTable);
+                nsMgr.AddNamespace("x14", X14_NAMESPACE);
+                nsMgr.AddNamespace("xm", XM_NAMESPACE);
+
+                XmlNodeList dataValidationNodes = doc.SelectNodes("//x14:dataValidation", nsMgr);
+                if(dataValidationNodes == null)
+                {
+                    continue;
+                }
+
+                foreach(XmlNode dataValidationNode in dataValidationNodes)
+                {
+                    CT_DataValidation validation = CT_DataValidation.Parse(dataValidationNode, nsMgr);
+                    XmlNode sqrefNode = dataValidationNode.SelectSingleNode("xm:sqref", nsMgr);
+                    if(sqrefNode != null)
+                    {
+                        validation.sqref = sqrefNode.InnerText;
+                    }
+                    validations.Add(validation);
+                }
+            }
+
+            return validations;
         }
 
         public void AddValidationData(IDataValidation dataValidation)
