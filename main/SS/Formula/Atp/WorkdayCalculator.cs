@@ -68,7 +68,8 @@ namespace NPOI.SS.Formula.Atp
             int saturdaysPast = this.PastDaysOfWeek(start, end, DayOfWeek.Saturday);
             int sundaysPast = this.PastDaysOfWeek(start, end, DayOfWeek.Sunday);
             int nonWeekendHolidays = this.CalculateNonWeekendHolidays(start, end, holidays);
-            return (int)(end - start + 1) - saturdaysPast - sundaysPast - nonWeekendHolidays;
+            // Excel drops the time of day
+            return (int)(Math.Floor(end) - Math.Floor(start) + 1) - saturdaysPast - sundaysPast - nonWeekendHolidays;
         }
 
         /**
@@ -158,7 +159,8 @@ namespace NPOI.SS.Formula.Atp
         {
             foreach (double holiday in holidays)
             {
-                if (Math.Round(holiday) == Math.Round(aDate))
+                // Excel drops the time of day of a holiday
+                if (Math.Floor(holiday) == Math.Floor(aDate))
                 {
                     return true;
                 }
@@ -205,13 +207,15 @@ namespace NPOI.SS.Formula.Atp
         protected internal int CalculateNonWeekendHolidays(double start, double end, double[] holidays)
         {
             int nonWeekendHolidays = 0;
-            double startDay = start < end ? start : end;
-            double endDay = end > start ? end : start;
+            double startDay = Math.Floor(start < end ? start : end);
+            double endDay = Math.Floor(end > start ? end : start);
             foreach (double holiday in holidays)
             {
-                if (WorkdayCalculator.IsInARange(startDay, endDay, holiday))
+                // Excel drops the time of day of a holiday
+                double holidayDay = Math.Floor(holiday);
+                if (WorkdayCalculator.IsInARange(startDay, endDay, holidayDay))
                 {
-                    if (!IsWeekend(holiday))
+                    if (!IsWeekend(holidayDay))
                     {
                         nonWeekendHolidays++;
                     }
@@ -241,7 +245,8 @@ namespace NPOI.SS.Formula.Atp
         {
             foreach (double holiday in holidays)
             {
-                if (Math.Round(holiday) == Math.Round(aDate))
+                // Excel drops the time of day of a holiday
+                if (Math.Floor(holiday) == Math.Floor(aDate))
                 {
                     return true;
                 }

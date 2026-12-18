@@ -147,6 +147,23 @@ namespace TestCases.SS.Formula.Functions
         }
 
         [Test]
+        public void TestTimeOfDayInHolidays()
+        {
+            using HSSFWorkbook wb = new HSSFWorkbook();
+            ICell cell = wb.CreateSheet().CreateRow(0).CreateCell(0);
+            HSSFFormulaEvaluator fe = new HSSFFormulaEvaluator(wb);
+            // Excel drops the time of day of a holiday and of the NETWORKDAYS dates
+            Utils.AssertDouble(fe, cell, "WORKDAY(45000,1,45001.7)", 45002);
+            Utils.AssertDouble(fe, cell, "WORKDAY(45002,-1,45001.7)", 45000);
+            Utils.AssertDouble(fe, cell, "WORKDAY.INTL(45000,5,11,45006.7)", 45007);
+            Utils.AssertDouble(fe, cell, "NETWORKDAYS(45000,45002,45002.5)", 2);
+            Utils.AssertDouble(fe, cell, "NETWORKDAYS(45000.7,45001.2)", 2);
+            Utils.AssertDouble(fe, cell, "NETWORKDAYS(45000.7,45001.2,45001.9)", 1);
+            Utils.AssertDouble(fe, cell, "NETWORKDAYS(2958455,2958465,2958465.5)", 8);
+            Utils.AssertDouble(fe, cell, "NETWORKDAYS(2958465.5,2958465.5,2958465.5)", 0);
+        }
+
+        [Test]
         public void TestNaNSerial()
         {
             OperationEvaluationContext ec = new OperationEvaluationContext(null, null, 1, 1, 1, null);
