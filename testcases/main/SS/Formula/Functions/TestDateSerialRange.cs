@@ -178,6 +178,9 @@ namespace TestCases.SS.Formula.Functions
             ClassicAssert.AreEqual(ErrorEval.NUM_ERROR, WorkdayIntlFunction.instance.Evaluate(new ValueEval[] { nan, one }, ec));
             ClassicAssert.AreEqual(ErrorEval.NUM_ERROR, NetworkdaysFunction.instance.Evaluate(new ValueEval[] { one, nan }, ec));
             ClassicAssert.AreEqual(ErrorEval.NUM_ERROR, Days.Instance.Evaluate(new ValueEval[] { nan, one }, ec));
+            ClassicAssert.AreEqual(ErrorEval.NUM_ERROR, EOMonth.instance.Evaluate(new ValueEval[] { nan, one }, ec));
+            ClassicAssert.AreEqual(ErrorEval.NUM_ERROR, EOMonth.instance.Evaluate(new ValueEval[] { one, nan }, ec));
+            ClassicAssert.AreEqual(ErrorEval.NUM_ERROR, new Days360().Evaluate(new ValueEval[] { nan, one }, 1, 1));
         }
     }
 }
