@@ -36,24 +36,23 @@ namespace NPOI.SS.Formula.Atp
 
             double start;
             int days;
-            int weekendType = 1;
+            List<int> weekendDays;
             double[] holidays;
             try
             {
                 start = ArgumentsEvaluator.EvaluateDateArg(args[0], srcCellRow, srcCellCol);
                 days = (int)Math.Floor(ArgumentsEvaluator.EvaluateNumberArg(args[1], srcCellRow, srcCellCol));
-                if (args.Length >= 3)
-                {
-                    weekendType = (int) ArgumentsEvaluator.EvaluateNumberArg(args[2], srcCellRow, srcCellCol);
-                    if (!WorkdayCalculator.instance.GetValidWeekendTypes().Contains(weekendType))
-                    {
-                        return ErrorEval.NUM_ERROR;
-                    }
-                }
+                weekendDays = WorkdayCalculator.EvaluateWeekendArg(
+                    args.Length >= 3 ? args[2] : MissingArgEval.instance, srcCellRow, srcCellCol);
                 ValueEval holidaysCell = args.Length>=4 ? args[3] : null;
                 holidays = ArgumentsEvaluator.EvaluateDatesArg(holidaysCell, srcCellRow, srcCellCol);
+                if (weekendDays.Count == 7 && days != 0)
+                {
+                    // "1111111": every day is a weekend day
+                    return ErrorEval.VALUE_INVALID;
+                }
                 return WorkdayFunction.CheckResult(
-                    () => WorkdayCalculator.instance.CalculateWorkdays(start, days, weekendType, holidays));
+                    () => WorkdayCalculator.instance.CalculateWorkdays(start, days, weekendDays, holidays));
             }
             catch (EvaluationException e)
             {
