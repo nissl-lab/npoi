@@ -50,5 +50,32 @@ namespace TestCases.SS.Util
             ClassicAssert.AreEqual(SpreadsheetVersion.EXCEL2007.LastColumnIndex, newStyle.LastCell.Col);
             ClassicAssert.AreEqual(1, newStyle.LastCell.Row);
         }
+        [Test]
+        public void TestWholeColumnStringLastRow()
+        {
+            AreaReference oldStyle = new AreaReference("A:B", SpreadsheetVersion.EXCEL97);
+            ClassicAssert.AreEqual(SpreadsheetVersion.EXCEL97.LastRowIndex, oldStyle.LastCell.Row);
+
+            AreaReference newStyle = new AreaReference("A:B", SpreadsheetVersion.EXCEL2007);
+            ClassicAssert.AreEqual(SpreadsheetVersion.EXCEL2007.LastRowIndex, newStyle.LastCell.Row);
+        }
+        [Test]
+        public void TestWholeColumnStringIsWholeColumnReference()
+        {
+            AreaReference oldStyle = new AreaReference("A:B", SpreadsheetVersion.EXCEL97);
+            ClassicAssert.IsTrue(oldStyle.IsWholeColumnReference());
+
+            AreaReference newStyle = new AreaReference("A:B", SpreadsheetVersion.EXCEL2007);
+            ClassicAssert.IsTrue(newStyle.IsWholeColumnReference());
+        }
+        [Test]
+        public void TestWholeColumnStringFormatAsString()
+        {
+            AreaReference oldStyle = new AreaReference("A:B", SpreadsheetVersion.EXCEL97);
+            ClassicAssert.AreEqual("A:B", oldStyle.FormatAsString());
+
+            AreaReference newStyle = new AreaReference("A:B", SpreadsheetVersion.EXCEL2007);
+            ClassicAssert.AreEqual("A:B", newStyle.FormatAsString());
+        }
     }
 }

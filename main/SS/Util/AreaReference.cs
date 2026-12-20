@@ -179,7 +179,7 @@ namespace NPOI.SS.Util
                 int col1 = CellReference.ConvertColStringToIndex(part1);
 
                 _firstCell = new CellReference(0, col0, true, firstIsAbs);
-                _lastCell = new CellReference(0xFFFF, col1, true, lastIsAbs);
+                _lastCell = new CellReference(_version.LastRowIndex, col1, true, lastIsAbs);
                 _isSingleCell = false;
                 // TODO - whole row refs
             }
