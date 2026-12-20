@@ -77,5 +77,22 @@ namespace TestCases.SS.Util
             AreaReference newStyle = new AreaReference("A:B", SpreadsheetVersion.EXCEL2007);
             ClassicAssert.AreEqual("A:B", newStyle.FormatAsString());
         }
+        [TestCase("$A:$B")]
+        [TestCase("$A:B")]
+        [TestCase("A:$B")]
+        public void TestWholeColumnStringKeepsAbsoluteMarkers(String reference)
+        {
+            foreach (SpreadsheetVersion version in new[] { SpreadsheetVersion.EXCEL97, SpreadsheetVersion.EXCEL2007 })
+            {
+                AreaReference ar = new AreaReference(reference, version);
+                ClassicAssert.IsTrue(ar.IsWholeColumnReference());
+                ClassicAssert.AreEqual(reference, ar.FormatAsString());
+
+                AreaReference roundTrip = new AreaReference(ar.FormatAsString(), version);
+                ClassicAssert.AreEqual(ar.FirstCell.IsColAbsolute, roundTrip.FirstCell.IsColAbsolute);
+                ClassicAssert.AreEqual(ar.LastCell.IsColAbsolute, roundTrip.LastCell.IsColAbsolute);
+                ClassicAssert.AreEqual(reference, roundTrip.FormatAsString());
+            }
+        }
     }
 }
