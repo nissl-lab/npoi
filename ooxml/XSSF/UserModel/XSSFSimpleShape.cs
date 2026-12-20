@@ -1019,7 +1019,12 @@ using Cysharp.Text;
                 if (xlsColor.IsSetRgb())
                 {
                     CT_SRgbColor clr = fill.IsSetSrgbClr() ? fill.srgbClr : fill.AddNewSrgbClr();
-                    clr.val = (/*setter*/xlsColor.rgb);
+                    byte[] rgb = xlsColor.rgb;
+                    if (rgb.Length == 4)
+                    {
+                        rgb = new byte[] { rgb[1], rgb[2], rgb[3] };
+                    }
+                    clr.val = (/*setter*/rgb);
                 }
                 else if (xlsColor.IsSetIndexed())
                 {

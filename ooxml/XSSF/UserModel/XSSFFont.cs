@@ -496,7 +496,8 @@ namespace NPOI.XSSF.UserModel
                 {
                     ctColor.UnsetIndexed();
                 }
-                ctColor.SetRgb(color.RGB);
+                ctColor.themeSpecified = false;
+                ctColor.SetRgb(color.ARGB);
             }
         }
 
