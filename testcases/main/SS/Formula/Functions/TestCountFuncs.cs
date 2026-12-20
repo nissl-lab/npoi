@@ -313,6 +313,95 @@ namespace TestCases.SS.Formula.Functions
             ConfirmPredicate(false, mp, ErrorEval.DIV_ZERO);
             ConfirmPredicate(true, mp, ErrorEval.VALUE_INVALID);
         }
+
+        [Test]
+        public void TestNotEqualCountsValuesOfOtherTypes_Bug69853()
+        {
+            // "<>" means "not equal to the empty text", which every non-blank cell is
+            IMatchPredicate mp = CreateCriteriaPredicate(new StringEval("<>"));
+            ClassicAssert.IsTrue(mp.Matches(new NumberEval(42)));
+            ClassicAssert.IsTrue(mp.Matches(new NumberEval(0)));
+            ClassicAssert.IsTrue(mp.Matches(BoolEval.FALSE));
+            ClassicAssert.IsTrue(mp.Matches(ErrorEval.NA));
+            ClassicAssert.IsTrue(mp.Matches(new StringEval("abc")));
+            ClassicAssert.IsFalse(mp.Matches(BlankEval.instance));
+
+            mp = CreateCriteriaPredicate(new StringEval("<>abc"));
+            ClassicAssert.IsTrue(mp.Matches(new NumberEval(42)));
+            ClassicAssert.IsTrue(mp.Matches(BoolEval.TRUE));
+            ClassicAssert.IsTrue(mp.Matches(ErrorEval.DIV_ZERO));
+            ClassicAssert.IsTrue(mp.Matches(BlankEval.instance));
+            ClassicAssert.IsTrue(mp.Matches(new StringEval("abd")));
+            ClassicAssert.IsFalse(mp.Matches(new StringEval("abc")));
+            ClassicAssert.IsFalse(mp.Matches(new StringEval("ABC")));
+
+            mp = CreateCriteriaPredicate(new StringEval("abc"));
+            ClassicAssert.IsFalse(mp.Matches(new NumberEval(42)));
+            ClassicAssert.IsFalse(mp.Matches(BoolEval.TRUE));
+            ClassicAssert.IsFalse(mp.Matches(ErrorEval.NA));
+
+            mp = CreateCriteriaPredicate(new StringEval("<>5"));
+            ClassicAssert.IsTrue(mp.Matches(BoolEval.TRUE));
+            ClassicAssert.IsTrue(mp.Matches(ErrorEval.NA));
+            ClassicAssert.IsTrue(mp.Matches(new StringEval("abc")));
+            ClassicAssert.IsTrue(mp.Matches(new NumberEval(6)));
+            ClassicAssert.IsFalse(mp.Matches(new NumberEval(5)));
+
+            mp = CreateCriteriaPredicate(new StringEval("<>TRUE"));
+            ClassicAssert.IsTrue(mp.Matches(new NumberEval(1)));
+            ClassicAssert.IsTrue(mp.Matches(ErrorEval.NA));
+            ClassicAssert.IsTrue(mp.Matches(new StringEval("abc")));
+            ClassicAssert.IsTrue(mp.Matches(BoolEval.FALSE));
+            ClassicAssert.IsFalse(mp.Matches(BoolEval.TRUE));
+
+            mp = CreateCriteriaPredicate(new StringEval("<>#N/A"));
+            ClassicAssert.IsTrue(mp.Matches(new NumberEval(1)));
+            ClassicAssert.IsTrue(mp.Matches(new StringEval("abc")));
+            ClassicAssert.IsTrue(mp.Matches(BoolEval.TRUE));
+            ClassicAssert.IsTrue(mp.Matches(BlankEval.instance));
+            ClassicAssert.IsTrue(mp.Matches(ErrorEval.DIV_ZERO));
+            ClassicAssert.IsFalse(mp.Matches(ErrorEval.NA));
+            mp = CreateCriteriaPredicate(new StringEval("#N/A"));
+            ClassicAssert.IsFalse(mp.Matches(new NumberEval(1)));
+            ClassicAssert.IsFalse(mp.Matches(BlankEval.instance));
+
+            // the other operators still never match a value of another type
+            mp = CreateCriteriaPredicate(new StringEval(">5"));
+            ClassicAssert.IsFalse(mp.Matches(BoolEval.TRUE));
+            ClassicAssert.IsFalse(mp.Matches(ErrorEval.NA));
+            mp = CreateCriteriaPredicate(new StringEval("<=TRUE"));
+            ClassicAssert.IsFalse(mp.Matches(new StringEval("abc")));
+            ClassicAssert.IsFalse(mp.Matches(ErrorEval.NA));
+            mp = CreateCriteriaPredicate(new StringEval(">=#N/A"));
+            ClassicAssert.IsFalse(mp.Matches(new NumberEval(1)));
+            ClassicAssert.IsFalse(mp.Matches(BoolEval.TRUE));
+        }
+
+        [Test]
+        public void TestCountifNotEmptyInWorkbook_Bug69853()
+        {
+            using HSSFWorkbook wb = new HSSFWorkbook();
+            ISheet sheet = wb.CreateSheet("Sheet1");
+            sheet.CreateRow(0).CreateCell(0).SetCellValue(1);
+            sheet.CreateRow(1).CreateCell(0).SetCellValue("a");
+            sheet.CreateRow(2).CreateCell(0).SetCellValue(true);
+            sheet.CreateRow(3).CreateCell(0).SetCellFormula("1/0");
+            sheet.CreateRow(4).CreateCell(0);
+            ICell cell = sheet.CreateRow(5).CreateCell(1);
+            HSSFFormulaEvaluator fe = new HSSFFormulaEvaluator(wb);
+            Util.Utils.AssertDouble(fe, cell, "COUNTIF(A1:A2,\"<>\")", 2);
+            Util.Utils.AssertDouble(fe, cell, "COUNTIF(A1:A6,\"<>\")", 4);
+            Util.Utils.AssertDouble(fe, cell, "COUNTIF(A1:A6,\"<>a\")", 5);
+            Util.Utils.AssertDouble(fe, cell, "COUNTIF(A1:A6,\"<>1\")", 5);
+            Util.Utils.AssertDouble(fe, cell, "COUNTIF(A1:A6,\"<>TRUE\")", 5);
+            Util.Utils.AssertDouble(fe, cell, "COUNTIF(A1:A6,\"<>#DIV/0!\")", 5);
+            Util.Utils.AssertDouble(fe, cell, "COUNTIFS(A1:A6,\"<>\")", 4);
+            Util.Utils.AssertDouble(fe, cell, "COUNTIFS(A1:A6,\"<>1\")", 5);
+            // the error in A4 would propagate into the sum, as it does in Excel
+            Util.Utils.AssertDouble(fe, cell, "SUMIF(A1:A3,\"<>\",A1:A3)", 1);
+            Util.Utils.AssertDouble(fe, cell, "SUMIFS(A1:A3,A1:A3,\"<>a\")", 1);
+        }
+
         [Test]
         public void TestCountifEmptyStringCriteria()
         {
