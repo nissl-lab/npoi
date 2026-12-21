@@ -94,5 +94,12 @@ namespace TestCases.SS.Util
                 ClassicAssert.AreEqual(reference, roundTrip.FormatAsString());
             }
         }
+        [Test]
+        public void TestBoundedColumnRangeStaysBoundedInExcel2007()
+        {
+            AreaReference ar = new AreaReference("A$1:B$65536", SpreadsheetVersion.EXCEL2007);
+            ClassicAssert.IsFalse(ar.IsWholeColumnReference());
+            ClassicAssert.AreEqual("A$1:B$65536", ar.FormatAsString());
+        }
     }
 }
