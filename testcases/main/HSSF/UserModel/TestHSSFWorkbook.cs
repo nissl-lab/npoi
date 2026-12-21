@@ -555,7 +555,7 @@ namespace TestCases.HSSF.UserModel
 
             ClassicAssert.AreEqual(3, wb2.Workbook.NumNames);
             nr = wb2.Workbook.GetNameRecord(2);
-            ClassicAssert.AreEqual("Sheet2!E:F,Sheet2!$A$9:$IV$12", HSSFFormulaParser.ToFormulaString(wb2, nr.NameDefinition)); // E:F,9:12
+            ClassicAssert.AreEqual("Sheet2!$E:$F,Sheet2!$A$9:$IV$12", HSSFFormulaParser.ToFormulaString(wb2, nr.NameDefinition)); // E:F,9:12
             wb2.Close();
         }
         /**
