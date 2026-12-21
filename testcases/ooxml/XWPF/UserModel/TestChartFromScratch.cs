@@ -24,11 +24,7 @@ using NPOI.XWPF.UserModel;
 using NUnit.Framework;
 using NUnit.Framework.Legacy;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
-using System.Linq;
-using System.Runtime.CompilerServices;
-using System.Text;
 
 namespace TestCases.XWPF.UserModel
 {
@@ -38,26 +34,11 @@ namespace TestCases.XWPF.UserModel
         [Test]
         public void TestCreateChartFromScratch()
         {
-            string outputDir = GetCurrentSourceDirectory();
-            //string filePath = Path.Combine(outputDir, "chart-from-scratch_npoi.docx");
-            string dataFilePath = Path.Combine(outputDir, "bar-chart-data.txt");
-
-            string[] lines = File.ReadAllLines(dataFilePath, Encoding.UTF8)
-                .Where(line => !string.IsNullOrWhiteSpace(line)).ToArray();
-            string chartTitle = lines[0].Trim();
-            string[] series = lines[1].Split(',').Select(h => h.Trim()).ToArray();
-            int rowCount = lines.Length - 2;
-            string[] categories = new string[rowCount];
-            double[] values1 = new double[rowCount];
-            double[] values2 = new double[rowCount];
-
-            for(int i = 0; i < rowCount; i++)
-            {
-                string[] parts = lines[i + 2].Split(',');
-                values1[i] = double.Parse(parts[0].Trim(), CultureInfo.InvariantCulture);
-                values2[i] = double.Parse(parts[1].Trim(), CultureInfo.InvariantCulture);
-                categories[i] = parts[2].Trim();
-            }
+            string chartTitle = "10 languages with most speakers as first language";
+            string[] series = ["Countries", "Speakers", "Language"];
+            string[] categories = ["العربية", "বাংলা", "中文", "English", "हिन्दी", "日本語", "português", "ਪੰਜਾਬੀ", "Русский язык", "español"];
+            double[] values1 = [58, 4, 38, 118, 4, 2, 15, 6, 18, 31];
+            double[] values2 = [315, 243, 1299, 378, 260, 128, 223, 119, 154, 442];
 
             // 1. Create document and chart in memory stream
             using MemoryStream outStream = new();
@@ -159,11 +140,6 @@ namespace TestCases.XWPF.UserModel
             ClassicAssert.AreEqual("中文", sheet.GetRow(3).GetCell(0).StringCellValue);
             ClassicAssert.AreEqual(15.0, sheet.GetRow(7).GetCell(1).NumericCellValue);
             ClassicAssert.AreEqual(442.0, sheet.GetRow(10).GetCell(2).NumericCellValue);
-        }
-
-        private static string GetCurrentSourceDirectory([CallerFilePath] string sourceFilePath = "")
-        {
-            return Path.GetDirectoryName(sourceFilePath)!;
         }
     }
 }
