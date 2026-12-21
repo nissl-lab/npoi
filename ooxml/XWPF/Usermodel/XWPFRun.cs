@@ -1655,7 +1655,7 @@ namespace NPOI.XWPF.UserModel
 
             inline.graphic = new CT_GraphicalObject();
             inline.graphic.graphicData = new CT_GraphicalObjectData();
-            inline.graphic.graphicData.uri = "http://schemas.openxmlformats.org/drawingml/2006/picture";
+            inline.graphic.graphicData.uri = "http://schemas.openxmlformats.org/drawingml/2006/chart";
             inline.graphic.graphicData.AddChartElement($"<c:chart xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:id=\"{chartRelId}\" />");
 
             // Setup the inline with 0 margin

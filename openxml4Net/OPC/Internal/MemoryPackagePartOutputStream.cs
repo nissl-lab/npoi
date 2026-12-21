@@ -9,16 +9,29 @@ namespace NPOI.OpenXml4Net.OPC.Internal
     {
         private readonly MemoryPackagePart _part;
 
-        private readonly MemoryStream _buff;
+        private MemoryStream _buff;
+
+        private bool _written;
 
         public MemoryPackagePartOutputStream(MemoryPackagePart part)
         {
             this._part = part;
-            //if (this._part.data == null)
+            if(this._part.data == null)
             {
                 this._part.data = new MemoryStream();
             }
             _buff = this._part.data;
+        }
+
+        private void PrepareWrite()
+        {
+            if(!_written)
+            {
+                _part.data = new MemoryStream();
+                _buff = _part.data;
+                _written = true;
+            }
+            _buff.Seek(0, SeekOrigin.End);
         }
 
         public override int Read(byte[] buffer, int offset, int count)
@@ -43,10 +56,11 @@ namespace NPOI.OpenXml4Net.OPC.Internal
         {
             get { return _buff.Length; }
         }
-        
+
         public void Write(int b)
         {
-            _buff.WriteByte((byte)b);
+            PrepareWrite();
+            _buff.WriteByte((byte) b);
         }
         public override void SetLength(long value)
         {
@@ -96,13 +110,14 @@ namespace NPOI.OpenXml4Net.OPC.Internal
 
         public override void Write(byte[] b, int off, int len)
         {
+            PrepareWrite();
             _buff.Write(b, off, len);
         }
 
 
         public void Write(byte[] b)
         {
-            _buff.Write(b, (int)_buff.Position, b.Length);
+            Write(b, 0, b.Length);
         }
     }
 }

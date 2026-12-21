@@ -771,10 +771,6 @@ namespace NPOI.XDDF.UserModel.Chart
             {
                 SetWorksheetPartCommitted();
                 workbook.Write(xlsxOut);
-                using(Stream testOutput = File.Create("C:\\playground\\files\\workbook1.xlsx"))
-                {
-                    workbook.Write(testOutput);
-                }
             }
         }
 
@@ -953,7 +949,6 @@ namespace NPOI.XDDF.UserModel.Chart
             XSSFRow row = GetRow(sheet, 0);
             XSSFCell cell = GetCell(row, column);
             cell.SetCellValue(title);
-            UpdateSheetTable(GetSheetTable(sheet), title, column);
             return new CellReference(sheet.SheetName, 0, column, true, true);
         }
 
