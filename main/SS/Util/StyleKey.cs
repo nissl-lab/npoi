@@ -36,8 +36,8 @@ namespace NPOI.SS.Util
         private readonly short _rightBorderColor;
         private readonly short _topBorderColor;
         private readonly short _bottomBorderColor;
-        private readonly short _fillForegroundColor;
-        private readonly short _fillBackgroundColor;
+        private readonly short? _fillForegroundColor;
+        private readonly short? _fillBackgroundColor;
         private readonly short _borderDiagonalColor;
 
         // ── int (font index stored as int in property map) ────────────────────
@@ -64,7 +64,7 @@ namespace NPOI.SS.Util
             short dataFormat, short indention, short rotation,
             short leftBorderColor, short rightBorderColor,
             short topBorderColor, short bottomBorderColor,
-            short fillForegroundColor, short fillBackgroundColor,
+            short? fillForegroundColor, short? fillBackgroundColor,
             short borderDiagonalColor,
             int fontIndex,
             int alignment, int verticalAlignment, int fillPattern,
@@ -117,8 +117,8 @@ namespace NPOI.SS.Util
                 style.RightBorderColor,
                 style.TopBorderColor,
                 style.BottomBorderColor,
-                style.FillForegroundColor,
-                style.FillBackgroundColor,
+                CellUtil.GetFillForegroundColor(style),
+                CellUtil.GetFillBackgroundColor(style),
                 style.BorderDiagonalColor,
                 (int)style.FontIndex,
                 (int)style.Alignment,
@@ -159,8 +159,8 @@ namespace NPOI.SS.Util
                 CellUtil.GetShort(values, CellUtil.RIGHT_BORDER_COLOR),
                 CellUtil.GetShort(values, CellUtil.TOP_BORDER_COLOR),
                 CellUtil.GetShort(values, CellUtil.BOTTOM_BORDER_COLOR),
-                CellUtil.GetShort(values, CellUtil.FILL_FOREGROUND_COLOR),
-                CellUtil.GetShort(values, CellUtil.FILL_BACKGROUND_COLOR),
+                CellUtil.GetFillColor(values, CellUtil.FILL_FOREGROUND_COLOR),
+                CellUtil.GetFillColor(values, CellUtil.FILL_BACKGROUND_COLOR),
                 0, // BorderDiagonalColor not tracked in property map
                 CellUtil.GetInt(values, CellUtil.FONT),
                 (int)CellUtil.GetHorizontalAlignment(values, CellUtil.ALIGNMENT),
@@ -222,8 +222,8 @@ namespace NPOI.SS.Util
                 h = h * 31 + _rightBorderColor;
                 h = h * 31 + _topBorderColor;
                 h = h * 31 + _bottomBorderColor;
-                h = h * 31 + _fillForegroundColor;
-                h = h * 31 + _fillBackgroundColor;
+                h = h * 31 + _fillForegroundColor.GetHashCode();
+                h = h * 31 + _fillBackgroundColor.GetHashCode();
                 h = h * 31 + _borderDiagonalColor;
                 h = h * 31 + _fontIndex;
                 h = h * 31 + _alignment;
