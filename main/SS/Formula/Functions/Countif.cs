@@ -487,6 +487,8 @@ namespace NPOI.SS.Formula.Functions
                                 {
                                     case '?':
                                     case '*':
+                                    case '~':
+                                        // '~' escapes the wildcards and itself
                                         hasWildCard = true;
                                         //sb.Append("\\").Append(ch);
                                         sb.Append('[').Append(ch).Append(']');
@@ -494,7 +496,7 @@ namespace NPOI.SS.Formula.Functions
                                         continue;
                                 }
                             }
-                            // else not '~?' or '~*'
+                            // else not '~?', '~*' or '~~'
                             sb.Append('~'); // just plain '~'
                             continue;
                         case '.':
@@ -504,7 +506,12 @@ namespace NPOI.SS.Formula.Functions
                         case ']':
                         case '(':
                         case ')':
-                            // escape literal characters that would have special meaning in regex
+                        case '\\':
+                        case '|':
+                        case '+':
+                        case '{':
+                        case '}':
+                            // escape literal characters that would have special meaning in regex (bug 69878)
                             sb.Append("\\").Append(ch);
                             continue;
                     }
