@@ -201,8 +201,8 @@ namespace NPOI.XSSF.Streaming
             if (LowestIndexOfFlushedRows == -1 || LowestIndexOfFlushedRows > rownum)
             {
                 LowestIndexOfFlushedRows = rownum;
-                NumberOfFlushedRows++;
             }
+            NumberOfFlushedRows++;
         }
 
         public void FlushRows(int rowCount, int lastRowNum, int lastRowCellsCount)
