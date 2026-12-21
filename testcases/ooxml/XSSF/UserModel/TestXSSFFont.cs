@@ -26,6 +26,7 @@ using NPOI.XSSF;
 using NPOI.XSSF.UserModel;
 using NUnit.Framework;
 using NUnit.Framework.Legacy;
+using SkiaSharp;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -296,6 +297,57 @@ namespace TestCases.XSSF.UserModel
 
             CollectionAssert.AreEqual(bytes, xssfFont.GetXSSFColor().RGB);
             ClassicAssert.AreEqual(0, xssfFont.Color);
+        }
+        [Test]
+        public void TestBug62272()
+        {
+            XSSFWorkbook wb = new XSSFWorkbook();
+            XSSFFont font = wb.CreateFont() as XSSFFont;
+            font.SetColor(new XSSFColor(new byte[] { 0x00, 0x11, 0x22, 0x33 }, null));
+            CollectionAssert.AreEqual(new byte[] { 0x00, 0x11, 0x22, 0x33 }, font.GetXSSFColor().ARGB);
+
+            wb.Close();
+        }
+        [Test]
+        public void TestBug62272a()
+        {
+            XSSFWorkbook wb1 = new XSSFWorkbook();
+            XSSFSheet sheet = wb1.CreateSheet("test") as XSSFSheet;
+            ICell cell = sheet.CreateRow(0).CreateCell(0);
+            cell.SetCellValue("x");
+            XSSFFont font = wb1.CreateFont() as XSSFFont;
+            font.SetColor(new XSSFColor(new byte[] { 0x7f, 0x33, 0xCC, 0x66 }, null));
+            XSSFCellStyle style = wb1.CreateCellStyle() as XSSFCellStyle;
+            style.SetFont(font);
+            cell.CellStyle = style;
+
+            XSSFWorkbook wb2 = XSSFTestDataSamples.WriteOutAndReadBack(wb1);
+            wb1.Close();
+            XSSFFont font2 = ((XSSFCellStyle)wb2.GetSheetAt(0).GetRow(0).GetCell(0).CellStyle).GetFont();
+            CollectionAssert.AreEqual(new byte[] { 0x7f, 0x33, 0xCC, 0x66 }, font2.GetXSSFColor().ARGB);
+
+            wb2.Close();
+        }
+        [Test]
+        public void TestSetColorOverridesThemeColor()
+        {
+            XSSFWorkbook wb = XSSFTestDataSamples.OpenSampleWorkbook("Themes.xlsx");
+            XSSFFont font = wb.CreateFont() as XSSFFont;
+            font.SetThemeColor(4);
+            font.SetColor(new XSSFColor(new byte[] { 0x7f, 0x33, 0xCC, 0x66 }, null));
+            CollectionAssert.AreEqual(new byte[] { 0x7f, 0x33, 0xCC, 0x66 }, font.GetXSSFColor().ARGB);
+
+            wb.Close();
+        }
+        [Test]
+        public void TestSetColorFromSKColorKeepsAlpha()
+        {
+            XSSFWorkbook wb = new XSSFWorkbook();
+            XSSFFont font = wb.CreateFont() as XSSFFont;
+            font.SetColor(new XSSFColor(new SKColor(0x33, 0xCC, 0x66, 0x7f)));
+            CollectionAssert.AreEqual(new byte[] { 0x7f, 0x33, 0xCC, 0x66 }, font.GetXSSFColor().ARGB);
+
+            wb.Close();
         }
         [Test]
         public void TestThemeColor()
