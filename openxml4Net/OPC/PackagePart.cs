@@ -211,30 +211,17 @@ namespace NPOI.OpenXml4Net.OPC
                     null);
         }
 
-        /**
-         * Add a relationship to a part (except relationships part).
-         * <p>
-         * Check rule M1.25: The Relationships part shall not have relationships to
-         * any other part. Package implementers shall enforce this requirement upon
-         * the attempt to create such a relationship and shall treat any such
-         * relationship as invalid.
-         * </p>
-         * @param targetPartName
-         *            Name of the target part. This one must be relative to the
-         *            source root directory of the part.
-         * @param targetMode
-         *            Mode [Internal|External].
-         * @param relationshipType
-         *            Type of relationship.
-         * @param id
-         *            Relationship unique id.
-         * @return The newly created and added relationship
-         * 
-         * @throws InvalidFormatException
-         *             If the URI point to a relationship part URI.
-         * @see org.apache.poi.OpenXml4Net.opc.RelationshipSource#AddRelationship(org.apache.poi.OpenXml4Net.opc.PackagePartName,
-         *      org.apache.poi.OpenXml4Net.opc.TargetMode, java.lang.String, java.lang.String)
-         */
+        /// <summary>
+        /// Adds a relationship to another part.
+        /// </summary>
+        /// <param name="targetPartName">Name of the target part, relative to the source part's root directory.</param>
+        /// <param name="targetMode">Whether the target is internal or external.</param>
+        /// <param name="relationshipType">Type of relationship.</param>
+        /// <param name="id">Unique relationship ID.</param>
+        /// <returns>The newly created relationship.</returns>
+        /// <exception cref="InvalidOperationException">
+        /// The source or target is a relationship part (rule M1.25).
+        /// </exception>
         public PackageRelationship AddRelationship(PackagePartName targetPartName,
                 TargetMode targetMode, String relationshipType, String id)
         {
@@ -288,30 +275,17 @@ namespace NPOI.OpenXml4Net.OPC
             return AddRelationship(targetURI, targetMode, relationshipType, null);
         }
 
-        /**
-         * Add a relationship to a part (except relationships part).
-         * <p>
-         * Check rule M1.25: The Relationships part shall not have relationships to
-         * any other part. Package implementers shall enforce this requirement upon
-         * the attempt to create such a relationship and shall treat any such
-         * relationship as invalid.
-         * </p>
-         * @param targetURI
-         *            URI of the target part. Must be relative to the source root
-         *            directory of the part.
-         * @param targetMode
-         *            Mode [Internal|External].
-         * @param relationshipType
-         *            Type of relationship.
-         * @param id
-         *            Relationship unique id.
-         * @return The newly created and added relationship
-         * 
-         * @throws InvalidFormatException
-         *             If the URI point to a relationship part URI.
-         * @see org.apache.poi.OpenXml4Net.opc.RelationshipSource#AddRelationship(org.apache.poi.OpenXml4Net.opc.PackagePartName,
-         *      org.apache.poi.OpenXml4Net.opc.TargetMode, java.lang.String, java.lang.String)
-         */
+        /// <summary>
+        /// Adds a relationship to another part.
+        /// </summary>
+        /// <param name="targetURI">URI of the target part, relative to the source part's root directory.</param>
+        /// <param name="targetMode">Whether the target is internal or external.</param>
+        /// <param name="relationshipType">Type of relationship.</param>
+        /// <param name="id">Unique relationship ID.</param>
+        /// <returns>The newly created relationship.</returns>
+        /// <exception cref="InvalidOperationException">
+        /// The source or target is a relationship part (rule M1.25).
+        /// </exception>
         public PackageRelationship AddRelationship(Uri targetURI,
                 TargetMode targetMode, String relationshipType, String id)
         {
