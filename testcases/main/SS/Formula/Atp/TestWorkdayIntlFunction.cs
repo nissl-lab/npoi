@@ -57,5 +57,48 @@ namespace TestCases.SS.Formula.Atp
             Utils.AssertDouble(fe, cell, "WORKDAY.INTL(45292,10,12)", 45303);
             Utils.AssertDouble(fe, cell, "WORKDAY.INTL(45292,10,16)", 45304);
         }
+
+        [Test]
+        public void TestWeekendString()
+        {
+            using HSSFWorkbook wb = new HSSFWorkbook();
+            ICell cell = wb.CreateSheet().CreateRow(0).CreateCell(0);
+            HSSFFormulaEvaluator fe = new HSSFFormulaEvaluator(wb);
+            // seven characters for Monday to Sunday, 1 is a weekend day
+            Utils.AssertDouble(fe, cell, "WORKDAY.INTL(45292,10,\"0000011\")", 45306);
+            Utils.AssertDouble(fe, cell, "WORKDAY.INTL(45296,-7,\"0000011\")", 45287);
+            Utils.AssertDouble(fe, cell, "WORKDAY.INTL(45292,10,\"1000001\")", 45304);
+            Utils.AssertDouble(fe, cell, "WORKDAY.INTL(45292,10,\"0000000\")", 45302);
+            Utils.AssertDouble(fe, cell, "WORKDAY.INTL(45292,1,\"1111110\")", 45298);
+            Utils.AssertDouble(fe, cell, "WORKDAY.INTL(45296,-7,\"0101010\")", 45284);
+            Utils.AssertDouble(fe, cell, "WORKDAY.INTL(45292,1,\"0000110\",{45293,45294})", 45295);
+            Utils.AssertDouble(fe, cell, "WORKDAY.INTL(45292,0,\"1111111\")", 45292);
+            Utils.AssertError(fe, cell, "WORKDAY.INTL(45292,1,\"1111111\")", FormulaError.VALUE);
+            Utils.AssertError(fe, cell, "WORKDAY.INTL(45292,1,\"000001\")", FormulaError.VALUE);
+            Utils.AssertError(fe, cell, "WORKDAY.INTL(45292,1,\"0000012\")", FormulaError.VALUE);
+            Utils.AssertError(fe, cell, "WORKDAY.INTL(45292,1,\"11\")", FormulaError.VALUE);
+        }
+
+        [Test]
+        public void TestWeekendStringFromCell()
+        {
+            using HSSFWorkbook wb = new HSSFWorkbook();
+            IRow row = wb.CreateSheet().CreateRow(0);
+            row.CreateCell(0).SetCellValue("0000011");
+            ICell cell = row.CreateCell(1);
+            HSSFFormulaEvaluator fe = new HSSFFormulaEvaluator(wb);
+            // the leading zeros are kept, so this is not weekend code 11 (Sunday only, 45303)
+            Utils.AssertDouble(fe, cell, "WORKDAY.INTL(45292,10,A1)", 45306);
+        }
+
+        [Test]
+        public void TestOmittedWeekend()
+        {
+            using HSSFWorkbook wb = new HSSFWorkbook();
+            ICell cell = wb.CreateSheet().CreateRow(0).CreateCell(0);
+            HSSFFormulaEvaluator fe = new HSSFFormulaEvaluator(wb);
+            Utils.AssertDouble(fe, cell, "WORKDAY.INTL(45292,1,)", 45293);
+            Utils.AssertDouble(fe, cell, "WORKDAY.INTL(45297,-3,,{45293})", 45294);
+        }
     }
 }
