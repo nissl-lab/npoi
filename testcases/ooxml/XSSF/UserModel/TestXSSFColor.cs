@@ -21,6 +21,8 @@ namespace TestCases.XSSF.UserModel
     using NPOI.XSSF;
     using NPOI.XSSF.UserModel;
     using NUnit.Framework;using NUnit.Framework.Legacy;
+    using SkiaSharp;
+    using System.Collections.Generic;
 
     [TestFixture]
     public class TestXSSFColor
@@ -180,6 +182,29 @@ namespace TestCases.XSSF.UserModel
         }
 
         [Test]
+        public void TestRgbWithTintDoesNotMutateStoredRgb()
+        {
+            XSSFColor color = new XSSFColor(new byte[] { 100, 150, 200 }, new NPOI.OOXML.XSSF.UserModel.DefaultIndexedColorMap());
+            color.Tint = 0.5;
+
+            // Regression for #1816: RGBWithTint must not re-apply the tint
+            // to the stored RGB on every call, so the result stays stable.
+            byte[] first = color.RGBWithTint;
+            CollectionAssert.AreEqual(first, color.RGBWithTint);
+            CollectionAssert.AreEqual(first, color.RGBWithTint);
+
+            ClassicAssert.AreEqual(100, color.RGB[0]);
+            ClassicAssert.AreEqual(150, color.RGB[1]);
+            ClassicAssert.AreEqual(200, color.RGB[2]);
+            ClassicAssert.AreEqual("FF6496C8", color.ARGBHex);
+
+            // tint 0.5 -> lum * (1 - 0.5) + 255 * 0.5, truncated
+            ClassicAssert.AreEqual(177, first[0]);
+            ClassicAssert.AreEqual(202, first[1]);
+            ClassicAssert.AreEqual(227, first[2]);
+        }
+
+        [Test]
         public void TestCustomIndexedColour()
         {
             XSSFWorkbook wb = XSSFTestDataSamples.OpenSampleWorkbook("customIndexedColors.xlsx");
@@ -192,6 +217,20 @@ namespace TestCases.XSSF.UserModel
             string hexRgb = ctRgbColor.rgbHex;
 
             ClassicAssert.AreEqual(hexRgb, color.ARGBHex);
+        }
+
+        [Test]
+        public void TestEqualColorsHaveSameHashCode()
+        {
+            var rgb = new XSSFColor(new byte[] { 51, 204, 102 }, null);
+            var sk = new XSSFColor(new SKColor(51, 204, 102, 255));
+            var set = new HashSet<XSSFColor> { rgb };
+
+            Assert.That(sk.Equals(rgb), Is.True);
+            Assert.That(rgb.Equals(sk), Is.True);
+            Assert.That(sk.GetHashCode(), Is.EqualTo(rgb.GetHashCode()));
+            Assert.That(set.Contains(sk), Is.True);
+            Assert.That(new HashSet<XSSFColor> { sk }.Contains(rgb), Is.True);
         }
     }
 

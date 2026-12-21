@@ -95,7 +95,7 @@ namespace NPOI.SS.UserModel
                 int len = (int)Math.Log10((long)Math.Abs(value)) + 1;
                 digits -= len;
             }
-            double rounded = Math.Round(value, digits, MidpointRounding.AwayFromZero);
+            double rounded = DoubleRounding.Round(value, digits, MidpointRounding.AwayFromZero);
             return decimalFormat.Format(rounded, toAppendTo, culture);
         }
 

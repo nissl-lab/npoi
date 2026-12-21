@@ -617,28 +617,28 @@ namespace NPOI.XSSF.UserModel
 
             try
             {
-                foreach (PackageRelationship pr in srcSheet.GetPackagePart().Relationships)
+                using (MemoryStream ms = RecyclableMemory.GetStream())
                 {
-                    if (pr.TargetMode == TargetMode.External)
+                    srcSheet.Write(ms, true);
+
+                    // copy the external relations after the write, which creates the ones
+                    // that hyperlinks added since the sheet was read need
+                    foreach (PackageRelationship pr in srcSheet.GetPackagePart().Relationships)
                     {
-                        clonedSheet.GetPackagePart().AddExternalRelationship
-                            (pr.TargetUri.OriginalString, pr.RelationshipType, pr.Id);
+                        if (pr.TargetMode == TargetMode.External)
+                        {
+                            clonedSheet.GetPackagePart().AddExternalRelationship
+                                (pr.TargetUri.OriginalString, pr.RelationshipType, pr.Id);
+                        }
                     }
+
+                    ms.Position = 0;
+                    clonedSheet.Read(ms);
                 }
             }
             catch (InvalidFormatException e)
             {
                 throw new POIXMLException("Failed to clone sheet", e);
-            }
-
-            try
-            {
-                using (MemoryStream ms = RecyclableMemory.GetStream())
-                {
-                    srcSheet.Write(ms, true);
-                    ms.Position = 0;
-                    clonedSheet.Read(ms);
-                }
             }
             catch (IOException e)
             {
@@ -2342,9 +2342,14 @@ namespace NPOI.XSSF.UserModel
             CT_Workbook ctWorkbook = GetCTWorkbook();
 
             CT_CalcPr calcPr = ctWorkbook.IsSetCalcPr() ? ctWorkbook.calcPr : ctWorkbook.AddNewCalcPr();
-            // when Set to 0, will tell Excel that it needs to recalculate all formulas
+            // when Set to true, will tell Excel that it needs to recalculate all formulas
             // in the workbook the next time the file is opened.
-            calcPr.calcId = 0;
+            calcPr.fullCalcOnLoad = value;
+            if (value)
+            {
+                // a calcId older than Excel's engine also triggers a full recalculation
+                calcPr.calcId = 0;
+            }
             if (value && calcPr.calcMode == ST_CalcMode.manual)
             {
                 calcPr.calcMode = (ST_CalcMode.auto);
@@ -2360,7 +2365,7 @@ namespace NPOI.XSSF.UserModel
         {
             CT_Workbook ctWorkbook = GetCTWorkbook();
             CT_CalcPr calcPr = ctWorkbook.calcPr;
-            return calcPr != null && calcPr.calcId != 0;
+            return calcPr != null && calcPr.fullCalcOnLoad;
         }
 
         /// <summary>
@@ -2728,6 +2733,12 @@ namespace NPOI.XSSF.UserModel
         public DataSet ToDataSet(bool firstRowAsHeader = false, bool showCalculatedValue = false)
         {
             return WorkbookUtil.ToDataSet(this, firstRowAsHeader, showCalculatedValue);
+        }
+
+        public bool ForceFormulaRecalculation
+        {
+            get => GetForceFormulaRecalculation();
+            set => SetForceFormulaRecalculation(value);
         }
     }
 }

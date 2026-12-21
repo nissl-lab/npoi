@@ -16,6 +16,7 @@
 ==================================================================== */
 using System;
 using System.Collections.Generic;
+using NPOI.SS.Formula.Eval;
 using NPOI.SS.UserModel;
 namespace NPOI.SS.Formula.Atp
 {
@@ -46,13 +47,13 @@ namespace NPOI.SS.Formula.Atp
             weekendTypeMap.Add(5, new List<int>() { 4, 5 });
             weekendTypeMap.Add(6, new List<int>() { 5, 6 });
             weekendTypeMap.Add(7, new List<int>() { 6, 7 });
-            weekendTypeMap.Add(11, new List<int>() { 2 });
-            weekendTypeMap.Add(12, new List<int>() { 3 });
-            weekendTypeMap.Add(13, new List<int>() { 4 });
-            weekendTypeMap.Add(14, new List<int>() { 5 });
-            weekendTypeMap.Add(15, new List<int>() { 6 });
-            weekendTypeMap.Add(16, new List<int>() { 7 });
-            weekendTypeMap.Add(17, new List<int>() { 1 });
+            weekendTypeMap.Add(11, new List<int>() { 1 });
+            weekendTypeMap.Add(12, new List<int>() { 2 });
+            weekendTypeMap.Add(13, new List<int>() { 3 });
+            weekendTypeMap.Add(14, new List<int>() { 4 });
+            weekendTypeMap.Add(15, new List<int>() { 5 });
+            weekendTypeMap.Add(16, new List<int>() { 6 });
+            weekendTypeMap.Add(17, new List<int>() { 7 });
         }
 
         /**
@@ -68,7 +69,8 @@ namespace NPOI.SS.Formula.Atp
             int saturdaysPast = this.PastDaysOfWeek(start, end, DayOfWeek.Saturday);
             int sundaysPast = this.PastDaysOfWeek(start, end, DayOfWeek.Sunday);
             int nonWeekendHolidays = this.CalculateNonWeekendHolidays(start, end, holidays);
-            return (int)(end - start + 1) - saturdaysPast - sundaysPast - nonWeekendHolidays;
+            // Excel drops the time of day
+            return (int)(Math.Floor(end) - Math.Floor(start) + 1) - saturdaysPast - sundaysPast - nonWeekendHolidays;
         }
 
         /**
@@ -81,7 +83,8 @@ namespace NPOI.SS.Formula.Atp
          */
         public DateTime CalculateWorkdays(double start, int workdays, double[] holidays)
         {
-            DateTime startDate = DateUtil.GetJavaDate(start);
+            // Excel drops the time of day
+            DateTime startDate = DateUtil.GetJavaDate(Math.Floor(start));
             //Calendar endDate = Calendar.getInstance();
             //endDate.setTime(startDate);
             int direction = workdays < 0 ? -1 : 1;
@@ -126,13 +129,28 @@ namespace NPOI.SS.Formula.Atp
             List<int> weekendDays = new List<int>() { 7, 1 };
             if (weekendTypeMap.TryGetValue(weekendType, out List<int> value))
                 weekendDays= value;
-            DateTime startDate = DateUtil.GetJavaDate(start);
+            return CalculateWorkdays(start, workdays, weekendDays, holidays);
+        }
+
+        /**
+     * Calculate the workday past x workdays from a starting date, considering a range of holidays.
+     *
+     * @param start start date.
+     * @param workdays number of workdays to be past from starting date.
+     * @param weekendDays the weekend days, 1 (Sunday) to 7 (Saturday).
+     * @param holidays an array of holidays.
+     * @return date past x workdays.
+     */
+        internal DateTime CalculateWorkdays(double start, int workdays, IList<int> weekendDays, double[] holidays)
+        {
+            // Excel drops the time of day
+            DateTime startDate = DateUtil.GetJavaDate(Math.Floor(start));
             int direction = workdays < 0 ? -1 : 1;
             var endDate=startDate;
             double excelEndDate = DateUtil.GetExcelDate(endDate);
             while (workdays != 0)
             {
-                endDate=endDate.AddDays(6*direction);
+                endDate=endDate.AddDays(direction);
                 excelEndDate += direction;
                 if (!isWeekend(endDate, weekendDays) && !isHoliday(excelEndDate, holidays))
                 {
@@ -142,7 +160,7 @@ namespace NPOI.SS.Formula.Atp
             return endDate;
         }
 
-        private static bool isWeekend(DateTime date, List<int> weekendDays)
+        private static bool isWeekend(DateTime date, IList<int> weekendDays)
         {
             return weekendDays.Contains(((int)date.DayOfWeek) + 1);
         }
@@ -156,7 +174,8 @@ namespace NPOI.SS.Formula.Atp
         {
             foreach (double holiday in holidays)
             {
-                if (Math.Round(holiday) == Math.Round(aDate))
+                // Excel drops the time of day of a holiday
+                if (Math.Floor(holiday) == Math.Floor(aDate))
                 {
                     return true;
                 }
@@ -166,6 +185,50 @@ namespace NPOI.SS.Formula.Atp
         public List<int> GetValidWeekendTypes()
         {
             return new List<int>(weekendTypeMap.Keys);
+        }
+
+        /**
+         * Reads the weekend argument of WORKDAY.INTL: a weekend number, or a string of
+         * seven 0/1 characters for Monday to Sunday where 1 is a weekend day.
+         *
+         * @return the weekend days, 1 (Sunday) to 7 (Saturday).
+         * @throws EvaluationException #VALUE! for an invalid string, #NUM! for an unknown number.
+         */
+        internal static List<int> EvaluateWeekendArg(ValueEval arg, int srcCellRow, int srcCellCol)
+        {
+            if (arg == MissingArgEval.instance)
+            {
+                return new List<int>(weekendTypeMap[1]);
+            }
+            ValueEval ve = OperandResolver.GetSingleValue(arg, srcCellRow, srcCellCol);
+            if (ve is StringEval se)
+            {
+                string mask = se.StringValue;
+                if (mask.Length != 7)
+                {
+                    throw new EvaluationException(ErrorEval.VALUE_INVALID);
+                }
+                List<int> days = new List<int>();
+                for (int i = 0; i < 7; i++)
+                {
+                    if (mask[i] == '1')
+                    {
+                        // the string starts on Monday (2), Sunday is 1
+                        days.Add(i == 6 ? 1 : i + 2);
+                    }
+                    else if (mask[i] != '0')
+                    {
+                        throw new EvaluationException(ErrorEval.VALUE_INVALID);
+                    }
+                }
+                return days;
+            }
+            int weekendType = (int)OperandResolver.CoerceValueToDouble(ve);
+            if (!weekendTypeMap.TryGetValue(weekendType, out List<int> value))
+            {
+                throw new EvaluationException(ErrorEval.NUM_ERROR);
+            }
+            return new List<int>(value);
         }
         /**
          * Calculates how many days of week past between a start and an end date.
@@ -203,13 +266,16 @@ namespace NPOI.SS.Formula.Atp
         protected internal int CalculateNonWeekendHolidays(double start, double end, double[] holidays)
         {
             int nonWeekendHolidays = 0;
-            double startDay = start < end ? start : end;
-            double endDay = end > start ? end : start;
+            double startDay = Math.Floor(start < end ? start : end);
+            double endDay = Math.Floor(end > start ? end : start);
+            HashSet<double> counted = new HashSet<double>();
             foreach (double holiday in holidays)
             {
-                if (WorkdayCalculator.IsInARange(startDay, endDay, holiday))
+                // Excel drops the time of day of a holiday, and counts a day listed twice once
+                double holidayDay = Math.Floor(holiday);
+                if (counted.Add(holidayDay) && WorkdayCalculator.IsInARange(startDay, endDay, holidayDay))
                 {
-                    if (!IsWeekend(holiday))
+                    if (!IsWeekend(holidayDay))
                     {
                         nonWeekendHolidays++;
                     }
@@ -239,7 +305,8 @@ namespace NPOI.SS.Formula.Atp
         {
             foreach (double holiday in holidays)
             {
-                if (Math.Round(holiday) == Math.Round(aDate))
+                // Excel drops the time of day of a holiday
+                if (Math.Floor(holiday) == Math.Floor(aDate))
                 {
                     return true;
                 }

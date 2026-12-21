@@ -20,10 +20,10 @@
  */
 namespace NPOI.SS.Formula.Functions
 {
-    using System;
-    using System.Text;
     using NPOI.SS.Formula.Eval;
+    using System;
     using System.Globalization;
+    using System.Text;
 
     public class Value : Fixed1ArgFunction
     {
@@ -43,6 +43,14 @@ namespace NPOI.SS.Formula.Functions
                 return e.GetErrorEval();
             }
             String strText = OperandResolver.CoerceValueToString(veText);
+            if(veText == BlankEval.instance)
+            {
+                return new NumberEval(0.0);
+            }
+            if(string.IsNullOrWhiteSpace(strText))
+            {
+                return ErrorEval.VALUE_INVALID;
+            }
             Double result = ConvertTextToNumber(strText);
             if (Double.IsNaN(result))
             {

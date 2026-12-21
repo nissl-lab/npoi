@@ -21,7 +21,9 @@ namespace TestCases.SS.Formula.Functions
     using NPOI.SS.Formula.Eval;
     using NPOI.SS.Formula.Functions;
     using NPOI.SS.UserModel;
-    using NUnit.Framework;using NUnit.Framework.Legacy;
+    using NUnit.Framework;
+    using NUnit.Framework.Legacy;
+    using static NPOI.SS.Formula.Functions.Offset;
 
     /**
      * Tests for OFFSET function implementation
@@ -38,11 +40,12 @@ namespace TestCases.SS.Formula.Functions
             {
                 ClassicAssert.AreEqual(expected, Offset.EvaluateIntArg(new NumberEval(doubleVal), -1, -1));
             }
-            catch (EvaluationException e)
+            catch(EvaluationException e)
             {
                 throw new AssertionException("Unexpected error '" + e.GetErrorEval().ToString() + "'.");
             }
         }
+
         /**
          * Excel's double to int conversion (for function 'OFFSET()') behaves more like Math.floor().
          * Note - negative values are not symmetrical
@@ -74,6 +77,7 @@ namespace TestCases.SS.Formula.Functions
             ConfirmDoubleConvert(-2.00, -2);
             ConfirmDoubleConvert(-2.01, -3);
         }
+
         [Test]
         public void TestLinearOffsetRange()
         {
@@ -103,6 +107,32 @@ namespace TestCases.SS.Formula.Functions
             lor = lor.NormaliseAndTranslate(16300);
             ClassicAssert.IsTrue(lor.IsOutOfBounds(0, 16383));
             ClassicAssert.IsFalse(lor.IsOutOfBounds(0, 65535));
+
+            // an offset and a length that do not fit an int when they are added
+            lor = new LinearOffsetRange(int.MaxValue, 2);
+            ClassicAssert.AreEqual(int.MaxValue + 1L, lor.LastIndex);
+            ClassicAssert.IsTrue(lor.IsOutOfBounds(0, 1048575));
+            ClassicAssert.IsTrue(lor.NormaliseAndTranslate(5).IsOutOfBounds(0, 1048575));
+            lor = new LinearOffsetRange(int.MinValue, int.MinValue).NormaliseAndTranslate(0);
+            ClassicAssert.IsTrue(lor.IsOutOfBounds(0, 1048575));
+        }
+
+        [TestCase("OFFSET(A1,2147483647,0,2,1)")]
+        [TestCase("OFFSET(A1,0,2147483647,1,2)")]
+        [TestCase("OFFSET(A3,2147483647,0)")]
+        [TestCase("OFFSET(C1,0,2147483647)")]
+        [TestCase("OFFSET(A1,-2147483648,0,-2147483648,1)")]
+        [TestCase("OFFSET(A1,0,-2147483648,1,-2147483648)")]
+        [TestCase("OFFSET(A1,0,0,2147483647,1)")]
+        [TestCase("OFFSET(A1,0,0,1,2147483647)")]
+        public void TestOffsetNearIntLimits(string formula)
+        {
+            using IWorkbook workbook = new HSSFWorkbook();
+            ICell cell = workbook.CreateSheet().CreateRow(0).CreateCell(5);
+            cell.SetCellFormula("SUM(" + formula + ")");
+            IFormulaEvaluator evaluator = workbook.GetCreationHelper().CreateFormulaEvaluator();
+            ClassicAssert.AreEqual(CellType.Error, evaluator.EvaluateFormulaCell(cell));
+            ClassicAssert.AreEqual(FormulaError.REF.Code, cell.ErrorCellValue);
         }
 
         [Test]
@@ -118,6 +148,58 @@ namespace TestCases.SS.Formula.Functions
             ClassicAssert.AreEqual(CellType.String, cell.CachedFormulaResultType);
             ClassicAssert.AreEqual(value, cell.StringCellValue);
         }
-    }
 
+        /**
+        * A negative height or width counts back from the offset cell, which is the last cell of the area
+        */
+        [TestCase("SUM(OFFSET(A7,0,0,-4,1))", 22)]
+        [TestCase("ROWS(OFFSET(A7,0,0,-4,1))", 4)]
+        [TestCase("SUM(OFFSET(A3,0,0,-3,1))", 6)]
+        [TestCase("SUM(OFFSET(A1,6,0,-1,1))", 7)]
+        [TestCase("SUM(OFFSET(A2:A3,4,0,-2,1))", 11)]
+        [TestCase("SUM(OFFSET(G1,0,0,1,-4))", 22)]
+        [TestCase("COLUMNS(OFFSET(G1,0,0,1,-4))", 4)]
+        [TestCase("SUM(OFFSET(C1,0,0,1,-3))", 6)]
+        [TestCase("SUM(OFFSET(A4,0,0,4,1))", 22)]
+        public void TestOffsetWithNegativeHeightOrWidth(string formula, double expected)
+        {
+            using IWorkbook workbook = new HSSFWorkbook();
+            ISheet sheet = workbook.CreateSheet();
+            for(int i = 0; i < 7; i++)
+            {
+                sheet.CreateRow(i).CreateCell(0).SetCellValue(i + 1);
+                sheet.GetRow(0).CreateCell(i).SetCellValue(i + 1);
+            }
+            ICell cell = sheet.CreateRow(10).CreateCell(10);
+            cell.SetCellFormula(formula);
+            IFormulaEvaluator evaluator = workbook.GetCreationHelper().CreateFormulaEvaluator();
+            ClassicAssert.AreEqual(CellType.Numeric, evaluator.EvaluateFormulaCell(cell));
+            ClassicAssert.AreEqual(expected, cell.NumericCellValue, 0);
+        }
+
+        [TestCase("OFFSET(A4,0,0,-5,1)")]
+        [TestCase("OFFSET(D1,0,0,1,-5)")]
+        public void TestOffsetWithNegativeHeightOrWidthOutOfBounds(string formula)
+        {
+            using IWorkbook workbook = new HSSFWorkbook();
+            ICell cell = workbook.CreateSheet().CreateRow(10).CreateCell(10);
+            cell.SetCellFormula("SUM(" + formula + ")");
+            IFormulaEvaluator evaluator = workbook.GetCreationHelper().CreateFormulaEvaluator();
+            ClassicAssert.AreEqual(CellType.Error, evaluator.EvaluateFormulaCell(cell));
+            ClassicAssert.AreEqual(FormulaError.REF.Code, cell.ErrorCellValue);
+        }
+
+        [Test]
+        public void TestTooFewOrTooManyArguments()
+        {
+            ValueEval refEval = EvalFactory.CreateRefEval("A1");
+            ValueEval zero = new NumberEval(0);
+            Offset offset = new Offset();
+            ClassicAssert.AreEqual(ErrorEval.VALUE_INVALID, offset.Evaluate(new ValueEval[] { }, 0, 0));
+            ClassicAssert.AreEqual(ErrorEval.VALUE_INVALID, offset.Evaluate(new ValueEval[] { refEval }, 0, 0));
+            ClassicAssert.AreEqual(ErrorEval.VALUE_INVALID, offset.Evaluate(new ValueEval[] { refEval, zero }, 0, 0));
+            ClassicAssert.AreEqual(ErrorEval.VALUE_INVALID,
+                offset.Evaluate(new ValueEval[] { refEval, zero, zero, zero, zero, zero }, 0, 0));
+        }
+    }
 }

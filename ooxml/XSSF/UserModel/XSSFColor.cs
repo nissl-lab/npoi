@@ -74,7 +74,7 @@ namespace NPOI.XSSF.UserModel
         public XSSFColor(SKColor clr, IIndexedColorMap map)
             : this(map) {
 
-            ctColor.SetRgb(clr.Red, clr.Green, clr.Blue);
+            ctColor.SetRgb(new byte[] { clr.Alpha, clr.Red, clr.Green, clr.Blue });
         }
 
         public XSSFColor(byte[] rgb, IIndexedColorMap colorMap)
@@ -472,7 +472,12 @@ namespace NPOI.XSSF.UserModel
         }
         public override int GetHashCode()
         {
-            return ctColor.ToString().GetHashCode();
+            int result = IsRGB ? Arrays.HashCode(ARGB) : 0;
+            result = 31 * result + (IsThemed ? Theme : -1);
+            result = 31 * result + (IsIndexed ? Indexed : -1);
+            result = 31 * result + (HasTint ? Tint.GetHashCode() : 0);
+            result = 31 * result + IsAuto.GetHashCode();
+            return result;
         }
 
         public override bool Equals(Object o)

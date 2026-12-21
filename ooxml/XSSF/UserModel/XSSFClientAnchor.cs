@@ -237,7 +237,7 @@ namespace NPOI.XSSF.UserModel
                     }
                 }
 lblforbreak:
-                int EMUwidth = Units.PixelToEMU((int)Math.Round(width_px, 1));
+                int EMUwidth = Units.PixelToEMU((int)DoubleRounding.Round(width_px, 1));
                 if(Mkr.colOff >= EMUwidth) {
                     Mkr.colOff -= EMUwidth;
                     Mkr.col++;

@@ -1089,6 +1089,10 @@ namespace NPOI.XSSF.UserModel
             }
             if (prevType == CellType.Formula && cellType != CellType.Formula)
             {
+                if (_cell.IsSetF())
+                {
+                    ((XSSFSheet)Sheet).OnDeleteFormula(this, null);
+                }
                 ((XSSFWorkbook)Sheet.Workbook).OnDeleteFormula(this);
             }
 
@@ -1220,9 +1224,9 @@ namespace NPOI.XSSF.UserModel
         }
 
         /**
-         * @throws RuntimeException if the bounds are exceeded.
+         * @throws ArgumentException if the bounds are exceeded.
          */
-        private static void CheckBounds(int cellIndex)
+        internal static void CheckBounds(int cellIndex)
         {
             SpreadsheetVersion v = SpreadsheetVersion.EXCEL2007;
             int maxcol = SpreadsheetVersion.EXCEL2007.LastColumnIndex;

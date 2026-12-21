@@ -49,18 +49,31 @@ namespace NPOI.SS.Formula.Atp
         {
             ValueEval ve = OperandResolver.GetSingleValue(arg, srcCellRow, (short)srcCellCol);
 
+            double result;
             if (ve is StringEval eval)
             {
                 String strVal = eval.StringValue;
                 Double dVal = OperandResolver.ParseDouble(strVal);
                 if (!Double.IsNaN(dVal))
                 {
-                    return dVal;
+                    result = dVal;
                 }
-                DateTime dt = DateParser.ParseDate(strVal);
-                return DateUtil.GetExcelDate(dt, false);
+                else
+                {
+                    DateTime dt = DateParser.ParseDate(strVal);
+                    result = DateUtil.GetExcelDate(dt, false);
+                }
             }
-            return OperandResolver.CoerceValueToDouble(ve);
+            else
+            {
+                result = OperandResolver.CoerceValueToDouble(ve);
+            }
+            if (Double.IsNaN(result) || result < 0 || result >= DateUtil.MAX_EXCEL_DATE_SERIAL + 1)
+            {
+                // not a date Excel can work with
+                throw new EvaluationException(ErrorEval.NUM_ERROR);
+            }
+            return result;
         }
 
         /**
@@ -102,7 +115,7 @@ namespace NPOI.SS.Formula.Atp
                 }
                 return values;
             }
-            return new double[] { OperandResolver.CoerceValueToDouble(arg) };
+            return new double[] { ArgumentsEvaluator.EvaluateDateArg(arg, srcCellRow, srcCellCol) };
         }
 
         /**
@@ -121,7 +134,7 @@ namespace NPOI.SS.Formula.Atp
                 return 0f;
             }
 
-            return OperandResolver.CoerceValueToDouble(arg);
+            return OperandResolver.CoerceValueToDouble(OperandResolver.GetSingleValue(arg, srcCellRow, (short)srcCellCol));
         }
     }
 

@@ -693,15 +693,14 @@ namespace NPOI.OpenXml4Net.OPC
             return retArr;
         }
 
-        /**
-         * Retrieve parts by relationship type.
-         * 
-         * @param relationshipType
-         *            Relationship type.
-         * @return All parts which are the target of a relationship with the
-         *         specified type, if the method can't retrieve relationships from
-         *         the package, then return <code>null</code>.
-         */
+        /// <summary>
+        /// Retrieve parts by relationship type.
+        /// </summary>
+        /// <param name="relationshipType">Relationship type. Must not be <c>null</c>.</param>
+        /// <returns>All parts which are the target of a relationship with the
+        /// specified type. If no such parts are found, the list is empty.</returns>
+        /// <exception cref="InvalidOperationException">If called on a write-only package.</exception>
+        /// <exception cref="ArgumentException">If <paramref name="relationshipType"/> is null.</exception>
         public List<PackagePart> GetPartsByRelationshipType(
                 String relationshipType)
         {
@@ -1320,7 +1319,9 @@ namespace NPOI.OpenXml4Net.OPC
             // A format consumer shall consider more than one core properties
             // relationship for a package to be an error. If present, the
             // relationship shall target the Core Properties part.
-            if (relationshipType.Equals(PackageRelationshipTypes.CORE_PROPERTIES)
+            if ((relationshipType.Equals(PackageRelationshipTypes.CORE_PROPERTIES)
+                    || relationshipType.Equals(PackageRelationshipTypes.CORE_PROPERTIES_ECMA376)
+                    || relationshipType.Equals(PackageRelationshipTypes.CORE_PROPERTIES_ECMA376_LOWERCASE))
                     && this.packageProperties != null)
                 throw new InvalidOperationException(
                         "OPC Compliance error [M4.1]: can't add another core properties part ! Use the built-in package method instead.");

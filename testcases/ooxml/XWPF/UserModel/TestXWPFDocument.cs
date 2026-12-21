@@ -541,5 +541,65 @@ namespace TestCases.XWPF.UserModel
                 }
             }
         }
+
+        [Test]
+        public void CreateTOCOnADocumentWithoutAStylesPart()
+        {
+            XWPFDocument doc = new XWPFDocument();
+            doc.CreateParagraph().CreateRun().SetText("Heading 1");
+
+            doc.CreateTOC();
+
+            XWPFDocument back = XWPFTestDataSamples.WriteOutAndReadBack(doc);
+            ClassicAssert.IsNotNull(back.GetStyles());
+            ClassicAssert.IsTrue(back.GetStyles().StyleExist("TOC1"));
+            ClassicAssert.AreEqual(1, back.BodyElements.Count(e => e is XWPFSDT));
+        }
+
+        [Test]
+        public void CreateTOCReusesAnExistingStylesPart()
+        {
+            XWPFDocument doc = XWPFTestDataSamples.OpenSampleDocument("heading123.docx");
+
+            doc.CreateTOC();
+
+            XWPFDocument back = XWPFTestDataSamples.WriteOutAndReadBack(doc);
+            ClassicAssert.AreEqual(1, back.RelationParts.Count(
+                rp => rp.Relationship.RelationshipType == XWPFRelation.STYLES.Relation));
+            ClassicAssert.IsTrue(back.GetStyles().StyleExist("TOC1"));
+        }
+
+        [Test]
+        public void CreateTOCKeepsTheStylesTheDocumentAlreadyHas()
+        {
+            XWPFDocument doc = XWPFTestDataSamples.OpenSampleDocument("heading123.docx");
+            ClassicAssert.AreEqual(11, doc.GetStyles().NumberOfStyles);
+
+            doc.CreateTOC();
+
+            XWPFStyles styles = XWPFTestDataSamples.WriteOutAndReadBack(doc).GetStyles();
+            ClassicAssert.AreEqual(14, styles.NumberOfStyles);
+            ClassicAssert.IsTrue(styles.StyleExist("Normal"));
+            ClassicAssert.IsTrue(styles.StyleExist("Heading3"));
+            ClassicAssert.IsTrue(styles.StyleExist("TOC2"));
+            ClassicAssert.AreEqual("heading 1", styles.GetStyle("Heading1").Name);
+        }
+
+        [Test]
+        public void CreateTOCKeepsTheLatentStylesOfAStylesPartWithoutStyles()
+        {
+            XWPFDocument doc = new XWPFDocument();
+            CT_LatentStyles latentStyles = new CT_LatentStyles();
+            latentStyles.AddNewLsdException().name = "heading 1";
+            doc.CreateStyles().GetCTStyles().latentStyles = latentStyles;
+
+            doc.CreateTOC();
+
+            CT_Styles ctStyles = XWPFTestDataSamples.WriteOutAndReadBack(doc).GetStyles().GetCTStyles();
+            ClassicAssert.IsNotNull(ctStyles.latentStyles);
+            ClassicAssert.AreEqual("heading 1", ctStyles.latentStyles.lsdException[0].name);
+            ClassicAssert.IsTrue(ctStyles.IsSetDocDefaults());
+            ClassicAssert.AreEqual(5, ctStyles.GetStyleList().Count);
+        }
     }
 }

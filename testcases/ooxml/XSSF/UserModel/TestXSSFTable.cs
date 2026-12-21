@@ -100,6 +100,39 @@ namespace TestCases.XSSF.UserModel
 
         }
 
+        [TestCase("Value\nA")]
+        [TestCase("Value\rA")]
+        [TestCase("Value\r\nA")]
+        public void FindMultilineColumnAfterRoundTrip(string header)
+        {
+            using XSSFWorkbook workbook = new XSSFWorkbook();
+            XSSFSheet sheet = (XSSFSheet)workbook.CreateSheet();
+            IRow headers = sheet.CreateRow(0);
+            headers.CreateCell(0).SetCellValue(header);
+            // Escape the underscore in the shared string so the cell displays literal _x000a_.
+            headers.CreateCell(1).SetCellValue("Value_x005F_x000a_A");
+            sheet.CreateRow(1).CreateCell(0).SetCellValue(100);
+            sheet.CreateRow(2).CreateCell(0).SetCellValue(200);
+
+            XSSFTable table = sheet.CreateTable();
+            table.Name = table.DisplayName = "Table1";
+            table.AddColumn();
+            table.AddColumn();
+            table.CellReferences = new AreaReference("A1:B3", NPOI.SS.SpreadsheetVersion.EXCEL2007);
+            ClassicAssert.AreEqual(0, table.FindColumnIndex(header));
+
+            using XSSFWorkbook reopened = XSSFTestDataSamples.WriteOutAndReadBack(workbook);
+            XSSFSheet reloaded = (XSSFSheet)reopened.GetSheetAt(0);
+            XSSFTable saved = reloaded.GetTables()[0];
+            ClassicAssert.AreEqual(0, saved.FindColumnIndex(header));
+            ClassicAssert.AreEqual(1, saved.FindColumnIndex("Value_x000a_A"));
+
+            ICell formula = reloaded.CreateRow(3).CreateCell(0);
+            formula.SetCellFormula("SUM(Table1[" + header + "])");
+            IFormulaEvaluator evaluator = reopened.GetCreationHelper().CreateFormulaEvaluator();
+            ClassicAssert.AreEqual(300d, evaluator.Evaluate(formula).NumberValue);
+        }
+
         [Test]
         public void FindColumnIndex()
         {
