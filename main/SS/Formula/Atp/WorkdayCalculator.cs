@@ -141,7 +141,7 @@ namespace NPOI.SS.Formula.Atp
      * @param holidays an array of holidays.
      * @return date past x workdays.
      */
-        public DateTime CalculateWorkdays(double start, int workdays, IList<int> weekendDays, double[] holidays)
+        internal DateTime CalculateWorkdays(double start, int workdays, IList<int> weekendDays, double[] holidays)
         {
             // Excel drops the time of day
             DateTime startDate = DateUtil.GetJavaDate(Math.Floor(start));

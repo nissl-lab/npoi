@@ -80,6 +80,18 @@ namespace TestCases.SS.Formula.Atp
         }
 
         [Test]
+        public void TestWeekendStringFromCell()
+        {
+            using HSSFWorkbook wb = new HSSFWorkbook();
+            IRow row = wb.CreateSheet().CreateRow(0);
+            row.CreateCell(0).SetCellValue("0000011");
+            ICell cell = row.CreateCell(1);
+            HSSFFormulaEvaluator fe = new HSSFFormulaEvaluator(wb);
+            // the leading zeros are kept, so this is not weekend code 11 (Sunday only, 45303)
+            Utils.AssertDouble(fe, cell, "WORKDAY.INTL(45292,10,A1)", 45306);
+        }
+
+        [Test]
         public void TestOmittedWeekend()
         {
             using HSSFWorkbook wb = new HSSFWorkbook();
