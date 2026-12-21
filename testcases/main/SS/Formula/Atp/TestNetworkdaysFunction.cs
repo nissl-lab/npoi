@@ -64,6 +64,20 @@ namespace TestCases.SS.Formula.Atp
             ClassicAssert.AreEqual(ErrorEval.VALUE_INVALID, NetworkdaysFunction.instance.Evaluate(new ValueEval[1], null));
         }
         [Test]
+        public void TestOmittedAndBooleanArguments()
+        {
+            // Excel ignores an omitted holidays argument, returns #N/A for an omitted date
+            // and #VALUE! for a boolean in any argument
+            ClassicAssert.AreEqual(108, (int)((NumericValueEval)NetworkdaysFunction.instance.Evaluate(new ValueEval[]{
+                new StringEval(STARTING_DATE), new StringEval(END_DATE), MissingArgEval.instance }, EC)).NumberValue);
+            ClassicAssert.AreEqual(ErrorEval.NA, NetworkdaysFunction.instance.Evaluate(new ValueEval[]{
+                MissingArgEval.instance, new StringEval(END_DATE) }, EC));
+            ClassicAssert.AreEqual(ErrorEval.VALUE_INVALID, NetworkdaysFunction.instance.Evaluate(new ValueEval[]{
+                BoolEval.TRUE, new StringEval(END_DATE) }, EC));
+            ClassicAssert.AreEqual(ErrorEval.VALUE_INVALID, NetworkdaysFunction.instance.Evaluate(new ValueEval[]{
+                new StringEval(STARTING_DATE), new StringEval(END_DATE), BoolEval.TRUE }, EC));
+        }
+        [Test]
         public void TestFailWhenMoreThan3Arguments()
         {
             ClassicAssert.AreEqual(ErrorEval.VALUE_INVALID, NetworkdaysFunction.instance.Evaluate(new ValueEval[4], null));

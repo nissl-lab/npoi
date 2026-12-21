@@ -48,6 +48,7 @@ namespace NPOI.SS.Formula.Atp
         public static double EvaluateDateArg(ValueEval arg, int srcCellRow, int srcCellCol)
         {
             ValueEval ve = OperandResolver.GetSingleValue(arg, srcCellRow, (short)srcCellCol);
+            CheckNotMissingOrBoolean(ve);
 
             double result;
             if (ve is StringEval eval)
@@ -87,8 +88,9 @@ namespace NPOI.SS.Formula.Atp
          */
         public static double[] EvaluateDatesArg(ValueEval arg, int srcCellRow, int srcCellCol)
         {
-            if (arg == null)
+            if (arg == null || arg == MissingArgEval.instance)
             {
+                // Excel ignores an omitted holidays argument: WORKDAY(A1,5,)
                 return [];
             }
 
@@ -134,7 +136,24 @@ namespace NPOI.SS.Formula.Atp
                 return 0f;
             }
 
-            return OperandResolver.CoerceValueToDouble(OperandResolver.GetSingleValue(arg, srcCellRow, (short)srcCellCol));
+            ValueEval ve = OperandResolver.GetSingleValue(arg, srcCellRow, (short)srcCellCol);
+            CheckNotMissingOrBoolean(ve);
+            return OperandResolver.CoerceValueToDouble(ve);
+        }
+
+        /// <summary>
+        /// Excel returns #N/A for an omitted date or number, WORKDAY(,5), and #VALUE! for a boolean.
+        /// </summary>
+        private static void CheckNotMissingOrBoolean(ValueEval ve)
+        {
+            if (ve == MissingArgEval.instance)
+            {
+                throw new EvaluationException(ErrorEval.NA);
+            }
+            if (ve is BoolEval)
+            {
+                throw EvaluationException.InvalidValue();
+            }
         }
     }
 
