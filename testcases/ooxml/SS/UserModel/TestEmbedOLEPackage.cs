@@ -209,6 +209,25 @@ namespace TestCases.SS.UserModel
         }
 
         [Test]
+        public void EmbedXSSF_EmptyImportedVml()
+        {
+            using var workbook = new XSSFWorkbook();
+            var sheet = (XSSFSheet)workbook.CreateSheet();
+            using var input = new MemoryStream(Encoding.UTF8.GetBytes("<xml/>"));
+            sheet.GetVMLDrawing(true).Read(input);
+            var drawing = sheet.CreateDrawingPatriarch();
+            var picture = workbook.AddPicture(GetSamplePng(), PictureType.PNG);
+            var package = workbook.AddOlePackage(Encoding.UTF8.GetBytes("payload"), "a.txt", "a.txt", "a.txt");
+            drawing.CreateObjectData(drawing.CreateAnchor(0, 0, 0, 0, 0, 0, 2, 3), package, picture);
+
+            using var reopened = (XSSFWorkbook)XSSFTestDataSamples.WriteOutAndReadBack(workbook);
+            var items = ((XSSFSheet)reopened.GetSheetAt(0)).GetVMLDrawing(false).GetItems();
+            var type = items.OfType<CT_Shapetype>().Single();
+            ClassicAssert.AreEqual(75, type.spt);
+            ClassicAssert.AreEqual("#" + type.id, items.OfType<CT_Shape>().Single().type);
+        }
+
+        [Test]
         public void EmbedXSSF_RepeatedSavePreservesVml()
         {
             using var workbook = new XSSFWorkbook();

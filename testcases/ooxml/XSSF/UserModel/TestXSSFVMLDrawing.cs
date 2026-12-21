@@ -205,6 +205,29 @@ namespace TestCases.XSSF.UserModel
             ClassicAssert.AreEqual(1, reopened.GetItems().OfType<CT_Shapetype>().Count(t => t.spt == 202));
         }
 
+        [TestCase("<v:rect id='_x0000_s1025'/>")]
+        [TestCase("<v:group><v:group><v:oval office:spid='_x0000_s1025'/></v:group></v:group>")]
+        public void TestPreservedShapeIdsAreReserved(string shape)
+        {
+            var xml = "<xml xmlns:v='urn:schemas-microsoft-com:vml' " +
+                "xmlns:office='urn:schemas-microsoft-com:office:office'>" + shape + "</xml>";
+            var vml = new XSSFVMLDrawing();
+            using var input = new MemoryStream(Encoding.UTF8.GetBytes(xml));
+            vml.Read(input);
+            ClassicAssert.AreEqual("_x0000_s1026", vml.newCommentShape().id);
+
+            using var output = new MemoryStream();
+            vml.Write(output);
+            using var written = new MemoryStream(output.ToArray());
+            var reopened = new XSSFVMLDrawing();
+            reopened.Read(written);
+            var preserved = reopened.GetItems().OfType<XmlNode>().Single();
+            ClassicAssert.AreEqual("_x0000_s1025", preserved.SelectSingleNode(
+                "descendant-or-self::*/@*[local-name()='id' or local-name()='spid']").Value);
+            ClassicAssert.AreEqual("_x0000_s1026", reopened.GetItems().OfType<CT_Shape>().Single().id);
+            ClassicAssert.AreEqual("_x0000_s1027", reopened.newCommentShape().id);
+        }
+
         [TestCase("o")]
         [TestCase("office")]
         public void TestImportedLegacyShapeIdsAreReserved(string prefix)

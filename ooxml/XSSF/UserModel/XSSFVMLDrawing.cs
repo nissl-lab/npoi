@@ -153,18 +153,11 @@ namespace NPOI.XSSF.UserModel
                 }
                 else
                 {
-                    /// How to port following java code??
-                    //Document doc2;
-                    //try
-                    //{
-                    //    InputSource is2 = new InputSource(new StringReader(obj.xmlText()));
-                    //    doc2 = DocumentHelper.readDocument(is2);
-                    //}
-                    //catch (SAXException e)
-                    //{
-                    //    throw new XmlException(e.getMessage(), e);
-                    //}
-
+                    foreach (XmlElement element in nd.SelectNodes("descendant-or-self::v:*", nsmgr))
+                    {
+                        TrackShapeId(element.GetAttribute("id"));
+                        TrackShapeId(element.GetAttribute("spid", QNAME_SHAPE_LAYOUT.Namespace));
+                    }
                     _items.Add(nd);
                 }
 
@@ -333,7 +326,8 @@ namespace NPOI.XSSF.UserModel
                 "<o:lock v:ext=\"edit\" aspectratio=\"t\"/>" +
                 "</v:shapetype>");
             var namespaces = new XmlNamespaceManager(doc.NameTable);
-            _items.Insert(1, CT_Shapetype.Parse(doc.DocumentElement, namespaces));
+            var index = _items.Count > 0 && _items[0] is CT_ShapeLayout ? 1 : 0;
+            _items.Insert(index, CT_Shapetype.Parse(doc.DocumentElement, namespaces));
         }
 
         private void TrackShapeId(string value)
