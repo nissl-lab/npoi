@@ -57,6 +57,22 @@ namespace TestCases.SS.Formula.Functions
             ClassicAssert.AreEqual(expected, ((StringEval)result).StringValue, msg);
         }
 
+        private static void ConfirmValue(String msg, String number1, String places, String expected)
+        {
+            ValueEval[] args = new ValueEval[] { new StringEval(number1), new StringEval(places) };
+            ValueEval result = new Dec2Bin().Evaluate(args, -1, -1);
+            ClassicAssert.AreEqual(typeof(StringEval), result.GetType(), "Had: " + result.ToString());
+            ClassicAssert.AreEqual(expected, ((StringEval)result).StringValue, msg);
+        }
+
+        private static void ConfirmValueError(String msg, String number1, String places, ErrorEval numError)
+        {
+            ValueEval[] args = new ValueEval[] { new StringEval(number1), new StringEval(places) };
+            ValueEval result = new Dec2Bin().Evaluate(args, -1, -1);
+            ClassicAssert.AreEqual(typeof(ErrorEval), result.GetType());
+            ClassicAssert.AreEqual(numError, result, msg);
+        }
+
         private static void ConfirmValueError(String msg, String number1, ErrorEval numError)
         {
             ValueEval result = invokeValue(number1);
@@ -72,6 +88,9 @@ namespace TestCases.SS.Formula.Functions
             ConfirmValue("Converts binary '1111111110' from binary (-2)", "-2", "1111111110");
             ConfirmValue("Converts binary '0111111111' from binary (511)", "511", "111111111");
             ConfirmValue("Converts binary '1000000000' from binary (511)", "-512", "1000000000");
+            ConfirmValue("A non-integer number is truncated", "5.9", "101");
+            ConfirmValue("A non-integer number is truncated", "511.9", "111111111");
+            ConfirmValue("A non-integer number is truncated toward zero", "-5.9", "1111111011");
         }
 
         [Test]
@@ -79,6 +98,7 @@ namespace TestCases.SS.Formula.Functions
         {
             ConfirmValueError("fails for >= 512 or < -512", "512", ErrorEval.NUM_ERROR);
             ConfirmValueError("fails for >= 512 or < -512", "-513", ErrorEval.NUM_ERROR);
+            ConfirmValueError("fails for >= 512 or < -512", "512.5", ErrorEval.NUM_ERROR);
             ConfirmValueError("not a valid decimal number", "GGGGGGG", ErrorEval.VALUE_INVALID);
             ConfirmValueError("not a valid decimal number", "3.14159a", ErrorEval.VALUE_INVALID);
         }
@@ -156,8 +176,7 @@ namespace TestCases.SS.Formula.Functions
             ValueEval result = new Dec2Bin().Evaluate(args, -1, -1);
 
             ClassicAssert.AreEqual(typeof(StringEval), result.GetType(), "Had: " + result.ToString());
-            // TODO: documentation and behavior do not match here!
-            ClassicAssert.AreEqual("1101", ((StringEval)result).StringValue);
+            ClassicAssert.AreEqual("00001101", ((StringEval)result).StringValue);
         }
 
         [Test]
@@ -169,8 +188,22 @@ namespace TestCases.SS.Formula.Functions
             ValueEval result = new Dec2Bin().Evaluate(args, ctx);
 
             ClassicAssert.AreEqual(typeof(StringEval), result.GetType(), "Had: " + result.ToString());
-            // TODO: documentation and behavior do not match here!
-            ClassicAssert.AreEqual("1101", ((StringEval)result).StringValue);
+            ClassicAssert.AreEqual("00001101", ((StringEval)result).StringValue);
+        }
+
+        [Test]
+        public void TestPlaces()
+        {
+            ConfirmValue("Converts decimal 9 to binary with 4 characters", "9", "4", "1001");
+            ConfirmValue("Converts decimal 9 to binary with 8 characters", "9", "8", "00001001");
+            ConfirmValue("Converts decimal 9 to binary with 10 characters", "9", "10", "0000001001");
+            ConfirmValue("Places is truncated", "9", "8.9", "00001001");
+            ConfirmValue("Places is ignored for negative numbers", "-100", "3", "1110011100");
+            ConfirmValueError("more characters needed than places", "9", "3", ErrorEval.NUM_ERROR);
+            ConfirmValueError("zero places not allowed", "9", "0", ErrorEval.NUM_ERROR);
+            ConfirmValueError("more than 10 places not allowed", "9", "11", ErrorEval.NUM_ERROR);
+            ConfirmValueError("huge places not allowed", "9", "1E10", ErrorEval.NUM_ERROR);
+            ConfirmValueError("non-numeric places", "9", "abc", ErrorEval.VALUE_INVALID);
         }
 
         [Test]
