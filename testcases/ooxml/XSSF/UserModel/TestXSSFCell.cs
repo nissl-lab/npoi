@@ -96,6 +96,19 @@ namespace TestCases.XSSF.UserModel
         }
 
         [Test]
+        public void TestSetFormulaClearsInlineString()
+        {
+            using (XSSFWorkbook wb = (XSSFWorkbook)_testDataProvider.OpenSampleWorkbook("xlsx-jdbc.xlsx"))
+            {
+                XSSFCell cell = (XSSFCell)wb.GetSheetAt(0).GetRow(1).GetCell(1);
+                ClassicAssert.IsTrue(cell.GetCTCell().IsSetIs());
+                cell.SetCellFormula("\"bar\"");
+                ClassicAssert.IsFalse(cell.GetCTCell().IsSetIs());
+                ClassicAssert.AreEqual("", cell.StringCellValue);
+            }
+        }
+
+        [Test]
         public void Test47026_2()
         {
             IWorkbook source = _testDataProvider.OpenSampleWorkbook("47026.xlsm");

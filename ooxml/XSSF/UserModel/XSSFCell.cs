@@ -648,6 +648,7 @@ namespace NPOI.XSSF.UserModel
             }
 
             if (_cell.IsSetV()) _cell.unsetV();
+            if (_cell.IsSetIs()) _cell.unsetIs();
             InvalidateAllCaches();
             return this;
         }
