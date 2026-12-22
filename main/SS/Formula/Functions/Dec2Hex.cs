@@ -57,7 +57,7 @@ namespace NPOI.SS.Formula.Functions
         public static FreeRefFunction instance = new Dec2Hex();
         private static long MinValue = -549755813888;
         private static long MaxValue = 549755813887;
-        private static int DEFAULT_PLACES_VALUE = 10;
+        private static int MAX_PLACES = 10;
 
 
         public override ValueEval Evaluate(int srcRowIndex, int srcColumnIndex, ValueEval number, ValueEval places)
@@ -81,59 +81,57 @@ namespace NPOI.SS.Formula.Functions
             }
 
             //If number < -549,755,813,888 or if number > 549,755,813,887, this function returns the #NUM! error value.
-            if (number1 < MinValue || number1 > MaxValue)
+            //A non-integer number is truncated
+            if (number1 <= MinValue - 1 || number1 >= MaxValue + 1)
             {
                 return ErrorEval.NUM_ERROR;
             }
 
-            int placesNumber = 0;
-            if (number1 < 0)
+            long value = (long)number1;
+            if (value < 0)
             {
-                placesNumber = DEFAULT_PLACES_VALUE;
-            }
-            else if (places != null)
-            {
-                ValueEval placesValueEval;
-                try
-                {
-                    placesValueEval = OperandResolver.GetSingleValue(places, srcRowIndex, srcColumnIndex);
-                }
-                catch (EvaluationException e)
-                {
-                    return e.GetErrorEval();
-                }
-                String placesStr = OperandResolver.CoerceValueToString(placesValueEval);
-                Double placesNumberDouble = OperandResolver.ParseDouble(placesStr);
-
-                //non numeric value
-                if (double.IsNaN(placesNumberDouble))
-                {
-                    return ErrorEval.VALUE_INVALID;
-                }
-
-                //If this argument Contains a decimal value, this function ignores the numbers to the right side of the decimal point.
-                placesNumber = (int)placesNumberDouble;
-
-                if (placesNumber < 0)
-                {
-                    return ErrorEval.NUM_ERROR;
-                }
+                //places is ignored: a 10-character (40-bit) two's-complement number
+                return new StringEval((value & 0xFFFFFFFFFFL).ToString("X"));
             }
 
-            String hex = "";
-            if (placesNumber != 0)
+            String hex = value.ToString("X");
+            //a trailing comma, e.g. DEC2HEX(9,), also omits places
+            if (places == null || places == MissingArgEval.instance)
             {
-                hex = String.Format("{0:X" + placesNumber + "}", (int)number1);
+                return new StringEval(hex);
             }
-            else
+
+            ValueEval placesValueEval;
+            try
             {
-                hex = String.Format("{0:X}", (long)number1);
+                placesValueEval = OperandResolver.GetSingleValue(places, srcRowIndex, srcColumnIndex);
             }
-            if (number1 < 0)
+            catch (EvaluationException e)
             {
-                hex = "FF" + hex.Substring(2);
+                return e.GetErrorEval();
             }
-            return new StringEval(hex.ToUpper());
+            String placesStr = OperandResolver.CoerceValueToString(placesValueEval);
+            Double placesNumberDouble = OperandResolver.ParseDouble(placesStr);
+
+            //non numeric value
+            if (double.IsNaN(placesNumberDouble))
+            {
+                return ErrorEval.VALUE_INVALID;
+            }
+
+            //If this argument Contains a decimal value, this function ignores the numbers to the right side of the decimal point.
+            //Excel accepts 1 to 10 places (the width of the largest result); anything else is #NUM!,
+            //as is a result that needs more than places characters.
+            if (placesNumberDouble < 1 || placesNumberDouble >= MAX_PLACES + 1)
+            {
+                return ErrorEval.NUM_ERROR;
+            }
+            int placesNumber = (int)placesNumberDouble;
+            if (hex.Length > placesNumber)
+            {
+                return ErrorEval.NUM_ERROR;
+            }
+            return new StringEval(hex.PadLeft(placesNumber, '0'));
         }
 
 

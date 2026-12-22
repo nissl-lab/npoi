@@ -53,7 +53,7 @@ namespace NPOI.SS.Formula.Functions
 
         private static long MinValue = -512;
         private static long MaxValue = 511;
-        private static int DEFAULT_PLACES_VALUE = 10;
+        private static int MAX_PLACES = 10;
 
         public override ValueEval Evaluate(int srcRowIndex, int srcColumnIndex, ValueEval numberVE, ValueEval placesVE)
         {
@@ -75,58 +75,58 @@ namespace NPOI.SS.Formula.Functions
                 return ErrorEval.VALUE_INVALID;
             }
 
-            //If number < -512 or if number > 512, this function returns the #NUM! error value.
-            if (number< MinValue || number > MaxValue)
+            //If number < -512 or if number > 511, this function returns the #NUM! error value.
+            //A non-integer number is truncated
+            if (number <= MinValue - 1 || number >= MaxValue + 1)
             {
                 return ErrorEval.NUM_ERROR;
             }
 
-            int placesNumber;
-            if (number < 0 || placesVE == null)
+            int value = (int)number;
+            if (value < 0)
             {
-                placesNumber = DEFAULT_PLACES_VALUE;
+                //places is ignored: a 10-character (10-bit) two's-complement number
+                return new StringEval(Convert.ToString(value & 0x3FF, 2));
             }
-            else
+
+            String binary = Convert.ToString(value, 2);
+            //a trailing comma, e.g. DEC2BIN(9,), also omits places
+            if (placesVE == null || placesVE == MissingArgEval.instance)
             {
-                ValueEval placesValueEval;
-                try
-                {
-                    placesValueEval = OperandResolver.GetSingleValue(placesVE, srcRowIndex, srcColumnIndex);
-                }
-                catch (EvaluationException e)
-                {
-                    return e.GetErrorEval();
-                }
-                String placesStr = OperandResolver.CoerceValueToString(placesValueEval);
-                Double placesNumberDouble = OperandResolver.ParseDouble(placesStr);
-
-                //non numeric value
-                if (double.IsNaN( placesNumberDouble))
-                {
-                    return ErrorEval.VALUE_INVALID;
-                }
-
-                //If this argument Contains a decimal value, this function ignores the numbers to the right side of the decimal point.
-                placesNumber = (int)Math.Floor(placesNumberDouble);
-
-                if (placesNumber < 0 || placesNumber == 0)
-                {
-                    return ErrorEval.NUM_ERROR;
-                }
+                return new StringEval(binary);
             }
-            String binary = Convert.ToString((int)Math.Floor(number), 2);
 
-            if (binary.Length > DEFAULT_PLACES_VALUE)
+            ValueEval placesValueEval;
+            try
             {
-                binary = binary.Substring(binary.Length - DEFAULT_PLACES_VALUE);
+                placesValueEval = OperandResolver.GetSingleValue(placesVE, srcRowIndex, srcColumnIndex);
             }
-            //If DEC2BIN requires more than places characters, it returns the #NUM! error value.
+            catch (EvaluationException e)
+            {
+                return e.GetErrorEval();
+            }
+            String placesStr = OperandResolver.CoerceValueToString(placesValueEval);
+            Double placesNumberDouble = OperandResolver.ParseDouble(placesStr);
+
+            //non numeric value
+            if (double.IsNaN(placesNumberDouble))
+            {
+                return ErrorEval.VALUE_INVALID;
+            }
+
+            //If this argument Contains a decimal value, this function ignores the numbers to the right side of the decimal point.
+            //Excel accepts 1 to 10 places (the width of the largest result); anything else is #NUM!,
+            //as is a result that needs more than places characters.
+            if (placesNumberDouble < 1 || placesNumberDouble >= MAX_PLACES + 1)
+            {
+                return ErrorEval.NUM_ERROR;
+            }
+            int placesNumber = (int)placesNumberDouble;
             if (binary.Length > placesNumber)
             {
                 return ErrorEval.NUM_ERROR;
             }
-
-            return new StringEval(binary);
+            return new StringEval(binary.PadLeft(placesNumber, '0'));
         }
 
         public override ValueEval Evaluate(int srcRowIndex, int srcColumnIndex, ValueEval numberVE)
