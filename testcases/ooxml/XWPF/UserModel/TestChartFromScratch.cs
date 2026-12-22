@@ -79,18 +79,13 @@ namespace TestCases.XWPF.UserModel
                 XDDFChartLegend legend = chart.GetOrAddLegend();
                 legend.Position = LegendPosition.Left;
                 legend.IsOverlay = false;
-
                 chart.SetTitleText(chartTitle);
                 chart.TitleOverlay = false;
 
-                //using FileStream outStream = new(filePath, FileMode.Create, FileAccess.Write);
                 doc.Write(outStream);
-
             }
 
             // 2. Round-trip read back from memory stream and verify everything
-            //using(FileStream inStream = new(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
-            //using(XWPFDocument readDoc = new(inStream))
             using XWPFDocument readDoc = new(new MemoryStream(outStream.ToArray()));
 
             // Verify document has a chart and an embedded drawing/paragraph

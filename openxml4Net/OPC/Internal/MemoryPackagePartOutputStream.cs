@@ -23,6 +23,8 @@ namespace NPOI.OpenXml4Net.OPC.Internal
             _buff = this._part.data;
         }
 
+        // On the first write, swap in a new stream; the old one stays intact.
+        // No seeking: later writes continue at the current Position.
         private void PrepareWrite()
         {
             if(!_written)
@@ -31,7 +33,6 @@ namespace NPOI.OpenXml4Net.OPC.Internal
                 _buff = _part.data;
                 _written = true;
             }
-            _buff.Seek(0, SeekOrigin.End);
         }
 
         public override int Read(byte[] buffer, int offset, int count)
@@ -99,17 +100,18 @@ namespace NPOI.OpenXml4Net.OPC.Internal
         public override void Flush()
         {
             _buff.Flush();
-
-            /*
-             * Clear this streams buffer, in case flush() is called a second time
-             * Fix bug 1921637 - provided by Rainer Schwarze
-             */
-            _buff.Position = 0;
         }
 
 
         public override void Write(byte[] b, int off, int len)
         {
+            // Validate first, so an invalid call never discards the old content
+            if(b == null) throw new ArgumentNullException(nameof(b));
+            if(off < 0) throw new ArgumentOutOfRangeException(nameof(off));
+            if(len < 0) throw new ArgumentOutOfRangeException(nameof(len));
+            if(b.Length - off < len) throw new ArgumentException("offset and length exceed the array");
+            if(len == 0) return; // zero-length write is a no-op
+
             PrepareWrite();
             _buff.Write(b, off, len);
         }
