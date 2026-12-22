@@ -60,6 +60,41 @@ namespace TestCases.XSSF.UserModel
             cell.SetCellType(CellType.String);
             cell.SetCellValue("456");
         }
+
+        [Test]
+        public void TestSharedStringCachedFormulaResult()
+        {
+            using (XSSFWorkbook wb = new XSSFWorkbook())
+            {
+                ISheet sheet = wb.CreateSheet();
+                sheet.CreateRow(0).CreateCell(0).SetCellValue("Alice");
+                sheet.CreateRow(1).CreateCell(0).SetCellValue("Bob");
+                sheet.SetArrayFormula("A1:A2", CellRangeAddress.ValueOf("B1:B2"));
+                XSSFCell follower = (XSSFCell)sheet.GetRow(1).GetCell(1);
+                follower.GetCTCell().t = ST_CellType.s;
+                follower.GetCTCell().v = ((XSSFCell)sheet.GetRow(1).GetCell(0)).GetRawValue();
+                XSSFCell noValue = (XSSFCell)sheet.GetRow(0).CreateCell(2);
+                noValue.SetCellFormula("A1");
+                noValue.GetCTCell().t = ST_CellType.s;
+                ClassicAssert.AreEqual("", noValue.StringCellValue);
+
+                using (XSSFWorkbook readBack = XSSFTestDataSamples.WriteOutAndReadBack(wb))
+                {
+                    XSSFCell cell = (XSSFCell)readBack.GetSheetAt(0).GetRow(1).GetCell(1);
+                    ClassicAssert.AreEqual(ST_CellType.s, cell.GetCTCell().t);
+                    ClassicAssert.IsNull(cell.GetCTCell().f);
+                    ClassicAssert.AreEqual(CellType.Formula, cell.CellType);
+                    ClassicAssert.AreEqual(CellType.String, cell.CachedFormulaResultType);
+                    ClassicAssert.AreEqual("Bob", cell.StringCellValue);
+                    ClassicAssert.AreEqual("Bob", cell.RichStringCellValue.String);
+
+                    XSSFCell empty = (XSSFCell)readBack.GetSheetAt(0).GetRow(0).GetCell(2);
+                    ClassicAssert.AreEqual(ST_CellType.s, empty.GetCTCell().t);
+                    ClassicAssert.AreEqual("", empty.StringCellValue);
+                }
+            }
+        }
+
         [Test]
         public void Test47026_2()
         {
