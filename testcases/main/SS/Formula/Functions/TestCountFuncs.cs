@@ -626,6 +626,11 @@ namespace TestCases.SS.Formula.Functions
             ConfirmPredicate(false, mp, "a");
             ConfirmPredicate(false, mp, "a*");
 
+            // '~~' on its own is a single literal tilde
+            mp = CreateCriteriaPredicate(new StringEval("~~"));
+            ConfirmPredicate(true, mp, "~");
+            ConfirmPredicate(false, mp, "~~");
+
             // '~~~*' is a literal tilde followed by a literal asterisk
             mp = CreateCriteriaPredicate(new StringEval("a~~~*"));
             ConfirmPredicate(true, mp, "a~*");
@@ -642,12 +647,15 @@ namespace TestCases.SS.Formula.Functions
             IRow row = sheet.CreateRow(0);
             row.CreateCell(0).SetCellFormula("\"A+B*\"");
             ICell cell = row.CreateCell(1);
+            // non-zero, so that SUMIF tells a match from a miss
+            sheet.CreateRow(1).CreateCell(1).SetCellValue(42);
             HSSFFormulaEvaluator fe = new HSSFFormulaEvaluator(wb);
             Util.Utils.AssertDouble(fe, cell, "COUNTIF(A1:A1, \"A+B*\")", 1);
             Util.Utils.AssertDouble(fe, cell, "COUNTIF(A1:A1, \"A+*\")", 1);
             Util.Utils.AssertDouble(fe, cell, "COUNTIF(A1:A1, \"A?B*\")", 1);
             Util.Utils.AssertDouble(fe, cell, "COUNTIF(A1:A1, \"AB*\")", 0);
-            Util.Utils.AssertDouble(fe, cell, "SUMIF(A1:A1, \"A+B*\", B2:B2)", 0);
+            Util.Utils.AssertDouble(fe, cell, "SUMIF(A1:A1, \"A+B*\", B2:B2)", 42);
+            Util.Utils.AssertDouble(fe, cell, "SUMIF(A1:A1, \"AB*\", B2:B2)", 0);
             Util.Utils.AssertDouble(fe, cell, "COUNTIFS(A1:A1, \"A+B*\")", 1);
         }
 
