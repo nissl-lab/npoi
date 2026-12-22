@@ -576,6 +576,90 @@ namespace TestCases.SS.Formula.Functions
             ConfirmPredicate(false, mp, "128812");
         }
         [Test]
+        public void TestWildCardsWithRegexMetaCharacters()
+        {
+            IMatchPredicate mp;
+
+            // bug 69878: '+' and '\\' were passed through to the regex unescaped
+            mp = CreateCriteriaPredicate(new StringEval("A+B*"));
+            ConfirmPredicate(true, mp, "A+B*");
+            ConfirmPredicate(true, mp, "a+bcd");
+            ConfirmPredicate(false, mp, "AAB");
+            ConfirmPredicate(false, mp, "AB");
+
+            mp = CreateCriteriaPredicate(new StringEval("\\*Foo+Bar*"));
+            ConfirmPredicate(true, mp, "\\Foo+Bar");
+            ConfirmPredicate(true, mp, "\\xFoo+Barx");
+            ConfirmPredicate(false, mp, "Foo+Bar");
+            ConfirmPredicate(false, mp, "\\FooBar");
+
+            // every other character with a special meaning in a regex is a literal in Excel
+            foreach (char c in "\\^$.|+()[]{}")
+            {
+                mp = CreateCriteriaPredicate(new StringEval("a" + c + "b*"));
+                ConfirmPredicate(true, mp, "a" + c + "b");
+                ConfirmPredicate(true, mp, "a" + c + "bc");
+                ConfirmPredicate(false, mp, "ab");
+                ConfirmPredicate(false, mp, "a" + c + c + "b");
+            }
+            mp = CreateCriteriaPredicate(new StringEval("[a-z]*"));
+            ConfirmPredicate(true, mp, "[a-z]");
+            ConfirmPredicate(false, mp, "a");
+            mp = CreateCriteriaPredicate(new StringEval("a{2}*"));
+            ConfirmPredicate(true, mp, "a{2}");
+            ConfirmPredicate(false, mp, "aa");
+            mp = CreateCriteriaPredicate(new StringEval("a|b*"));
+            ConfirmPredicate(true, mp, "a|b");
+            ConfirmPredicate(false, mp, "a");
+            ConfirmPredicate(false, mp, "b");
+        }
+
+        [Test]
+        public void TestEscapedTilde()
+        {
+            IMatchPredicate mp;
+
+            // '~~' is a literal tilde, so the '*' after it is still a wildcard
+            mp = CreateCriteriaPredicate(new StringEval("a~~*"));
+            ConfirmPredicate(true, mp, "a~");
+            ConfirmPredicate(true, mp, "a~xyz");
+            ConfirmPredicate(false, mp, "a");
+            ConfirmPredicate(false, mp, "a*");
+
+            // '~~' on its own is a single literal tilde
+            mp = CreateCriteriaPredicate(new StringEval("~~"));
+            ConfirmPredicate(true, mp, "~");
+            ConfirmPredicate(false, mp, "~~");
+
+            // '~~~*' is a literal tilde followed by a literal asterisk
+            mp = CreateCriteriaPredicate(new StringEval("a~~~*"));
+            ConfirmPredicate(true, mp, "a~*");
+            ConfirmPredicate(false, mp, "a~x");
+            ConfirmPredicate(false, mp, "a~~*");
+        }
+
+        [Test]
+        public void TestWildCardsWithRegexMetaCharactersInWorkbook()
+        {
+            // the reporter's steps for bug 69878
+            using HSSFWorkbook wb = new HSSFWorkbook();
+            ISheet sheet = wb.CreateSheet("Sheet1");
+            IRow row = sheet.CreateRow(0);
+            row.CreateCell(0).SetCellFormula("\"A+B*\"");
+            ICell cell = row.CreateCell(1);
+            // non-zero, so that SUMIF tells a match from a miss
+            sheet.CreateRow(1).CreateCell(1).SetCellValue(42);
+            HSSFFormulaEvaluator fe = new HSSFFormulaEvaluator(wb);
+            Util.Utils.AssertDouble(fe, cell, "COUNTIF(A1:A1, \"A+B*\")", 1);
+            Util.Utils.AssertDouble(fe, cell, "COUNTIF(A1:A1, \"A+*\")", 1);
+            Util.Utils.AssertDouble(fe, cell, "COUNTIF(A1:A1, \"A?B*\")", 1);
+            Util.Utils.AssertDouble(fe, cell, "COUNTIF(A1:A1, \"AB*\")", 0);
+            Util.Utils.AssertDouble(fe, cell, "SUMIF(A1:A1, \"A+B*\", B2:B2)", 42);
+            Util.Utils.AssertDouble(fe, cell, "SUMIF(A1:A1, \"AB*\", B2:B2)", 0);
+            Util.Utils.AssertDouble(fe, cell, "COUNTIFS(A1:A1, \"A+B*\")", 1);
+        }
+
+        [Test]
         public void TestNotQuiteWildCards()
         {
             IMatchPredicate mp;
