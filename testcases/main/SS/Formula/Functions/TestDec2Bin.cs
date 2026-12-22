@@ -116,6 +116,21 @@ namespace TestCases.SS.Formula.Functions
         }
 
         [Test]
+        public void TestTrailingOmittedPlaces()
+        {
+            using (HSSFWorkbook wb = new HSSFWorkbook())
+            {
+                ICell cell = wb.CreateSheet().CreateRow(0).CreateCell(0);
+                IFormulaEvaluator evaluator = wb.GetCreationHelper().CreateFormulaEvaluator();
+
+                cell.CellFormula = "DEC2BIN(9,)";
+                CellValue value = evaluator.Evaluate(cell);
+                ClassicAssert.AreEqual(CellType.String, value.CellType);
+                ClassicAssert.AreEqual("1001", value.StringValue);
+            }
+        }
+
+        [Test]
         public void TestEvalOperationEvaluationContextFails()
         {
             OperationEvaluationContext ctx = CreateContext();

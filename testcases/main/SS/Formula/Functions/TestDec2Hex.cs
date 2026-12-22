@@ -119,18 +119,34 @@ namespace TestCases.SS.Formula.Functions
         [Test]
         public void TestErrors()
         {
-            ConfirmValueError("Out of range min number", "-549755813889", "0", ErrorEval.NUM_ERROR);
-            ConfirmValueError("Out of range max number", "549755813888", "0", ErrorEval.NUM_ERROR);
+            ConfirmValueError("Out of range min number", "-549755813889", "10", ErrorEval.NUM_ERROR);
+            ConfirmValueError("Out of range max number", "549755813888", "10", ErrorEval.NUM_ERROR);
 
-            ConfirmValueError("negative places not allowed", "549755813888", "-10", ErrorEval.NUM_ERROR);
-            ConfirmValueError("non number places not allowed", "ABCDEF", "0", ErrorEval.VALUE_INVALID);
+            ConfirmValueError("negative places not allowed", "255", "-10", ErrorEval.NUM_ERROR);
+            ConfirmValueError("non numeric number not allowed", "ABCDEF", "10", ErrorEval.VALUE_INVALID);
+            ConfirmValueError("non numeric places not allowed", "255", "abc", ErrorEval.VALUE_INVALID);
             ConfirmValueError("zero places not allowed", "100", "0", ErrorEval.NUM_ERROR);
             ConfirmValueError("more than 10 places not allowed", "255", "11", ErrorEval.NUM_ERROR);
             ConfirmValueError("huge places not allowed", "255", "1E10", ErrorEval.NUM_ERROR);
             ConfirmValueError("more characters needed than places", "255", "1", ErrorEval.NUM_ERROR);
             ConfirmValueError("more characters needed than places", "65536", "4", ErrorEval.NUM_ERROR);
-            ConfirmValueError("Out of range min number, non-integer", "-549755813889.5", "0", ErrorEval.NUM_ERROR);
-            ConfirmValueError("Out of range max number, non-integer", "549755813888.5", "0", ErrorEval.NUM_ERROR);
+            ConfirmValueError("Out of range min number, non-integer", "-549755813889.5", "10", ErrorEval.NUM_ERROR);
+            ConfirmValueError("Out of range max number, non-integer", "549755813888.5", "10", ErrorEval.NUM_ERROR);
+        }
+
+        [Test]
+        public void TestTrailingOmittedPlaces()
+        {
+            using (HSSFWorkbook wb = new HSSFWorkbook())
+            {
+                ICell cell = wb.CreateSheet().CreateRow(0).CreateCell(0);
+                IFormulaEvaluator evaluator = wb.GetCreationHelper().CreateFormulaEvaluator();
+
+                cell.CellFormula = "DEC2HEX(255,)";
+                CellValue value = evaluator.Evaluate(cell);
+                ClassicAssert.AreEqual(CellType.String, value.CellType);
+                ClassicAssert.AreEqual("FF", value.StringValue);
+            }
         }
 
         [Test]

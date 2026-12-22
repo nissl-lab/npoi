@@ -90,7 +90,8 @@ namespace NPOI.SS.Formula.Functions
             }
 
             String binary = Convert.ToString(value, 2);
-            if (placesVE == null)
+            //a trailing comma, e.g. DEC2BIN(9,), also omits places
+            if (placesVE == null || placesVE == MissingArgEval.instance)
             {
                 return new StringEval(binary);
             }

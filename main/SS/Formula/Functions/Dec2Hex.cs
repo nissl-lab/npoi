@@ -95,7 +95,8 @@ namespace NPOI.SS.Formula.Functions
             }
 
             String hex = value.ToString("X");
-            if (places == null)
+            //a trailing comma, e.g. DEC2HEX(9,), also omits places
+            if (places == null || places == MissingArgEval.instance)
             {
                 return new StringEval(hex);
             }
