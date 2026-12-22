@@ -17,6 +17,7 @@
 
 namespace TestCases.HSSF.Record.Crypto
 {
+    using NPOI.HSSF.Record;
     using NPOI.HSSF.Record.Crypto;
     using NPOI.POIFS.Crypt;
     using NPOI.Util;
@@ -294,6 +295,64 @@ namespace TestCases.HSSF.Record.Crypto
         private static StreamTester CreateStreamTester(int mockStreamStartVal, String keyDigestHex, int expectedFirstInt)
         {
             return new StreamTester(new MockStream(mockStreamStartVal), keyDigestHex, expectedFirstInt);
+        }
+
+        /**
+         * A mock stream that starts with a BOF sid (0x0809), followed by the same incrementing
+         * pattern as {@link MockStream} starting at 0x50.
+         */
+        private class BofMockStream : ByteArrayInputStream
+        {
+            private int _position;
+
+            public override int Read(byte[] buffer, int offset, int count)
+            {
+                for(int i = 0; i < count; i++)
+                {
+                    int p = _position++;
+                    buffer[offset + i] = (byte) (p == 0 ? 0x09 : p == 1 ? 0x08 : 0x50 + p - 2);
+                }
+                return count;
+            }
+        }
+
+        /**
+         * BOF is never encrypted, so the reads after its sid take the plain path
+         */
+        private static Biff8DecryptingStream CreateStreamInsideBof()
+        {
+            EncryptionInfo ei = new EncryptionInfo(EncryptionMode.BinaryRC4);
+            Decryptor dec = ei.Decryptor;
+            var setSecretKeyMethod = dec.GetType().BaseType.GetMethod("SetSecretKey",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            setSecretKeyMethod.Invoke(dec, new object[] { new SecretKeySpec(HexRead.ReadFromString("BA AD F0 0D 00"), "RC4") });
+
+            Biff8DecryptingStream bds = new Biff8DecryptingStream(new BofMockStream(), 0, ei);
+            ClassicAssert.AreEqual(BOFRecord.sid, bds.ReadRecordSID());
+            ClassicAssert.AreEqual(2, bds.GetPosition());
+            return bds;
+        }
+
+        [Test]
+        public void TestReadFullyWithOffsetOnNeverEncryptedRecord()
+        {
+            Biff8DecryptingStream bds = CreateStreamInsideBof();
+            byte[] buf = new byte[5];
+            bds.ReadFully(buf, 2, 3);
+
+            ClassicAssert.AreEqual(new byte[] { 0, 0, 0x50, 0x51, 0x52 }, buf);
+            ClassicAssert.AreEqual(5, bds.GetPosition());
+        }
+
+        [Test]
+        public void TestReadFullyShorterThanBufferOnNeverEncryptedRecord()
+        {
+            Biff8DecryptingStream bds = CreateStreamInsideBof();
+            byte[] buf = new byte[5];
+            bds.ReadFully(buf, 0, 3);
+
+            ClassicAssert.AreEqual(new byte[] { 0x50, 0x51, 0x52, 0, 0 }, buf);
+            ClassicAssert.AreEqual(5, bds.GetPosition());
         }
     }
 

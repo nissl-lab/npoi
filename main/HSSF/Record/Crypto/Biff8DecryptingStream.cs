@@ -109,7 +109,7 @@ namespace NPOI.HSSF.Record.Crypto
         {
             if (shouldSkipEncryptionOnCurrentRecord)
             {
-                ccis.ReadPlain(buf, off, buf.Length);
+                ccis.ReadPlain(buf, off, len);
             }
             else
             {
