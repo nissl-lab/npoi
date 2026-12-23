@@ -34,7 +34,7 @@ namespace NPOI.OpenXmlFormats.Vml
         // but Requires names prefixes in its value and is invalid if they are not declared
         private void ReadRequiredNamespaces(XmlNode node)
         {
-            foreach(XmlNode requires in node.SelectNodes("descendant::*[local-name()='Choice']/@Requires"))
+            foreach(XmlNode requires in node.SelectNodes("descendant::*[local-name()='Choice' and namespace-uri()='http://schemas.openxmlformats.org/markup-compatibility/2006']/@Requires"))
             {
                 foreach(string prefix in requires.Value.Split((char[]) null, StringSplitOptions.RemoveEmptyEntries))
                 {
