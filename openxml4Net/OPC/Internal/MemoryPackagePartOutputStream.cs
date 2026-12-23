@@ -1,6 +1,4 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Text;
 using System.IO;
 
 namespace NPOI.OpenXml4Net.OPC.Internal
@@ -9,29 +7,24 @@ namespace NPOI.OpenXml4Net.OPC.Internal
     {
         private readonly MemoryPackagePart _part;
 
-        private MemoryStream _buff;
+        // Each stream has its own initially empty buffer.
+        // The part's data stays untouched until Publish() is called.
+        private readonly MemoryStream _buff = new MemoryStream();
 
-        private bool _written;
+        private bool _published;
 
         public MemoryPackagePartOutputStream(MemoryPackagePart part)
         {
             this._part = part;
-            if(this._part.data == null)
-            {
-                this._part.data = new MemoryStream();
-            }
-            _buff = this._part.data;
         }
 
-        // On the first write, swap in a new stream; the old one stays intact.
-        // No seeking: later writes continue at the current Position.
-        private void PrepareWrite()
+        // Make this stream's buffer the _part's data (once)
+        private void Publish()
         {
-            if(!_written)
+            if(!_published)
             {
-                _part.data = new MemoryStream();
-                _buff = _part.data;
-                _written = true;
+                _part.data = _buff;
+                _published = true;
             }
         }
 
@@ -60,12 +53,13 @@ namespace NPOI.OpenXml4Net.OPC.Internal
 
         public void Write(int b)
         {
-            PrepareWrite();
+            Publish();
             _buff.WriteByte((byte) b);
         }
         public override void SetLength(long value)
         {
             _buff.SetLength(value);
+            Publish(); // only after SetLength succeeded
         }
         public override long Seek(long offset, SeekOrigin origin)
         {
@@ -112,7 +106,7 @@ namespace NPOI.OpenXml4Net.OPC.Internal
             if(b.Length - off < len) throw new ArgumentException("offset and length exceed the array");
             if(len == 0) return; // zero-length write is a no-op
 
-            PrepareWrite();
+            Publish();
             _buff.Write(b, off, len);
         }
 

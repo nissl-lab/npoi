@@ -165,6 +165,37 @@ namespace TestCases.OPC.Internal
         }
 
         [Test]
+        public void TestSetLengthAndPositionBeforeFirstWriteArePreserved()
+        {
+            byte[] expected = new byte[10];
+            expected[5] = 9;
+
+            using(MemoryPackagePartOutputStream os = new MemoryPackagePartOutputStream(_part))
+            {
+                os.SetLength(10);
+                os.Position = 5;
+                os.Write([9], 0, 1);
+                ClassicAssert.AreEqual(6, os.Position);
+            }
+
+            CollectionAssert.AreEqual(expected, ReadPartBytes(_part));
+            ClassicAssert.AreEqual(10, _part.Size);
+        }
+
+        [Test]
+        public void TestSetLengthWithoutWriteReplacesContentWithZeros()
+        {
+            SetContent(1, 2, 3);
+
+            using(MemoryPackagePartOutputStream os = new MemoryPackagePartOutputStream(_part))
+            {
+                os.SetLength(2);
+            }
+
+            CollectionAssert.AreEqual(new byte[] { 0, 0 }, ReadPartBytes(_part));
+        }
+
+        [Test]
         public void TestZeroLengthWriteKeepsContent()
         {
             SetContent(1, 2, 3);
