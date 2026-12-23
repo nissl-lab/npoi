@@ -449,5 +449,43 @@ namespace TestCases.XWPF.Extractor
             extractor.SetConcatenatePhoneticRuns(false);
             ClassicAssert.AreEqual("\u6771\u4EAC", extractor.Text.Trim());
         }
+
+        [TestCase(true, false)]
+        [TestCase(false, true)]
+        public void TestCapsAndSmallCapsAreExtractedInUpperCase(bool caps, bool smallCaps)
+        {
+            using XWPFDocument doc = new XWPFDocument();
+            XWPFParagraph paragraph = doc.CreateParagraph();
+            paragraph.CreateRun().SetText("The following word is: ");
+            XWPFRun run = paragraph.CreateRun();
+            run.SetText("capitalized");
+            run.IsCapitalized = caps;
+            run.IsSmallCaps = smallCaps;
+            paragraph.CreateRun().SetText(".");
+
+            using XWPFDocument reopened = XWPFTestDataSamples.WriteOutAndReadBack(doc);
+            XWPFWordExtractor extractor = new XWPFWordExtractor(reopened);
+            ClassicAssert.AreEqual("The following word is: CAPITALIZED.\n", extractor.Text);
+            extractor.SetConcatenatePhoneticRuns(false);
+            ClassicAssert.AreEqual("The following word is: CAPITALIZED.\n", extractor.Text);
+        }
+
+        [Test]
+        public void TestDisabledCapsAreExtractedUnchanged()
+        {
+            using XWPFDocument doc = new XWPFDocument();
+            XWPFRun run = doc.CreateParagraph().CreateRun();
+            run.SetText("Mixed Case");
+            run.IsCapitalized = false;
+            run.IsSmallCaps = false;
+
+            using XWPFDocument reopened = XWPFTestDataSamples.WriteOutAndReadBack(doc);
+            XWPFRun reopenedRun = reopened.Paragraphs[0].Runs[0];
+            ClassicAssert.IsFalse(reopenedRun.IsCapitalized);
+            ClassicAssert.IsFalse(reopenedRun.IsSmallCaps);
+
+            XWPFWordExtractor extractor = new XWPFWordExtractor(reopened);
+            ClassicAssert.AreEqual("Mixed Case\n", extractor.Text);
+        }
     }
 }

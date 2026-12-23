@@ -759,5 +759,22 @@ namespace TestCases.XWPF.UserModel
             XWPFRun run3 = p.CreateRun();
             ClassicAssert.AreEqual(0, run3.GetEmbeddedCharts().Count);
         }
+
+        [Test]
+        public void TestReplaceTextKeepsStoredCaseOfCapsRun()
+        {
+            XWPFRun run = p.CreateRun();
+            run.SetText("Hello old World");
+            run.IsCapitalized = true;
+
+            ClassicAssert.AreEqual("HELLO OLD WORLD", run.ToString());
+            ClassicAssert.AreEqual("Hello old World", run.Text);
+
+            run.ReplaceText("old", "new");
+            ClassicAssert.AreEqual("Hello new World", run.GetText(0));
+
+            doc.FindAndReplaceText("new", "Big");
+            ClassicAssert.AreEqual("Hello Big World", run.GetText(0));
+        }
     }
 }

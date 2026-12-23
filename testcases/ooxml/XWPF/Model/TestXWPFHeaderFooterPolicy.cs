@@ -181,11 +181,11 @@ namespace TestCases.XWPF.Model
             policy = oddEven.GetHeaderFooterPolicy();
 
             ClassicAssert.AreEqual(
-                "[ODD Page Header text]\n\n",
+                "[ODD PAGE HEADER TEXT]\n\n",
                 policy.GetDefaultHeader().Text
             );
             ClassicAssert.AreEqual(
-                "[This is an Even Page, with a Header]\n\n",
+                "[THIS IS AN EVEN PAGE, WITH A HEADER]\n\n",
                 policy.GetEvenPageHeader().Text
             );
         }
