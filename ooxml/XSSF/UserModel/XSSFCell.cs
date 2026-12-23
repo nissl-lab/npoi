@@ -630,9 +630,10 @@ namespace NPOI.XSSF.UserModel
                 return this;
             }
 
+            XSSFEvaluationWorkbook fpb = null;
             if (wb.CellFormulaValidation)
             {
-                IFormulaParsingWorkbook fpb = XSSFEvaluationWorkbook.Create(wb);
+                fpb = XSSFEvaluationWorkbook.Create(wb);
                 //validate through the FormulaParser
                 FormulaParser.Parse(formula, fpb, formulaType, wb.GetSheetIndex(this.Sheet), RowIndex);
             }
@@ -641,11 +642,19 @@ namespace NPOI.XSSF.UserModel
             if(_cell.IsSetF())
             {
                 f = _cell.f;
-                f.Value = formula;
                 if(f.t == ST_CellFormulaType.shared)
                 {
-                    (Row.Sheet as XSSFSheet).OnReadCell(this);
+                    // As in Excel, a cell that gets its own formula leaves its shared formula group.
+                    // If it was the master, the next cell of the group takes over with the old formula.
+                    if(f.isSetRef())
+                    {
+                        ((XSSFSheet)_row.Sheet).OnDeleteFormula(this, fpb);
+                        f.@ref = null;
+                    }
+                    f.t = ST_CellFormulaType.normal;
+                    f.si = 0;
                 }
+                f.Value = formula;
             }
             else
             {
