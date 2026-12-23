@@ -33,6 +33,8 @@ namespace TestCases.SS.Formula.Functions
         [TestCase("WORKDAY(A1,5)", 2026, 12, 8, TestName = "Workday_WithLiteralDays_SkipsWeekend")]
         [TestCase("WORKDAY(A1,B1,D1:D6)", 2026, 12, 10, TestName = "Workday_WithHolidayRange_DeduplicatesAndSkipsHolidays")]
         [TestCase("WORKDAY(A1,B1,\"2026/12/1\")", 2026, 12, 8, TestName = "Workday_WithHolidayString_IgnoresHolidayOnStartDate")]
+        [TestCase("WORKDAY(A1,B1,)", 2026, 12, 8, TestName = "Workday_WithOmittedHolidays_IgnoresThem")]
+        [TestCase("WORKDAY(A1,B1,D5:D6)", 2026, 12, 8, TestName = "Workday_WithBlankHolidayRange_IgnoresIt")]
         public void TestWorkdayFormulas(string formula, int expectedYear, int expectedMonth, int expectedDay)
         {
             using HSSFWorkbook wb = CreateWorkdayWorkbook(out ISheet sheet);
@@ -53,6 +55,11 @@ namespace TestCases.SS.Formula.Functions
         [TestCase("WORKDAY(A1,B1,\"invalid-date\")", "#VALUE!", TestName = "Workday_WithInvalidDateString_ReturnsValueError")]
         [TestCase("WORKDAY(A1,B1,D9)", "#N/A", TestName = "Workday_WithNAInHolidayCell_PropagatesNAError")]
         [TestCase("WORKDAY(A1,B1,D9:D9)", "#N/A", TestName = "Workday_WithNAInHolidayRange_PropagatesNAError")]
+        [TestCase("WORKDAY(,B1)", "#N/A", TestName = "Workday_WithOmittedStartDate_ReturnsNAError")]
+        [TestCase("WORKDAY(A1,)", "#N/A", TestName = "Workday_WithOmittedDays_ReturnsNAError")]
+        [TestCase("WORKDAY(TRUE,B1)", "#VALUE!", TestName = "Workday_WithBooleanStartDate_ReturnsValueError")]
+        [TestCase("WORKDAY(A1,TRUE)", "#VALUE!", TestName = "Workday_WithBooleanDays_ReturnsValueError")]
+        [TestCase("WORKDAY(A1,B1,TRUE)", "#VALUE!", TestName = "Workday_WithBooleanHoliday_ReturnsValueError")]
         public void TestWorkdayFormulaErrors(string formula, string expectedErrorString)
         {
             using HSSFWorkbook wb = CreateWorkdayWorkbook(out ISheet sheet);

@@ -100,5 +100,19 @@ namespace TestCases.SS.Formula.Atp
             Utils.AssertDouble(fe, cell, "WORKDAY.INTL(45292,1,)", 45293);
             Utils.AssertDouble(fe, cell, "WORKDAY.INTL(45297,-3,,{45293})", 45294);
         }
+
+        [Test]
+        public void TestOmittedAndBooleanArguments()
+        {
+            using HSSFWorkbook wb = new HSSFWorkbook();
+            ICell cell = wb.CreateSheet().CreateRow(0).CreateCell(0);
+            HSSFFormulaEvaluator fe = new HSSFFormulaEvaluator(wb);
+            Utils.AssertDouble(fe, cell, "WORKDAY.INTL(45292,1,1,)", 45293);
+            Utils.AssertError(fe, cell, "WORKDAY.INTL(,1)", FormulaError.NA);
+            Utils.AssertError(fe, cell, "WORKDAY.INTL(45292,)", FormulaError.NA);
+            Utils.AssertError(fe, cell, "WORKDAY.INTL(TRUE,1)", FormulaError.VALUE);
+            Utils.AssertError(fe, cell, "WORKDAY.INTL(45292,TRUE)", FormulaError.VALUE);
+            Utils.AssertError(fe, cell, "WORKDAY.INTL(45292,1,1,TRUE)", FormulaError.VALUE);
+        }
     }
 }
