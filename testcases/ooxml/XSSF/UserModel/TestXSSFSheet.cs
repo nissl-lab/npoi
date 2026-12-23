@@ -3248,6 +3248,33 @@ namespace TestCases.XSSF.UserModel
         }
 
         [Test]
+        public void TestSetColumnWidthAfterCloneSheet()
+        {
+            XSSFWorkbook wb = new XSSFWorkbook();
+            ISheet sheet = wb.CreateSheet("Sheet1");
+            sheet.SetColumnWidth(1, 2000);
+            sheet.SetColumnWidth(2, 2000);
+            sheet.SetColumnWidth(4, 3000);
+            sheet.SetColumnWidth(5, 3000);
+            sheet.SetColumnWidth(6, 3000);
+            wb.CloneSheet(0);
+
+            sheet.SetColumnWidth(2, 4000);
+            sheet.SetColumnWidth(5, 5000);
+
+            XSSFWorkbook wb2 = XSSFTestDataSamples.WriteOutAndReadBack(wb);
+            ISheet sheet2 = wb2.GetSheet("Sheet1");
+            ClassicAssert.AreEqual(2000, sheet2.GetColumnWidth(1));
+            ClassicAssert.AreEqual(4000, sheet2.GetColumnWidth(2));
+            ClassicAssert.AreEqual(3000, sheet2.GetColumnWidth(4));
+            ClassicAssert.AreEqual(5000, sheet2.GetColumnWidth(5));
+            ClassicAssert.AreEqual(3000, sheet2.GetColumnWidth(6));
+
+            wb2.Close();
+            wb.Close();
+        }
+
+        [Test]
         public void TestGetHeaderFooterProperties()
         {
             XSSFWorkbook wb = new XSSFWorkbook();
