@@ -1255,6 +1255,17 @@ namespace NPOI.XSSF.UserModel
                 RemoveRelation(GetRelationById(toDelete.Value.Key), true);
                 tables.Remove(toDelete.Value.Key);
                 toDelete.Value.Value.OnTableDelete();
+
+                CT_TableParts tblParts = worksheet.tableParts;
+                if(tblParts != null)
+                {
+                    tblParts.tablePart.RemoveAll(tblPart => tblPart.id == toDelete.Value.Key);
+                    // the count attribute is optional and CreateTable does not set it
+                    if(tblParts.count > 0)
+                    {
+                        tblParts.count = (uint) tblParts.tablePart.Count;
+                    }
+                }
             }
         }
 
