@@ -173,6 +173,14 @@ namespace NPOI.XSSF.UserModel
             InvalidateRichTextCache();
         }
 
+        private void RemoveInlineString()
+        {
+            if (_cell.IsSetIs())
+            {
+                _cell.unsetIs();
+            }
+        }
+
         /**
          * Returns the sheet this cell belongs to
          *
@@ -237,6 +245,7 @@ namespace NPOI.XSSF.UserModel
          */
         public ICell SetCellValue(bool value)
         {
+            RemoveInlineString();
             _cell.t = (ST_CellType.b);
             _cell.v = (value ? TRUE_AS_STRING : FALSE_AS_STRING);
             InvalidateAllCaches();
@@ -302,6 +311,7 @@ namespace NPOI.XSSF.UserModel
          */
         public ICell SetCellValue(double value)
         {
+            RemoveInlineString();
             if (Double.IsInfinity(value))
             {
                 // Excel does not support positive/negative infInities,
@@ -451,6 +461,7 @@ namespace NPOI.XSSF.UserModel
             {
                 throw new ArgumentException("The maximum length of cell contents (text) is 32,767 characters");
             }
+            RemoveInlineString();
             CellType cellType = CellType;
             switch (cellType)
             {
@@ -459,19 +470,11 @@ namespace NPOI.XSSF.UserModel
                     _cell.t= (ST_CellType.str);
                     break;
                 default:
-                    if (_cell.t == ST_CellType.inlineStr)
-                    {
-                        //set the 'pre-Evaluated result
-                        _cell.v = str.String;
-                    }
-                    else
-                    {
-                        _cell.t = ST_CellType.s;
-                        XSSFRichTextString rt = (XSSFRichTextString)str;
-                        rt.SetStylesTableReference(_stylesSource);
-                        int sRef = _sharedStringSource.AddSharedStringItem(rt);
-                        _cell.v=sRef.ToString();
-                    }
+                    _cell.t = ST_CellType.s;
+                    XSSFRichTextString rt = (XSSFRichTextString)str;
+                    rt.SetStylesTableReference(_stylesSource);
+                    int sRef = _sharedStringSource.AddSharedStringItem(rt);
+                    _cell.v = sRef.ToString();
                     break;
             }
 
@@ -1034,6 +1037,7 @@ namespace NPOI.XSSF.UserModel
         /// </param>
         public ICell SetCellErrorValue(FormulaError error)
         {
+            RemoveInlineString();
             _cell.t = ST_CellType.e;
             _cell.v = error.String;
             InvalidateAllCaches();

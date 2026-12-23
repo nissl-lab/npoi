@@ -750,6 +750,78 @@ namespace TestCases.XSSF.UserModel
                 wb.Close();
             }
         }
+
+        [Test]
+        public void TestOverwriteInlineStringWithNewValues()
+        {
+            using (XSSFWorkbook wb = (XSSFWorkbook)_testDataProvider.OpenSampleWorkbook("xlsx-jdbc.xlsx"))
+            {
+                XSSFSheet sheet = (XSSFSheet)wb.GetSheetAt(0);
+                XSSFRow row = (XSSFRow)sheet.GetRow(1);
+
+                XSSFCell stringCell = (XSSFCell)row.GetCell(0);
+                ClassicAssert.IsTrue(stringCell.GetCTCell().IsSetIs());
+                stringCell.SetCellValue("updated");
+                ClassicAssert.IsFalse(stringCell.GetCTCell().IsSetIs());
+                ClassicAssert.AreEqual(ST_CellType.s, stringCell.GetCTCell().t);
+                ClassicAssert.AreEqual("updated", stringCell.StringCellValue);
+
+                XSSFCell numericCell = (XSSFCell)row.GetCell(1);
+                ClassicAssert.IsTrue(numericCell.GetCTCell().IsSetIs());
+                numericCell.SetCellValue(123.5);
+                ClassicAssert.IsFalse(numericCell.GetCTCell().IsSetIs());
+                ClassicAssert.AreEqual(CellType.Numeric, numericCell.CellType);
+                ClassicAssert.AreEqual(123.5, numericCell.NumericCellValue);
+
+                XSSFCell boolCell = (XSSFCell)row.GetCell(2);
+                ClassicAssert.IsTrue(boolCell.GetCTCell().IsSetIs());
+                boolCell.SetCellValue(true);
+                ClassicAssert.IsFalse(boolCell.GetCTCell().IsSetIs());
+                ClassicAssert.AreEqual(CellType.Boolean, boolCell.CellType);
+                ClassicAssert.IsTrue(boolCell.BooleanCellValue);
+
+                XSSFCell dateCell = (XSSFCell)sheet.CreateRow(2).CreateCell(0);
+                dateCell.GetCTCell().t = ST_CellType.inlineStr;
+                CT_Rst dateIs = new CT_Rst();
+                dateIs.t = "old date text";
+                dateCell.GetCTCell().@is = dateIs;
+                DateTime date = new DateTime(2026, 5, 10);
+                dateCell.SetCellValue(date);
+                ClassicAssert.IsFalse(dateCell.GetCTCell().IsSetIs());
+                ClassicAssert.AreEqual(date, dateCell.DateCellValue);
+
+                XSSFCell errorCell = (XSSFCell)sheet.GetRow(2).CreateCell(1);
+                errorCell.GetCTCell().t = ST_CellType.inlineStr;
+                CT_Rst errorIs = new CT_Rst();
+                errorIs.t = "old error text";
+                errorCell.GetCTCell().@is = errorIs;
+                errorCell.SetCellErrorValue(FormulaError.DIV0);
+                ClassicAssert.IsFalse(errorCell.GetCTCell().IsSetIs());
+                ClassicAssert.AreEqual(FormulaError.DIV0.String, errorCell.ErrorCellString);
+
+                using (XSSFWorkbook roundTrip = XSSFTestDataSamples.WriteOutAndReadBack(wb))
+                {
+                    XSSFSheet rtSheet = (XSSFSheet)roundTrip.GetSheetAt(0);
+                    XSSFRow rtRow = (XSSFRow)rtSheet.GetRow(1);
+                    XSSFCell rtString = (XSSFCell)rtRow.GetCell(0);
+                    XSSFCell rtNumeric = (XSSFCell)rtRow.GetCell(1);
+                    XSSFCell rtBool = (XSSFCell)rtRow.GetCell(2);
+                    XSSFCell rtDate = (XSSFCell)rtSheet.GetRow(2).GetCell(0);
+                    XSSFCell rtError = (XSSFCell)rtSheet.GetRow(2).GetCell(1);
+
+                    ClassicAssert.IsFalse(rtString.GetCTCell().IsSetIs());
+                    ClassicAssert.AreEqual("updated", rtString.StringCellValue);
+                    ClassicAssert.IsFalse(rtNumeric.GetCTCell().IsSetIs());
+                    ClassicAssert.AreEqual(123.5, rtNumeric.NumericCellValue);
+                    ClassicAssert.IsFalse(rtBool.GetCTCell().IsSetIs());
+                    ClassicAssert.IsTrue(rtBool.BooleanCellValue);
+                    ClassicAssert.IsFalse(rtDate.GetCTCell().IsSetIs());
+                    ClassicAssert.AreEqual(date, rtDate.DateCellValue);
+                    ClassicAssert.IsFalse(rtError.GetCTCell().IsSetIs());
+                    ClassicAssert.AreEqual(FormulaError.DIV0.String, rtError.ErrorCellString);
+                }
+            }
+        }
     }
 
 }
