@@ -373,41 +373,11 @@ namespace NPOI.XSSF.UserModel
                         rt = new XSSFRichTextString("");
                         break;
                     case CellType.String:
-                        if (_cell.t == ST_CellType.inlineStr)
-                        {
-                            if (_cell.IsSetIs())
-                            {
-                                rt = new XSSFRichTextString(_cell.@is);
-                            }
-                            else if (_cell.IsSetV())
-                            {
-                                rt = new XSSFRichTextString(_cell.v);
-                            }
-                            else
-                            {
-                                rt = new XSSFRichTextString("");
-                            }
-                        }
-                        else if (_cell.t == ST_CellType.str)
-                        {
-                            rt = new XSSFRichTextString(_cell.IsSetV() ? _cell.v : "");
-                        }
-                        else
-                        {
-                            if (_cell.IsSetV())
-                            {
-                                int idx = Int32.Parse(_cell.v);
-                                rt = new XSSFRichTextString(_sharedStringSource.GetEntryAt(idx));
-                            }
-                            else
-                            {
-                                rt = new XSSFRichTextString("");
-                            }
-                        }
+                        rt = FindStringValue();
                         break;
                     case CellType.Formula:
                         CheckFormulaCachedValueType(CellType.String, GetBaseCellType(false));
-                        rt = new XSSFRichTextString(_cell.IsSetV() ? _cell.v : "");
+                        rt = FindStringValue();
                         break;
                     default:
                         throw TypeMismatch(CellType.String, cellType, false);
@@ -418,6 +388,28 @@ namespace NPOI.XSSF.UserModel
                 _cachedRichTextCellType = _cell.t;
                 return rt;
             }
+        }
+
+        private XSSFRichTextString FindStringValue()
+        {
+            if (_cell.t == ST_CellType.inlineStr)
+            {
+                if (_cell.IsSetIs())
+                {
+                    return new XSSFRichTextString(_cell.@is);
+                }
+                return new XSSFRichTextString(_cell.IsSetV() ? _cell.v : "");
+            }
+            if (_cell.t == ST_CellType.str)
+            {
+                return new XSSFRichTextString(_cell.IsSetV() ? _cell.v : "");
+            }
+            if (string.IsNullOrEmpty(_cell.v))
+            {
+                return new XSSFRichTextString("");
+            }
+            int idx = Int32.Parse(_cell.v);
+            return new XSSFRichTextString(_sharedStringSource.GetEntryAt(idx));
         }
 
         private static void CheckFormulaCachedValueType(CellType expectedTypeCode, CellType cachedValueType)
@@ -659,6 +651,7 @@ namespace NPOI.XSSF.UserModel
             }
 
             if (_cell.IsSetV()) _cell.unsetV();
+            if (_cell.IsSetIs()) _cell.unsetIs();
             InvalidateAllCaches();
             return this;
         }
