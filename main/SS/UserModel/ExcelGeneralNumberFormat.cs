@@ -61,7 +61,7 @@ namespace NPOI.SS.UserModel
             double value;
             if (Number.IsNumber(number))
             {
-                value = double.Parse(number.ToString());
+                value = ToDouble(number);
                 if (Double.IsInfinity(value) || Double.IsNaN(value))
                 {
                     return integerFormat.Format(number, toAppendTo, culture);
