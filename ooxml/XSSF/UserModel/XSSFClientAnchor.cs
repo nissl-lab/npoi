@@ -315,7 +315,7 @@ lblforbreak:
             // start with height - offset, then keep adding row heights until the next one Puts us over h
             long hPos = rh - cell.rowOff;
 
-            while (hPos < h)
+            while (hPos < h && r < SpreadsheetVersion.EXCEL2007.LastRowIndex)
             {
                 r++;
                 rh = Units.ToEMU(GetRowHeight(sheet, r));

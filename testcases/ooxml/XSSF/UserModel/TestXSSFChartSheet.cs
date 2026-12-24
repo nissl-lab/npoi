@@ -20,6 +20,7 @@ using NPOI.SS.Util;
 using NPOI.XSSF;
 using NPOI.XSSF.UserModel;
 using NUnit.Framework;using NUnit.Framework.Legacy;
+using System.Collections.Generic;
 
 namespace TestCases.XSSF.UserModel
 {
@@ -80,6 +81,25 @@ namespace TestCases.XSSF.UserModel
 
             XSSFChart chart = (cs.CreateDrawingPatriarch() as XSSFDrawing).GetCharts()[0];
             ClassicAssert.IsNull(chart.GetTitle());
+        }
+
+        [Test]
+        public void TestChartIsKeptWhenSaved()
+        {
+            using XSSFWorkbook wb1 = XSSFTestDataSamples.OpenSampleWorkbook("chart_sheet.xlsx");
+            using XSSFWorkbook wb2 = XSSFTestDataSamples.WriteOutAndReadBack(wb1);
+            XSSFDrawing drawing = ((XSSFChartSheet)wb2.GetSheetAt(2)).GetDrawingPatriarch();
+
+            ClassicAssert.AreEqual(1, drawing.GetCTDrawing().SizeOfAbsoluteAnchorArray());
+            List<XSSFShape> shapes = drawing.GetShapes();
+            ClassicAssert.AreEqual(1, shapes.Count);
+
+            XSSFGraphicFrame frame = (XSSFGraphicFrame)shapes[0];
+            ClassicAssert.AreEqual(XSSFRelation.NS_CHART, frame.GetCTGraphicalObjectFrame().graphic.graphicData.uri);
+            ClassicAssert.AreEqual(34018, frame.Anchor.Position.x);
+            ClassicAssert.AreEqual(34018, frame.Anchor.Position.y);
+            ClassicAssert.AreEqual(8697232, frame.Anchor.Size.cx);
+            ClassicAssert.AreEqual(6281964, frame.Anchor.Size.cy);
         }
     }
 }

@@ -19,11 +19,13 @@ using NUnit.Framework;using NUnit.Framework.Legacy;
 using System;
 using System.IO;
 using NPOI.OpenXml4Net.OPC;
+using NPOI.SS;
 using NPOI.SS.UserModel;
 using NPOI.OpenXmlFormats.Dml;
 using NPOI.Util;
 using NPOI.OpenXmlFormats.Dml.Spreadsheet;
 using System.Text;
+using System.Threading.Tasks;
 using System.Xml;
 using NPOI.XSSF;
 using NPOI.XSSF.UserModel;
@@ -331,6 +333,104 @@ namespace TestCases.XSSF.UserModel
 
             checkRewrite(wb2);
             wb2.Close();
+        }
+
+        [Test]
+        public void TestAbsoluteAnchor()
+        {
+            using XSSFWorkbook wb1 = XSSFTestDataSamples.OpenSampleWorkbook("absolute-anchor-over-empty-sheet.xlsx");
+            using XSSFWorkbook wb2 = XSSFTestDataSamples.WriteOutAndReadBack(wb1);
+
+            foreach(XSSFWorkbook wb in new[] { wb1, wb2 })
+            {
+                XSSFDrawing drawing = wb.GetSheetAt(0).DrawingPatriarch as XSSFDrawing;
+                List<XSSFShape> shapes = drawing.GetShapes();
+                ClassicAssert.AreEqual(1, shapes.Count);
+
+                IClientAnchor anchor = (IClientAnchor)shapes[0].GetAnchor();
+                ClassicAssert.AreEqual(3, anchor.Col1);
+                ClassicAssert.AreEqual(38, anchor.Row1);
+                ClassicAssert.AreEqual(18, anchor.Col2);
+                ClassicAssert.AreEqual(80, anchor.Row2);
+            }
+        }
+
+        [Test]
+        public void TestAbsoluteAnchorOverRowsWithoutHeight()
+        {
+            using XSSFWorkbook wb = XSSFTestDataSamples.OpenSampleWorkbook("absolute-anchor-over-empty-sheet.xlsx");
+            XSSFSheet sheet = (XSSFSheet)wb.GetSheetAt(0);
+            sheet.DefaultRowHeightInPoints = 0;
+            IClientAnchor anchor = (IClientAnchor)sheet.GetDrawingPatriarch().GetShapes()[0].GetAnchor();
+
+            Task<int> row2 = Task.Run(() => anchor.Row2);
+            ClassicAssert.IsTrue(row2.Wait(TimeSpan.FromSeconds(30)), "The search for the last row did not end");
+            ClassicAssert.AreEqual(SpreadsheetVersion.EXCEL2007.LastRowIndex, row2.Result);
+        }
+
+        [Test]
+        public void TestGroupInAbsoluteAnchor()
+        {
+            using XSSFWorkbook wb1 = new XSSFWorkbook();
+            XSSFDrawing drawing = wb1.CreateSheet().CreateDrawingPatriarch() as XSSFDrawing;
+            XSSFShapeGroup group = drawing.CreateGroup(new XSSFClientAnchor(0, 0, 0, 0, 1, 1, 10, 10));
+            group.CreateSimpleShape(new XSSFChildAnchor(0, 0, 100, 100));
+
+            List<IEG_Anchor> anchors = drawing.GetCTDrawing().CellAnchors;
+            anchors.Clear();
+            anchors.Add(new CT_AbsoluteCellAnchor
+            {
+                pos = new CT_Point2D { x = 1000000, y = 500000 },
+                ext = new CT_PositiveSize2D { cx = 3000000, cy = 2000000 },
+                groupShape = group.GetCTGroupShape()
+            });
+
+            using XSSFWorkbook wb2 = XSSFTestDataSamples.WriteOutAndReadBack(wb1);
+            drawing = wb2.GetSheetAt(0).DrawingPatriarch as XSSFDrawing;
+            ClassicAssert.AreEqual(1, drawing.GetCTDrawing().SizeOfAbsoluteAnchorArray());
+            XSSFShapeGroup groupBack = (XSSFShapeGroup)drawing.GetShapes()[0];
+            XSSFShape shape = drawing.GetShapes(groupBack)[0];
+
+            foreach(XSSFShape s in new[] { groupBack, shape })
+            {
+                XSSFClientAnchor anchor = (XSSFClientAnchor)s.GetAnchor();
+                ClassicAssert.AreEqual(1000000, anchor.Position.x);
+                ClassicAssert.AreEqual(500000, anchor.Position.y);
+                ClassicAssert.AreEqual(3000000, anchor.Size.cx);
+                ClassicAssert.AreEqual(2000000, anchor.Size.cy);
+            }
+        }
+
+        [Test]
+        public void TestAlternateContentWithAbsoluteAnchor()
+        {
+            const string shape = "<xdr:sp><xdr:nvSpPr><xdr:cNvPr id=\"2\" name=\"Shape 1\"/><xdr:cNvSpPr/></xdr:nvSpPr><xdr:spPr/></xdr:sp>";
+            const string position = "<xdr:pos x=\"1\" y=\"2\"/><xdr:ext cx=\"3\" cy=\"4\"/>";
+            const string choice = "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\">" +
+                "<mc:Choice xmlns:a14=\"http://schemas.microsoft.com/office/drawing/2010/main\" Requires=\"a14\">{0}</mc:Choice></mc:AlternateContent>";
+            string inside = "<xdr:absoluteAnchor>" + position + string.Format(choice, shape) + "<xdr:clientData/></xdr:absoluteAnchor>";
+            string outside = string.Format(choice, "<xdr:absoluteAnchor>" + position + shape + "<xdr:clientData/></xdr:absoluteAnchor>");
+
+            foreach(string content in new[] { inside, outside })
+            {
+                XmlDocument xml = SaveDrawing("<xdr:wsDr xmlns:xdr=\"http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing\">" + content + "</xdr:wsDr>");
+                XmlNode anchor = xml.SelectSingleNode("//xdr:absoluteAnchor", POIXMLDocumentPart.NamespaceManager);
+
+                ClassicAssert.AreEqual("1", anchor.SelectSingleNode("xdr:pos/@x", POIXMLDocumentPart.NamespaceManager).Value);
+                ClassicAssert.AreEqual("4", anchor.SelectSingleNode("xdr:ext/@cy", POIXMLDocumentPart.NamespaceManager).Value);
+                ClassicAssert.AreEqual(1, anchor.SelectNodes(".//xdr:sp", POIXMLDocumentPart.NamespaceManager).Count);
+            }
+        }
+
+        private static XmlDocument SaveDrawing(string content)
+        {
+            XmlDocument xml = new XmlDocument();
+            xml.LoadXml(content);
+            using MemoryStream stream = new MemoryStream();
+            CT_Drawing.Parse(xml, POIXMLDocumentPart.NamespaceManager).Save(stream);
+            XmlDocument saved = new XmlDocument();
+            saved.LoadXml(Encoding.UTF8.GetString(stream.ToArray()));
+            return saved;
         }
 
         /**
