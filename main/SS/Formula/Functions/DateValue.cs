@@ -55,7 +55,7 @@ namespace NPOI.SS.Formula.Functions
                 OperandResolver.GetSingleValue(dateTextArg, srcRowIndex, srcColumnIndex));
                 if (string.IsNullOrEmpty(dateText))
                 {
-                    return BlankEval.instance;
+                    return ErrorEval.VALUE_INVALID;
                 }
                 foreach (Format format in Format.Values())
                 {
