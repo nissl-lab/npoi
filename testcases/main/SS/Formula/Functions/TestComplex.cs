@@ -58,12 +58,43 @@ namespace TestCases.SS.Formula.Functions
 
             ConfirmValue("Complex number with 0 and 1 as the real and imaginary coefficients (i)", "0", "1", "", "i");
             ConfirmValue("Complex number with 1 and 0 as the real and imaginary coefficients (1)", "1", "0", "", "1");
+            ConfirmValue("Complex number with 0 and -1 as the real and imaginary coefficients (-i)", "0", "-1", "", "-i");
+            ConfirmValue("Complex number with 3 and -1 as the real and imaginary coefficients (3-i)", "3", "-1", "", "3-i");
+            ConfirmValue("Complex number with 0 and 0 as the real and imaginary coefficients (0)", "0", "0", "", "0");
 
             ConfirmValue("Complex number with 2 and 3 as the real and imaginary coefficients (2 + 3i)", "2", "3", "", "2+3i");
             ConfirmValue("Complex number with -2 and -3 as the real and imaginary coefficients (-2-3i)", "-2", "-3", "", "-2-3i");
 
             ConfirmValue("Complex number with -2 and -3 as the real and imaginary coefficients (-0.5-3.2i)", "-0.5", "-3.2", "", "-0.5-3.2i");
         }
+
+        /**
+         * IMAGINARY and IMREAL must read back what COMPLEX produces, including a number without
+         * a real part such as "-i" or "3i", whose coefficient the regex captures as the real part
+         */
+        [Test]
+        public void TestImaginaryAndImRealOfComplex()
+        {
+            double[][] parts = {
+                new double[] { 3, 4 }, new double[] { 3, -1 }, new double[] { -2, -3 }, new double[] { -0.5, -3.2 },
+                new double[] { 1, 0 }, new double[] { 0, 0 }, new double[] { 0, 1 }, new double[] { 0, -1 },
+                new double[] { 0, 3 }, new double[] { 0, -3 }, new double[] { 0, 2.5 }, new double[] { 0, -0.5 }
+            };
+            var culture = System.Globalization.CultureInfo.InvariantCulture;
+            foreach (double[] part in parts)
+            {
+                foreach (String suffix in new String[] { "i", "j" })
+                {
+                    ValueEval complex = invokeValue(part[0].ToString(culture), part[1].ToString(culture), suffix);
+                    String text = ((StringEval)complex).StringValue;
+                    ValueEval real = new ImReal().Evaluate(-1, -1, complex);
+                    ValueEval imaginary = new Imaginary().Evaluate(-1, -1, complex);
+                    ClassicAssert.AreEqual(part[0], double.Parse(((StringEval)real).StringValue, culture), 0, "IMREAL(\"" + text + "\")");
+                    ClassicAssert.AreEqual(part[1], double.Parse(((StringEval)imaginary).StringValue, culture), 0, "IMAGINARY(\"" + text + "\")");
+                }
+            }
+        }
+
         [Test]
         public void TestErrors()
         {
