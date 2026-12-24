@@ -653,10 +653,10 @@ namespace NPOI.XWPF.UserModel
         {
             if(o is CT_Text ctText)
             {
-                // Field Codes (w:instrText, defined in spec sec. 17.16.23)
+                // Field Codes (w:instrText and w:delInstrText, defined in spec sec. 17.16.23)
                 //  come up as instances of CTText, but we don't want them
                 //  in the normal text output
-                if(!(itemType == RunItemsChoiceType.instrText))
+                if(itemType != RunItemsChoiceType.instrText && itemType != RunItemsChoiceType.delInstrText)
                 {
                     text.Append(ctText.Value);
                 }
@@ -710,6 +710,11 @@ namespace NPOI.XWPF.UserModel
                 if(itemType == RunItemsChoiceType.cr)
                 {
                     text.Append("\n");
+                }
+                if(itemType == RunItemsChoiceType.noBreakHyphen)
+                {
+                    // U+2011 NON-BREAKING HYPHEN
+                    text.Append('\u2011');
                 }
             }
             if(o is CT_FtnEdnRef ftn)

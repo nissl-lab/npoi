@@ -759,5 +759,20 @@ namespace TestCases.XWPF.UserModel
             XWPFRun run3 = p.CreateRun();
             ClassicAssert.AreEqual(0, run3.GetEmbeddedCharts().Count);
         }
+
+        [Test]
+        public void TestTextSkipsDeletedFieldCodesAndKeepsNoBreakHyphen()
+        {
+            CT_R ctRun = new CT_R();
+            ctRun.AddNewT().Value = "TEST STRING 1";
+            ctRun.AddNewInstrText().Value = "InstrText";
+            ctRun.AddNewNoBreakHyphen();
+            ctRun.AddNewDelInstrText().Value = "DelInstrText";
+            ctRun.AddNewT().Value = "1";
+
+            XWPFRun run = new XWPFRun(ctRun, p);
+
+            ClassicAssert.AreEqual("TEST STRING 1\u20111", run.Text);
+        }
     }
 }
