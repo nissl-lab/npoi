@@ -213,6 +213,35 @@ namespace TestCases.XSSF.Streaming
         }
 
         [Test]
+        public void RejectRowAlreadyFlushedByWindow()
+        {
+            using SXSSFWorkbook workbook = new SXSSFWorkbook(1);
+            SXSSFSheet sheet = (SXSSFSheet)workbook.CreateSheet();
+            sheet.CreateRow(3);
+            sheet.CreateRow(5);
+
+            Assert.Throws<ArgumentException>(() => sheet.CreateRow(3));
+            Assert.That(sheet.PhysicalNumberOfRows, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void RemoveAppendedRowFromTemplate()
+        {
+            using XSSFWorkbook template = new XSSFWorkbook();
+            ISheet templateSheet = template.CreateSheet();
+            templateSheet.CreateRow(1);
+            templateSheet.CreateRow(2);
+
+            using SXSSFWorkbook workbook = new SXSSFWorkbook(template, 1);
+            SXSSFSheet sheet = (SXSSFSheet)workbook.GetSheetAt(0);
+            IRow appended = sheet.CreateRow(3);
+            sheet.RemoveRow(appended);
+
+            Assert.That(sheet.LastRowNum, Is.EqualTo(2));
+            Assert.That(sheet.PhysicalNumberOfRows, Is.EqualTo(2));
+        }
+
+        [Test]
         public void AppendToEmptyTemplate()
         {
             XSSFWorkbook template = new XSSFWorkbook();

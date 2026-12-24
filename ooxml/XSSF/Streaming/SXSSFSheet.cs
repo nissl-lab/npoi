@@ -703,11 +703,11 @@ namespace NPOI.XSSF.Streaming
             }
 
             // attempt to overwrite a row that is already flushed to disk
-            if (rownum <= _writer.NumberLastFlushedRow)
+            if (rownum <= LastFlushedRowNumber)
             {
                 throw new ArgumentException(
                         "Attempting to write a row[" + rownum + "] " +
-                        "in the range [0," + _writer.NumberLastFlushedRow + "] that is already written to disk.");
+                        "in the range [0," + LastFlushedRowNumber + "] that is already written to disk.");
             }
 
             // attempt to overwrite a existing row in the input template
