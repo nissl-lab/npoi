@@ -30,6 +30,7 @@ namespace TestCases.XWPF.UserModel
     using System.IO;
     using System.Linq;
     using System.Text;
+    using System.Xml;
     using TestCases;
 
     [TestFixture]
@@ -617,6 +618,25 @@ namespace TestCases.XWPF.UserModel
             PackagePartName main = PackagingUriHelper.CreatePartName("/word/document.xml");
             ClassicAssert.AreEqual(XWPFRelation.DOCUMENT.ContentType, back.GetPart(main).ContentType);
             ClassicAssert.AreEqual(XWPFRelation.DOCUMENT.ContentType, back.GetPart(chunk).ContentType);
+        }
+
+        [Test]
+        public void TestCompatSettingsAreKeptWhenSaved()
+        {
+            using XWPFDocument doc1 = XWPFTestDataSamples.OpenSampleDocument("WordReplaceCRLF.docx");
+            string compatSettings = GetCompatXml(doc1);
+            StringAssert.Contains("w:name=\"compatibilityMode\" w:uri=\"http://schemas.microsoft.com/office/word\" w:val=\"15\"", compatSettings);
+
+            using XWPFDocument doc2 = XWPFTestDataSamples.WriteOutAndReadBack(doc1);
+            StringAssert.EndsWith(compatSettings, GetCompatXml(doc2));
+        }
+
+        private static string GetCompatXml(XWPFDocument doc)
+        {
+            using Stream stream = doc.Package.GetPartsByContentType(XWPFRelation.SETTINGS.ContentType)[0].GetInputStream();
+            XmlDocument xml = new XmlDocument();
+            xml.Load(stream);
+            return xml.GetElementsByTagName("w:compat")[0].InnerXml;
         }
     }
 }

@@ -4888,6 +4888,8 @@ namespace NPOI.OpenXmlFormats.Wordprocessing
         private CT_OnOff useAnsiKerningPairsField;
 
         private CT_OnOff cachedColBalanceField;
+
+        private List<CT_CompatSetting> compatSettingField = new List<CT_CompatSetting>();
         public static CT_Compat Parse(XmlNode node, XmlNamespaceManager namespaceManager)
         {
             if (node == null)
@@ -5025,6 +5027,8 @@ namespace NPOI.OpenXmlFormats.Wordprocessing
                     ctObj.useAnsiKerningPairs = CT_OnOff.Parse(childNode, namespaceManager);
                 else if (childNode.LocalName == "cachedColBalance")
                     ctObj.cachedColBalance = CT_OnOff.Parse(childNode, namespaceManager);
+                else if (childNode.LocalName == "compatSetting")
+                    ctObj.compatSetting.Add(CT_CompatSetting.Parse(childNode, namespaceManager));
             }
             return ctObj;
         }
@@ -5165,6 +5169,13 @@ namespace NPOI.OpenXmlFormats.Wordprocessing
                 this.useAnsiKerningPairs.Write(sw, "useAnsiKerningPairs");
             if (this.cachedColBalance != null)
                 this.cachedColBalance.Write(sw, "cachedColBalance");
+            if (this.compatSetting != null)
+            {
+                foreach (CT_CompatSetting x in this.compatSetting)
+                {
+                    x.Write(sw, "compatSetting");
+                }
+            }
             sw.WriteEndW(nodeName);
         }
 
@@ -6079,6 +6090,96 @@ namespace NPOI.OpenXmlFormats.Wordprocessing
             set
             {
                 this.cachedColBalanceField = value;
+            }
+        }
+
+        [XmlElement("compatSetting", Order = 65)]
+        public List<CT_CompatSetting> compatSetting
+        {
+            get
+            {
+                return this.compatSettingField;
+            }
+            set
+            {
+                this.compatSettingField = value;
+            }
+        }
+    }
+
+
+    [Serializable]
+
+    [XmlType(Namespace = "http://schemas.openxmlformats.org/wordprocessingml/2006/main")]
+    [XmlRoot(Namespace = "http://schemas.openxmlformats.org/wordprocessingml/2006/main", IsNullable = true)]
+    public class CT_CompatSetting
+    {
+
+        private string nameField;
+
+        private string uriField;
+
+        private string valField;
+        public static CT_CompatSetting Parse(XmlNode node, XmlNamespaceManager namespaceManager)
+        {
+            if (node == null)
+                return null;
+            CT_CompatSetting ctObj = new CT_CompatSetting();
+
+            ctObj.name = XmlHelper.ReadString(node.Attributes["w:name"]);
+            ctObj.uri = XmlHelper.ReadString(node.Attributes["w:uri"]);
+            ctObj.val = XmlHelper.ReadString(node.Attributes["w:val"]);
+
+            return ctObj;
+        }
+
+
+
+        internal void Write(StreamWriter sw, string nodeName)
+        {
+            sw.WriteStartW(nodeName);
+            XmlHelper.WriteAttribute(sw, "w:name", this.name);
+            XmlHelper.WriteAttribute(sw, "w:uri", this.uri);
+            XmlHelper.WriteAttribute(sw, "w:val", this.val);
+            sw.Write("/>");
+        }
+
+        [XmlAttribute(Form = System.Xml.Schema.XmlSchemaForm.Qualified)]
+        public string name
+        {
+            get
+            {
+                return this.nameField;
+            }
+            set
+            {
+                this.nameField = value;
+            }
+        }
+
+        [XmlAttribute(Form = System.Xml.Schema.XmlSchemaForm.Qualified)]
+        public string uri
+        {
+            get
+            {
+                return this.uriField;
+            }
+            set
+            {
+                this.uriField = value;
+            }
+        }
+
+        [XmlAttribute(Form = System.Xml.Schema.XmlSchemaForm.Qualified)]
+        public string val
+        {
+            get
+            {
+                return this.valField;
+            }
+            set
+            {
+                this.valField = value;
             }
         }
     }
