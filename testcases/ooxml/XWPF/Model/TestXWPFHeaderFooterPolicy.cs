@@ -17,9 +17,11 @@
 
 namespace TestCases.XWPF.Model
 {
+    using NPOI.Util;
     using NPOI.XWPF.Model;
     using NPOI.XWPF.UserModel;
     using NUnit.Framework;using NUnit.Framework.Legacy;
+    using System.Globalization;
 
     /**
      * Tests for XWPF Header Footer Stuff
@@ -33,9 +35,12 @@ namespace TestCases.XWPF.Model
         private XWPFDocument footer;
         private XWPFDocument oddEven;
         private XWPFDocument diffFirst;
+        private CultureInfo userLocale;
         [SetUp]
         public void SetUp()
         {
+            userLocale = LocaleUtil.GetUserLocale();
+            LocaleUtil.SetUserLocale(CultureInfo.GetCultureInfo("en-US"));
 
             noHeader = XWPFTestDataSamples.OpenSampleDocument("NoHeadFoot.docx");
             header = XWPFTestDataSamples.OpenSampleDocument("ThreeColHead.docx");
@@ -43,6 +48,12 @@ namespace TestCases.XWPF.Model
             footer = XWPFTestDataSamples.OpenSampleDocument("FancyFoot.docx");
             oddEven = XWPFTestDataSamples.OpenSampleDocument("PageSpecificHeadFoot.docx");
             diffFirst = XWPFTestDataSamples.OpenSampleDocument("DiffFirstPageHeadFoot.docx");
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            LocaleUtil.SetUserLocale(userLocale);
         }
 
         [Test]
