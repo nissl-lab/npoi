@@ -721,6 +721,9 @@ namespace NPOI.SS.UserModel
                 {
                     fs = fs.Substring(0, separatorIndex);
                 }
+                // Delete any string literals: a letter in quoted text is not a date letter
+                fs = Regex.Replace(fs, @"""[^""\\]*(?:\\.[^""\\]*)*""", "");
+
                 // Ensure it has some date letters in it
                 // (Avoids false positives on the rest of pattern 3)
                 if (!date_ptrn3a.IsMatch(fs))
@@ -732,9 +735,6 @@ namespace NPOI.SS.UserModel
                 // If we get here, check it's only made up, in any case, of:
                 //  y m d h s - \ / , . : [ ] T
                 // optionally followed by AM/PM
-
-                // Delete any string literals.
-                fs = Regex.Replace(fs, @"""[^""\\]*(?:\\.[^""\\]*)*""", "");
 
                 //if (Regex.IsMatch(fs, @"^[\[\]yYmMdDhHsS\-/,. :\""\\]+0*[ampAMP/]*$"))
                 //{

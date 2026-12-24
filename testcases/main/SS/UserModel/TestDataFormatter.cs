@@ -969,5 +969,15 @@ namespace TestCases.SS.UserModel
             ClassicAssert.AreEqual("1.234,33 " + euro, df.FormatRawCellContents(1234.33, 178, formatString));
 
         }
+
+        [Test]
+        public void TestQuotedTextWithDateLettersBeforeNumber()
+        {
+            DataFormatter formatter = new DataFormatter(CultureInfo.GetCultureInfo("en-US"));
+            ClassicAssert.AreEqual("USD 4711", formatter.FormatRawCellContents(4711, 200, "\"USD\" 0"));
+            ClassicAssert.AreEqual("USD -4711", formatter.FormatRawCellContents(-4711, 200, "\"USD\" 0;\"USD\" -0"));
+            ClassicAssert.AreEqual("Days 4711", formatter.FormatRawCellContents(4711, 200, "[Red]\"Days\" 0"));
+            ClassicAssert.AreEqual("s4711.000", formatter.FormatRawCellContents(4711, 200, "\"s\".000"));
+        }
     }
 }
