@@ -19,6 +19,8 @@ namespace TestCases.SS.Formula
 {
     using System;
 
+    using NPOI.OpenXmlFormats.Spreadsheet;
+    using NPOI.SS;
     using NPOI.SS.UserModel;
     using NPOI.SS.Util;
     using NPOI.XSSF;
@@ -164,6 +166,109 @@ namespace TestCases.SS.Formula
             {
                 wb.Close();
             }
+        }
+
+        // Sheet "Data" with table "Sales" at B3:D7: a header row, three data rows and a totals row.
+        // Column "Share" is calculated.
+        private static XSSFWorkbook CreateWorkbookWithTotalsRow(string shareFormula)
+        {
+            XSSFWorkbook wb = new XSSFWorkbook();
+            XSSFSheet sheet = (XSSFSheet)wb.CreateSheet("Data");
+            string[] headers = { "Item", "Amount", "Share" };
+            for (int r = 2; r <= 6; r++)
+            {
+                IRow row = sheet.CreateRow(r);
+                for (int c = 0; c < headers.Length; c++)
+                {
+                    row.CreateCell(c + 1).SetCellValue(r == 2 ? headers[c] : "");
+                }
+            }
+
+            XSSFTable table = sheet.CreateTable();
+            table.Name = "Sales";
+            table.DisplayName = "Sales";
+            CT_Table ctTable = table.GetCTTable();
+            ctTable.@ref = "B3:D7";
+            ctTable.totalsRowCount = 1;
+            ctTable.AddNewTableColumns();
+            for (int c = 0; c < headers.Length; c++)
+            {
+                CT_TableColumn column = ctTable.tableColumns.AddNewTableColumn();
+                column.id = (uint)(c + 1);
+                column.name = headers[c];
+            }
+            ctTable.tableColumns.count = (uint)headers.Length;
+            ctTable.tableColumns.tableColumn[2].calculatedColumnFormula = new CT_TableFormula { Value = shareFormula };
+            table.UpdateReferences();
+
+            for (int r = 3; r <= 5; r++)
+            {
+                sheet.GetRow(r).GetCell(2).SetCellValue(r * 10);
+                sheet.GetRow(r).GetCell(3).SetCellFormula(shareFormula);
+            }
+            sheet.GetRow(6).GetCell(2).SetCellFormula("SUBTOTAL(109,Sales[Amount])");
+            return wb;
+        }
+
+        [Test]
+        public void TestShiftRowsKeepsCalculatedColumnFormula()
+        {
+            const string formula = "Sales[[#Totals],[Amount]]";
+            using XSSFWorkbook wb = CreateWorkbookWithTotalsRow(formula);
+            XSSFSheet sheet = (XSSFSheet)wb.GetSheet("Data");
+            XSSFTable table = sheet.GetTables()[0];
+
+            // make room for another data row, then grow the table to include it
+            sheet.ShiftRows(6, 6, 1);
+            table.CellReferences = new AreaReference("B3:D8", SpreadsheetVersion.EXCEL2007);
+            sheet.CreateRow(6).CreateCell(2).SetCellValue(60);
+
+            for (int r = 3; r <= 5; r++)
+            {
+                ClassicAssert.AreEqual(formula, sheet.GetRow(r).GetCell(3).CellFormula);
+            }
+            ClassicAssert.AreEqual("SUBTOTAL(109,Sales[Amount])", sheet.GetRow(7).GetCell(2).CellFormula);
+            Confirm(new XSSFFormulaEvaluator(wb), sheet.GetRow(4).GetCell(3), 30 + 40 + 50 + 60);
+        }
+
+        [Test]
+        public void TestShiftRowsMovesOnlyCellReferencesNextToStructuredReferences()
+        {
+            using XSSFWorkbook wb = CreateWorkbookWithTotalsRow("Sales[[#Totals],[Amount]]*$C$7");
+            ISheet sheet = wb.GetSheet("Data");
+            ICell other = wb.CreateSheet("Other").CreateRow(0).CreateCell(0);
+            other.SetCellFormula("SUM(Sales[[Amount]:[Share]],Data!C7)+Data!C4");
+
+            sheet.ShiftRows(6, 6, 1);
+
+            ClassicAssert.AreEqual("Sales[[#Totals],[Amount]]*$C$8", sheet.GetRow(3).GetCell(3).CellFormula);
+            ClassicAssert.AreEqual("SUM(Sales[[Amount]:[Share]],Data!C8)+Data!C4", other.CellFormula);
+        }
+
+        [Test]
+        public void TestShiftColumnsKeepsStructuredReferences()
+        {
+            using XSSFWorkbook wb = CreateWorkbookWithTotalsRow("Sales[[#Totals],[Amount]]");
+            XSSFSheet sheet = (XSSFSheet)wb.GetSheet("Data");
+            ICell other = wb.CreateSheet("Other").CreateRow(0).CreateCell(0);
+            other.SetCellFormula("SUM(Sales[Share])+Data!D4");
+
+            sheet.ShiftColumns(3, 3, 1);
+
+            ClassicAssert.AreEqual("Sales[[#Totals],[Amount]]", sheet.GetRow(3).GetCell(4).CellFormula);
+            ClassicAssert.AreEqual("SUM(Sales[Share])+Data!E4", other.CellFormula);
+        }
+
+        [Test]
+        public void TestRenameSheetKeepsStructuredReferences()
+        {
+            using XSSFWorkbook wb = CreateWorkbookWithTotalsRow("Sales[[#Totals],[Amount]]");
+            ICell other = wb.CreateSheet("Other").CreateRow(0).CreateCell(0);
+            other.SetCellFormula("SUM(Sales[Amount])+Data!C4");
+
+            wb.SetSheetName(0, "Renamed");
+
+            ClassicAssert.AreEqual("SUM(Sales[Amount])+Renamed!C4", other.CellFormula);
         }
 
         private static void Confirm(IFormulaEvaluator fe, ICell cell, double expectedResult)

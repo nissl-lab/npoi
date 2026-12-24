@@ -94,6 +94,12 @@ namespace NPOI.SS.Formula
                     throw new Exception("Unexpected tAttr: " + attrPtg.ToString());
                 }
 
+                if (ptg is Area3DPxg { StructuredReference: not null } area)
+                {
+                    stack.Push(area.StructuredReference);
+                    continue;
+                }
+
                 if (ptg is WorkbookDependentFormula optg)
                 {
                     stack.Push(optg.ToFormulaString(book));
