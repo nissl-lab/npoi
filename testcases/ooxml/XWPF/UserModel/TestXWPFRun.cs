@@ -25,6 +25,8 @@ using NPOI.XWPF.UserModel;
 using NUnit.Framework.Legacy;
 using System.Collections.Generic;
 using System.IO;
+using System.Xml;
+using NPOI;
 
 namespace TestCases.XWPF.UserModel
 {
@@ -758,6 +760,48 @@ namespace TestCases.XWPF.UserModel
 
             XWPFRun run3 = p.CreateRun();
             ClassicAssert.AreEqual(0, run3.GetEmbeddedCharts().Count);
+        }
+
+        [Test]
+        public void TestExplicitOnOffValuesSurviveRoundTrip()
+        {
+            XmlDocument xml = new XmlDocument();
+            xml.LoadXml("<w:rPr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">"
+                + "<w:b w:val=\"false\"/><w:i w:val=\"0\"/><w:caps/></w:rPr>");
+            XWPFRun run = p.CreateRun();
+            run.SetText("text");
+            run.GetCTR().rPr = CT_RPr.Parse(xml.DocumentElement, POIXMLDocumentPart.NamespaceManager);
+            AssertOnlyCapsIsOn(run);
+
+            using XWPFDocument reopened = XWPFTestDataSamples.WriteOutAndReadBack(doc);
+            AssertOnlyCapsIsOn(reopened.Paragraphs[0].Runs[0]);
+        }
+
+        private static void AssertOnlyCapsIsOn(XWPFRun run)
+        {
+            CT_RPr properties = run.GetCTR().rPr;
+            ClassicAssert.IsTrue(properties.IsSetB());
+            ClassicAssert.IsTrue(properties.IsSetI());
+            ClassicAssert.IsFalse(run.IsBold);
+            ClassicAssert.IsFalse(run.IsItalic);
+            ClassicAssert.IsTrue(run.IsCapitalized);
+        }
+
+        [Test]
+        public void TestReplaceTextKeepsStoredCaseOfCapsRun()
+        {
+            XWPFRun run = p.CreateRun();
+            run.SetText("Hello old World");
+            run.IsCapitalized = true;
+
+            ClassicAssert.AreEqual("HELLO OLD WORLD", run.ToString());
+            ClassicAssert.AreEqual("Hello old World", run.Text);
+
+            run.ReplaceText("old", "new");
+            ClassicAssert.AreEqual("Hello new World", run.GetText(0));
+
+            doc.FindAndReplaceText("new", "Big");
+            ClassicAssert.AreEqual("Hello Big World", run.GetText(0));
         }
     }
 }
