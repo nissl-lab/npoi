@@ -123,7 +123,7 @@ namespace NPOI.OpenXml4Net.OPC.Internal
         public void AddContentType(PackagePartName partName, String contentType)
         {
             bool defaultCTExists = false;
-            String extension = partName.Extension.ToLower();
+            String extension = partName.Extension.ToLowerInvariant();
             if ((extension.Length == 0)
                     || (this.defaultContentType.ContainsKey(extension) && !(defaultCTExists = this.defaultContentType
                             .ContainsValue(contentType))))
@@ -164,7 +164,7 @@ namespace NPOI.OpenXml4Net.OPC.Internal
         {
             // Remark : Originally the latest parameter was :
             // contentType.toLowerCase(). Change due to a request ID 1996748.
-            defaultContentType.Add(extension.ToLower(), contentType);
+            defaultContentType.Add(extension.ToLowerInvariant(), contentType);
         }
 
         /**
@@ -320,7 +320,7 @@ namespace NPOI.OpenXml4Net.OPC.Internal
                     && this.overrideContentType.TryGetValue(partName, out string type))
                 return type;
 
-            String extension = partName.Extension.ToLower();
+            String extension = partName.Extension.ToLowerInvariant();
             if (this.defaultContentType.TryGetValue(extension, out string contentType))
                 return contentType;
 

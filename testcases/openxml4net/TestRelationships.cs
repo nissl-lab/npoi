@@ -20,8 +20,12 @@ using NPOI.OpenXml4Net.OPC;
 using System;
 using NUnit.Framework;using NUnit.Framework.Legacy;
 using TestCases.OpenXml4Net;
+using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
+using System.IO.Compression;
 using System.Text.RegularExpressions;
+using System.Threading;
 using NPOI.XWPF.UserModel;
 namespace TestCases.OpenXml4Net.OPC
 {
@@ -463,6 +467,62 @@ namespace TestCases.OpenXml4Net.OPC
             ClassicAssert.IsTrue(foundTheme1, "Theme1 not found in " + Arrays.ToString(p.GetParts().ToArray()));
         }
 
+        [Test]
+        public void TestOpenPackageWithTurkishCulture()
+        {
+            // In tr-TR, "I".ToLower() is the dotless "ı", so "Internal" and ".GIF" must not become "ınternal" and ".gıf"
+            byte[] file = CreatePackage(new Dictionary<string, string>
+            {
+                { "[Content_Types].xml",
+                    "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
+                    + "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>"
+                    + "<Default Extension=\"xml\" ContentType=\"application/xml\"/>"
+                    + "<Default Extension=\"gif\" ContentType=\"image/gif\"/>"
+                    + "</Types>" },
+                { "_rels/.rels",
+                    "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+                    + "<Relationship Id=\"rId1\" Type=\"" + PackageRelationshipTypes.CORE_DOCUMENT + "\""
+                    + " Target=\"xl/workbook.xml\" TargetMode=\"Internal\"/>"
+                    + "</Relationships>" },
+                { "xl/workbook.xml", "<workbook/>" },
+                { "xl/media/image1.GIF", "GIF89a" },
+            });
+
+            CultureInfo originalCulture = Thread.CurrentThread.CurrentCulture;
+            try
+            {
+                Thread.CurrentThread.CurrentCulture = CultureInfo.CreateSpecificCulture("tr-TR");
+
+                OPCPackage pkg = OPCPackage.Open(new MemoryStream(file));
+                PackageRelationship rel = pkg.GetRelationshipsByType(PackageRelationshipTypes.CORE_DOCUMENT).GetRelationship(0);
+                ClassicAssert.AreEqual(TargetMode.Internal, rel.TargetMode);
+
+                PackagePart image = pkg.GetPart(PackagingUriHelper.CreatePartName("/xl/media/image1.GIF"));
+                ClassicAssert.IsNotNull(image);
+                ClassicAssert.AreEqual("image/gif", image.ContentType);
+
+                ClassicAssert.AreEqual("image/gif", ContentTypes.GetContentTypeFromFileExtension("thumbnail.GIF"));
+                ClassicAssert.AreEqual(PackagingUriHelper.CreatePartName("/xl/media/image1.gif"), image.PartName);
+            }
+            finally
+            {
+                Thread.CurrentThread.CurrentCulture = originalCulture;
+            }
+        }
+
+        private static byte[] CreatePackage(Dictionary<string, string> entries)
+        {
+            using MemoryStream stream = new MemoryStream();
+            using (ZipArchive archive = new ZipArchive(stream, ZipArchiveMode.Create, true))
+            {
+                foreach (KeyValuePair<string, string> entry in entries)
+                {
+                    using StreamWriter writer = new StreamWriter(archive.CreateEntry(entry.Key).Open());
+                    writer.Write(entry.Value);
+                }
+            }
+            return stream.ToArray();
+        }
+
     }
 }
-
