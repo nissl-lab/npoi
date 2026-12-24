@@ -966,6 +966,16 @@ namespace TestCases.SS.UserModel
             ClassicAssert.AreEqual("(555) 123-4567", formatter.FormatRawCellContents(5551234567, -1, "###-####;(###) ###-####"));
         }
 
+        [Test]
+        public void TestGeneralFormatOfFloat()
+        {
+            CultureInfo culture = CultureInfo.GetCultureInfo("en-US");
+            ExcelGeneralNumberFormat format = new ExcelGeneralNumberFormat(culture);
+
+            ClassicAssert.AreEqual("1.1", format.Format(1.1f, new System.Text.StringBuilder(), culture).ToString());
+            ClassicAssert.AreEqual("-3.3", format.Format(-3.3f, new System.Text.StringBuilder(), culture).ToString());
+        }
+
         [TestCase("en-US", "1,234.50", "25%", "1.5")]
         [TestCase("de-DE", "1.234,50", "25%", "1,5")]
         public void TestRawCellContentsWithFractionUseCurrentCulture(string cultureName, string grouped, string percent, string general)
