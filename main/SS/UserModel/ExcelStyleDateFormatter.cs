@@ -108,7 +108,8 @@ namespace NPOI.SS.UserModel
             t = t.Replace("\"", QUOTE_SYMBOL.ToString());
             //only one char 'M'
             //see http://msdn.microsoft.com/en-us/library/8kb3ddd4.aspx#UsingSingleSpecifiers
-            t = Regex.Replace(t, "(?<![M%])M(?!M)", "%M");
+            //an 'M' in quoted text is left alone
+            t = Regex.Replace(t, @"'(?:\\.|[^'\\])*'|(?<![M%])M(?!M)", m => m.Value == "M" ? "%M" : m.Value);
             return t;
         }
 
