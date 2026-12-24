@@ -997,6 +997,25 @@ namespace TestCases.SS.UserModel
             }
         }
 
+        [TestCase("de-DE", "en-US", "1,234.50", "1.5")]
+        [TestCase("en-US", "de-DE", "1.234,50", "1,5")]
+        public void TestRawCellContentsUseCultureOfFormatter(string currentCulture, string formatterCulture, string grouped, string general)
+        {
+            CultureInfo original = CultureInfo.CurrentCulture;
+            System.Threading.Thread.CurrentThread.CurrentCulture = CultureInfo.GetCultureInfo(currentCulture);
+            try
+            {
+                DataFormatter formatter = new DataFormatter(CultureInfo.GetCultureInfo(formatterCulture));
+
+                ClassicAssert.AreEqual(grouped, formatter.FormatRawCellContents(1234.5, -1, "#,##0.00"));
+                ClassicAssert.AreEqual(general, formatter.FormatRawCellContents(1.5, -1, "General"));
+            }
+            finally
+            {
+                System.Threading.Thread.CurrentThread.CurrentCulture = original;
+            }
+        }
+
         [Test]
         public void TestBug60422()
         {
