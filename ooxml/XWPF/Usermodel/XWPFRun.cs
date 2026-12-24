@@ -493,18 +493,23 @@ namespace NPOI.XWPF.UserModel
             get { return run.SizeOfTArray(); }
         }
 
+        /// <summary>
+        /// Returns the text as stored in the document. Unlike <see cref="ToString"/> and
+        /// <see cref="GetText()"/>, caps and small caps formatting does not change it.
+        /// </summary>
         public string Text
         {
             get
             {
                 var text = new StringBuilder();
-                HandleRun(run, text);
+                HandleRun(run, text, false);
                 return text.ToString();
             }
         }
 
         /// <summary>
-        /// Returns the string version of the text and the phonetic string
+        /// Returns the string version of the text and the phonetic string,
+        /// in upper case where the caps or small caps formatting is set
         /// </summary>
         public override string ToString()
         {
@@ -512,12 +517,12 @@ namespace NPOI.XWPF.UserModel
             var text = new StringBuilder();
             if(phonetic.Length > 0)
             {
-                HandleRun(run, text);
+                HandleRun(run, text, true);
                 text.Append(" ("+phonetic+")");
             }
             else
             {
-                HandleRun(run, text);
+                HandleRun(run, text, true);
             }
             // Any picture text?
             if(pictureText != null && pictureText.Length > 0)
@@ -527,18 +532,24 @@ namespace NPOI.XWPF.UserModel
             }
             return text.ToString();
         }
+        /// <summary>
+        /// Returns the string version of the text without the phonetic string,
+        /// in upper case where the caps or small caps formatting is set
+        /// </summary>
         public string GetText()
         {
             var text = new StringBuilder();
-            HandleRun(run, text);
+            HandleRun(run, text, true);
             return text.ToString();
         }
         /// <summary>
         /// Returns the string version of the text, with tabs and
         /// carriage returns in place of their xml equivalents.
         /// </summary>
-        private void HandleRun(CT_R run, StringBuilder text)
+        private void HandleRun(CT_R run, StringBuilder text, bool applyCaps)
         {
+            bool upperCase = applyCaps && HasCapsFormatting(run);
+
             // Grab the text and tabs of the text run
             // Do so in a way that preserves the ordering
 
@@ -547,10 +558,10 @@ namespace NPOI.XWPF.UserModel
                 object o = run.Items[i];
                 if(o is CT_Ruby)
                 {
-                    HandleRuby(o as CT_Ruby, text, false, run.ItemsElementName[i]);
+                    HandleRuby(o as CT_Ruby, text, false, applyCaps);
                     continue;
                 }
-                _getText(o, text, run.ItemsElementName[i]);
+                _getText(o, text, run.ItemsElementName[i], upperCase);
             }
 
         }
@@ -569,7 +580,7 @@ namespace NPOI.XWPF.UserModel
                 object o = run.Items[i];
                 if(o is CT_Ruby)
                 {
-                    HandleRuby(o as CT_Ruby, text, true, run.ItemsElementName[i]);
+                    HandleRuby(o as CT_Ruby, text, true, true);
                 }
             }
             // Any picture text?
@@ -588,33 +599,34 @@ namespace NPOI.XWPF.UserModel
         /// <param name="rubyObj">rubyobject</param>
         /// <param name="text">buffer to which to append the content</param>
         /// <param name="extractPhonetic">extract the phonetic (rt) component or the base component</param>
+        /// <param name="applyCaps">return text with caps or small caps formatting in upper case</param>
         private void HandleRuby(CT_Ruby rubyObj, StringBuilder text,
-            bool extractPhonetic, RunItemsChoiceType itemType)
+            bool extractPhonetic, bool applyCaps)
         {
             //according to the spec, a ruby object
             //has the phonetic (rt) first, then the actual text (base)
             //second.
             if(extractPhonetic && rubyObj.rt!=null)
             {
-                handleRubyContent(rubyObj.rt, text);
+                handleRubyContent(rubyObj.rt, text, applyCaps);
             }
             if(!extractPhonetic && rubyObj.rubyBase!=null)
             {
-                handleRubyContent(rubyObj.rubyBase, text);
+                handleRubyContent(rubyObj.rubyBase, text, applyCaps);
             }
         }
 
-        private void handleRubyContent(CT_RubyContent rbc, StringBuilder text)
+        private void handleRubyContent(CT_RubyContent rbc, StringBuilder text, bool applyCaps)
         {
             for(int i = 0; i<rbc.Items.Count; i++)
             {
                 if(rbc.ItemsElementName[i] == ItemsChoiceType16.r)
                 {
-                    HandleRun(rbc.Items[i] as CT_R, text);
+                    HandleRun(rbc.Items[i] as CT_R, text, applyCaps);
                 }
                 else if(rbc.ItemsElementName[i] == ItemsChoiceType16.oMath)
                 {
-                    HandleOMath((OpenXmlFormats.Shared.CT_OMath) rbc.Items[i], text);
+                    HandleOMath((OpenXmlFormats.Shared.CT_OMath) rbc.Items[i], text, applyCaps);
 
                 }
                 else if(rbc.ItemsElementName[i] == ItemsChoiceType16.oMathPara)
@@ -622,7 +634,7 @@ namespace NPOI.XWPF.UserModel
                     OpenXmlFormats.Shared.CT_OMathPara oMathPara = (OpenXmlFormats.Shared.CT_OMathPara)rbc.Items[i];
                     for(int j = 0; j<oMathPara.oMath.Count; j++)
                     {
-                        HandleOMath(oMathPara.oMath[j], text);
+                        HandleOMath(oMathPara.oMath[j], text, applyCaps);
                     }
                 }
                 else if(rbc.Items[i] is CT_RunTrackChange rtc)
@@ -631,25 +643,32 @@ namespace NPOI.XWPF.UserModel
                     {
                         if(rbc.ItemsElementName[j] == ItemsChoiceType16.r)
                         {
-                            HandleRun(rbc.Items[j] as CT_R, text);
+                            HandleRun(rbc.Items[j] as CT_R, text, applyCaps);
                         }
                     }
                 }
             }
         }
 
-        private void HandleOMath(OpenXmlFormats.Shared.CT_OMath oMath, StringBuilder text)
+        private void HandleOMath(OpenXmlFormats.Shared.CT_OMath oMath, StringBuilder text, bool applyCaps)
         {
             for(var j = 0; j < oMath.Items.Count; j++)
             {
                 if(oMath.ItemsElementName[j] == OpenXmlFormats.Shared.ItemsChoiceType8.r)
                 {
-                    HandleRun(oMath.Items[j] as CT_R, text);
+                    HandleRun(oMath.Items[j] as CT_R, text, applyCaps);
                 }
             }
         }
 
-        private static void _getText(object o, StringBuilder text, RunItemsChoiceType itemType)
+        private static bool HasCapsFormatting(CT_R run)
+        {
+            CT_RPr pr = run.rPr;
+            return pr != null
+                && ((pr.IsSetCaps() && IsCTOnOff(pr.caps)) || (pr.IsSetSmallCaps() && IsCTOnOff(pr.smallCaps)));
+        }
+
+        private static void _getText(object o, StringBuilder text, RunItemsChoiceType itemType, bool upperCase)
         {
             if(o is CT_Text ctText)
             {
@@ -658,7 +677,7 @@ namespace NPOI.XWPF.UserModel
                 //  in the normal text output
                 if(!(itemType == RunItemsChoiceType.instrText))
                 {
-                    text.Append(ctText.Value);
+                    text.Append(upperCase ? ctText.Value?.ToUpper(LocaleUtil.GetUserLocale()) : ctText.Value);
                 }
             }
 

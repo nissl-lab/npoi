@@ -53,6 +53,17 @@ namespace NPOI.OpenXml4Net.OPC
         /// <param name="in1">Zip input stream to load.</param>
         /// <param name="access">The package access mode.</param>
         public ZipPackage(Stream in1, PackageAccess access)
+            : this(in1, access, false)
+        {
+        }
+
+        /// <summary>
+        /// Opens a Zip based Open XML document from a Stream.
+        /// </summary>
+        /// <param name="in1">Zip input stream to load.</param>
+        /// <param name="access">The package access mode.</param>
+        /// <param name="leaveOpen">true to leave the stream open after it is read; false to close it.</param>
+        public ZipPackage(Stream in1, PackageAccess access, bool leaveOpen)
             : base(access)
         {
             isStream = true;
@@ -60,6 +71,7 @@ namespace NPOI.OpenXml4Net.OPC
             // decompression bombs even for streamed / data-descriptor entries (Size == -1).
             CountingStream counter = new CountingStream(in1);
             ZipInputStream zis = ZipHelper.OpenZipStream(counter);
+            zis.IsStreamOwner = !leaveOpen;
             this.zipArchive = new ZipInputStreamZipEntrySource(zis, counter);
         }
 

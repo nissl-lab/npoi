@@ -319,7 +319,19 @@ namespace NPOI.OpenXml4Net.OPC
 
         public static OPCPackage Open(Stream stream,bool readOnly)
         {
-            OPCPackage pack = new ZipPackage(stream, readOnly ? PackageAccess.READ : PackageAccess.READ_WRITE);
+            return Open(stream, readOnly, false);
+        }
+
+        /// <summary>
+        /// Opens a package from a stream, which is read into memory.
+        /// </summary>
+        /// <param name="stream">The stream to read the package from.</param>
+        /// <param name="readOnly">true to open the package read-only.</param>
+        /// <param name="leaveOpen">true to leave the stream open after it is read; false to close it.</param>
+        /// <returns>The opened package.</returns>
+        public static OPCPackage Open(Stream stream, bool readOnly, bool leaveOpen)
+        {
+            OPCPackage pack = new ZipPackage(stream, readOnly ? PackageAccess.READ : PackageAccess.READ_WRITE, leaveOpen);
             if (pack.partList == null)
             {
                 pack.GetParts();

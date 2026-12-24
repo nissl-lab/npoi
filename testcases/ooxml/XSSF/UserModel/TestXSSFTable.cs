@@ -420,5 +420,94 @@ namespace TestCases.XSSF.UserModel
             
             IOUtils.CloseQuietly(wb2);
         }
+
+        [Test]
+        public void Bug66212()
+        {
+            using XSSFWorkbook wb = XSSFTestDataSamples.OpenSampleWorkbook("WithTable.xlsx");
+            XSSFTable table = wb.GetTable("Tabella1");
+            XSSFSheet sheet = table.GetXSSFSheet();
+            ClassicAssert.AreEqual(1, sheet.GetCTWorksheet().tableParts.tablePart.Count);
+
+            sheet.RemoveTable(table);
+            ClassicAssert.AreEqual(0, sheet.GetCTWorksheet().tableParts.tablePart.Count);
+
+            using XSSFWorkbook reopened = XSSFTestDataSamples.WriteOutAndReadBack(wb);
+            XSSFSheet reloaded = (XSSFSheet)reopened.GetSheetAt(0);
+            ClassicAssert.AreEqual(0, reloaded.GetTables().Count);
+            ClassicAssert.AreEqual(0, reloaded.GetCTWorksheet().tableParts.tablePart.Count);
+            ClassicAssert.AreEqual(0, reloaded.GetCTWorksheet().tableParts.count);
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        public void RemoveTableKeepsTablePartOfOtherTable(int removedIndex)
+        {
+            using XSSFWorkbook wb = XSSFTestDataSamples.OpenSampleWorkbook("DataTableCities.xlsx");
+            XSSFSheet sheet = (XSSFSheet)wb.GetSheetAt(1);
+            List<XSSFTable> tables = sheet.GetTables();
+            ClassicAssert.AreEqual(2, tables.Count);
+            string keptName = tables[1 - removedIndex].Name;
+            string keptId = sheet.GetRelationId(tables[1 - removedIndex]);
+
+            sheet.RemoveTable(tables[removedIndex]);
+            CT_TableParts tableParts = sheet.GetCTWorksheet().tableParts;
+            ClassicAssert.AreEqual(1, tableParts.tablePart.Count);
+            ClassicAssert.AreEqual(keptId, tableParts.tablePart[0].id);
+
+            using XSSFWorkbook reopened = XSSFTestDataSamples.WriteOutAndReadBack(wb);
+            XSSFSheet reloaded = (XSSFSheet)reopened.GetSheetAt(1);
+            ClassicAssert.AreEqual(1, reloaded.GetTables().Count);
+            ClassicAssert.AreEqual(keptName, reloaded.GetTables()[0].Name);
+            tableParts = reloaded.GetCTWorksheet().tableParts;
+            ClassicAssert.AreEqual(1, tableParts.tablePart.Count);
+            ClassicAssert.AreEqual(1, tableParts.count);
+            ClassicAssert.AreEqual(reloaded.GetRelationId(reloaded.GetTables()[0]), tableParts.tablePart[0].id);
+        }
+
+        [Test]
+        public void CreateTableAfterRemoveTable()
+        {
+            using XSSFWorkbook wb = new XSSFWorkbook();
+            XSSFSheet sheet = (XSSFSheet)wb.CreateSheet();
+            XSSFTable first = sheet.CreateTable();
+            sheet.RemoveTable(sheet.CreateTable());
+            XSSFTable second = sheet.CreateTable();
+
+            CT_TableParts tableParts = sheet.GetCTWorksheet().tableParts;
+            ClassicAssert.AreEqual(2, tableParts.tablePart.Count);
+            ClassicAssert.AreEqual(sheet.GetRelationId(first), tableParts.tablePart[0].id);
+            ClassicAssert.AreEqual(sheet.GetRelationId(second), tableParts.tablePart[1].id);
+            ClassicAssert.AreEqual(0, tableParts.count);
+        }
+
+        [Test]
+        public void RemoveTableIgnoresTableOfAnotherSheet()
+        {
+            using XSSFWorkbook wb = XSSFTestDataSamples.OpenSampleWorkbook("TablesWithDifferentHeaders.xlsx");
+            XSSFSheet sheet = (XSSFSheet)wb.GetSheet("IntHeaders");
+            XSSFSheet other = (XSSFSheet)wb.GetSheet("FloatHeaders");
+            XSSFTable otherTable = other.GetTables()[0];
+            ClassicAssert.AreEqual(other.GetRelationId(otherTable), sheet.GetRelationId(sheet.GetTables()[0]));
+
+            sheet.RemoveTable(otherTable);
+            ClassicAssert.AreEqual(1, sheet.GetTables().Count);
+            ClassicAssert.AreEqual(1, sheet.GetCTWorksheet().tableParts.tablePart.Count);
+            ClassicAssert.AreEqual(1, other.GetTables().Count);
+            ClassicAssert.AreEqual(1, other.GetCTWorksheet().tableParts.tablePart.Count);
+        }
+
+        [Test]
+        public void RemoveTableWithoutTableParts()
+        {
+            using XSSFWorkbook wb = XSSFTestDataSamples.OpenSampleWorkbook("WithTable.xlsx");
+            XSSFSheet sheet = (XSSFSheet)wb.GetSheetAt(0);
+            XSSFTable table = sheet.GetTables()[0];
+            sheet.GetCTWorksheet().tableParts = null;
+
+            sheet.RemoveTable(table);
+            ClassicAssert.AreEqual(0, sheet.GetTables().Count);
+            ClassicAssert.IsNull(sheet.GetCTWorksheet().tableParts);
+        }
     }
 }
