@@ -32,6 +32,7 @@ namespace TestCases.HSSF.Model
     using NPOI.SS.Formula.Constant;
     using System.IO;
     using System.Globalization;
+    using System.Text;
 
     /**
      * Test the low level formula Parser functionality. High level Tests are to
@@ -1842,5 +1843,93 @@ namespace TestCases.HSSF.Model
             wb.Close();
         }
 
+        private static string Nest(string open, int depth, string inner, string close)
+        {
+            StringBuilder sb = new StringBuilder();
+            sb.Insert(0, open, depth);
+            sb.Append(inner);
+            sb.Insert(sb.Length, close, depth);
+            return sb.ToString();
+        }
+
+        [Test]
+        public void TestDeeplyNestedFormulaIsRejected()
+        {
+            int depth = 20000;
+            string[] formulas = {
+                Nest("(", depth, "1", ")"),
+                Nest("ABS(", depth, "1", ")"),
+                Nest("-", depth, "1", ""),
+                Nest("+", depth, "1", ""),
+                Nest("SUM(1,(", depth, "1", "))"),
+                Nest("-(ABS(", depth, "1", "))"),
+            };
+            foreach (string formula in formulas)
+            {
+                FormulaParseException e = Assert.Throws<FormulaParseException>(() => ParseFormula(formula));
+                Assert.That(e.Message, Does.Contain("more than " + FormulaParser.DefaultMaxNestingDepth + " levels"));
+            }
+            // the space could be an intersection operator, so the parser goes back to it after the error
+            Assert.Throws<FormulaParseException>(() => ParseFormula("A1 " + Nest("(", depth, "1", ")")));
+            Assert.Throws<FormulaParseException>(() => ParseFormula(Nest("(A1 ", depth, "1", ")")));
+        }
+
+        [Test]
+        public void TestNestingDepthLimit()
+        {
+            int max = FormulaParser.DefaultMaxNestingDepth;
+            Assert.That(max, Is.EqualTo(128));
+            Assert.That(FormulaParser.MaxNestingDepth, Is.EqualTo(max));
+
+            Assert.That(ParseFormula(Nest("(", max, "1", ")")), Has.Length.EqualTo(max + 1));
+            Assert.That(ParseFormula(Nest("ABS(", max, "1", ")")), Has.Length.EqualTo(max + 1));
+            Assert.That(ParseFormula(Nest("-", max, "A1", "")), Has.Length.EqualTo(max + 1));
+            Assert.That(ParseFormula(Nest("-(", max / 2, "A1", ")")), Has.Length.EqualTo(max + 1));
+
+            Assert.Throws<FormulaParseException>(() => ParseFormula(Nest("(", max + 1, "1", ")")));
+            Assert.Throws<FormulaParseException>(() => ParseFormula(Nest("ABS(", max + 1, "1", ")")));
+            Assert.Throws<FormulaParseException>(() => ParseFormula(Nest("-", max + 1, "A1", "")));
+            Assert.Throws<FormulaParseException>(() => ParseFormula(Nest("ABS(", max, "-1", ")")));
+            Assert.Throws<FormulaParseException>(() => ParseFormula(Nest("-(", max / 2, "ABS(A1)", ")")));
+        }
+
+        [Test]
+        public void TestSiblingExpressionsGetTheFullNestingDepth()
+        {
+            int max = FormulaParser.DefaultMaxNestingDepth;
+            string full = Nest("(", max, "1", ")");
+            Assert.That(ParseFormula(full + "+" + full), Has.Length.EqualTo(2 * max + 3));
+
+            string arg = Nest("(", max - 1, "1", ")");
+            Assert.That(ParseFormula("SUM(" + arg + "," + arg + "," + arg + ")"), Has.Length.EqualTo(3 * max + 1));
+            Assert.Throws<FormulaParseException>(() => ParseFormula("SUM(" + arg + "," + full + ")"));
+        }
+
+        [Test]
+        [NonParallelizable]
+        public void TestCustomMaxNestingDepth()
+        {
+            int original = FormulaParser.MaxNestingDepth;
+            Assert.Throws<ArgumentOutOfRangeException>(() => FormulaParser.MaxNestingDepth = -1);
+            Assert.That(FormulaParser.MaxNestingDepth, Is.EqualTo(original));
+            try
+            {
+                FormulaParser.MaxNestingDepth = 2;
+                Assert.That(ParseFormula("ABS((1))"), Has.Length.EqualTo(3));
+                Assert.That(ParseFormula("SUM((1),(2),-A1)"), Has.Length.EqualTo(7));
+                Assert.Throws<FormulaParseException>(() => ParseFormula("ABS(((1)))"));
+
+                FormulaParser.MaxNestingDepth = 0;
+                Assert.That(ParseFormula("1+2"), Has.Length.EqualTo(3));
+                Assert.Throws<FormulaParseException>(() => ParseFormula("(1)"));
+
+                FormulaParser.MaxNestingDepth = original + 1;
+                Assert.That(ParseFormula(Nest("(", original + 1, "1", ")")), Has.Length.EqualTo(original + 2));
+            }
+            finally
+            {
+                FormulaParser.MaxNestingDepth = original;
+            }
+        }
     }
 }
