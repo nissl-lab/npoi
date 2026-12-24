@@ -136,7 +136,7 @@ namespace NPOI.SS.Format
                     "(?:\\[\\$-[0-9a-fA-F]+\\])?                # Optional locale id, ignored currently\n" +
                     "((?:" + part + ")+)                        # Format spec\n";
 
-            RegexOptions flags = RegexOptions.IgnoreCase | RegexOptions.IgnorePatternWhitespace | RegexOptions.Compiled;
+            RegexOptions flags = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.IgnorePatternWhitespace | RegexOptions.Compiled;
             COLOR_PAT = new Regex(color, flags);
             CONDITION_PAT = new Regex(condition, flags);
             SPECIFICATION_PAT = new Regex(part, flags);

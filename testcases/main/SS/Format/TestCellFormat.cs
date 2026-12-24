@@ -26,6 +26,7 @@ namespace TestCases.SS.Format
     using NUnit.Framework.Legacy;
     using SkiaSharp;
     using System;
+    using System.Text.RegularExpressions;
     using System.Threading;
 
     [TestFixture]
@@ -824,6 +825,7 @@ namespace TestCases.SS.Format
 
         [TestCase("[Black]0", 0xFF000000)]
         [TestCase("[white]0", 0xFFFFFFFF)]
+        [TestCase("[WHITE]0", 0xFFFFFFFF)]
         [TestCase("[RED]0", 0xFFFF0000)]
         [TestCase("[Green]0", 0xFF00FF00)]
         [TestCase("[Blue]0", 0xFF0000FF)]
@@ -839,6 +841,19 @@ namespace TestCases.SS.Format
 
             ClassicAssert.AreEqual(new SKColor(expected), result.TextColor);
             ClassicAssert.AreEqual("5", result.Text);
+        }
+
+        [Test]
+        [SetCulture("tr-TR")]
+        public void TestPatternsWithTurkishCulture()
+        {
+            // A Regex takes the casing rules of the culture it is created under, and in tr-TR "I" is not the capital
+            // of "i". The static patterns may already exist, so create them again here.
+            Regex color = new Regex(CellFormatPart.COLOR_PAT.ToString(), CellFormatPart.COLOR_PAT.Options);
+            Regex format = new Regex(CellFormatPart.FORMAT_PAT.ToString(), CellFormatPart.FORMAT_PAT.Options);
+
+            ClassicAssert.IsTrue(color.IsMatch("[WHITE]"));
+            ClassicAssert.AreEqual("WHITE", format.Match("[WHITE]0").Groups[1].Value);
         }
 
         [Test]
