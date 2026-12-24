@@ -24,6 +24,7 @@ namespace TestCases.SS.Format
     using NPOI.Util;
     using NUnit.Framework;
     using NUnit.Framework.Legacy;
+    using SkiaSharp;
     using System;
     using System.Threading;
 
@@ -819,6 +820,41 @@ namespace TestCases.SS.Format
             CellFormat instance = CellFormat.GetInstance("dd/mm/yyyy;dd/mm/yyyy;_-* \"\"??_-;_-@_-");
             ClassicAssert.IsNotNull(instance);
             ClassicAssert.AreEqual("01/01/1970", instance.Apply(baseTime.AddMilliseconds(12345)).Text);
+        }
+
+        [TestCase("[Black]0", 0xFF000000)]
+        [TestCase("[white]0", 0xFFFFFFFF)]
+        [TestCase("[RED]0", 0xFFFF0000)]
+        [TestCase("[Green]0", 0xFF00FF00)]
+        [TestCase("[Blue]0", 0xFF0000FF)]
+        [TestCase("[Yellow]0", 0xFFFFFF00)]
+        [TestCase("[Magenta]0", 0xFFFF00FF)]
+        [TestCase("[Cyan]0", 0xFF00FFFF)]
+        [TestCase("[Color3]0", 0xFFFF0000)]
+        [TestCase("[Color 10]0", 0xFF008000)]
+        [TestCase("[COLOR 56]0", 0xFF333333)]
+        public void TestTextColor(string format, uint expected)
+        {
+            CellFormatResult result = CellFormat.GetInstance(format).Apply(5);
+
+            ClassicAssert.AreEqual(new SKColor(expected), result.TextColor);
+            ClassicAssert.AreEqual("5", result.Text);
+        }
+
+        [Test]
+        public void TestTextColorOfNegativeNumbers()
+        {
+            CellFormat format = CellFormat.GetInstance("0;[Red]-0");
+
+            ClassicAssert.AreEqual(SKColor.Empty, format.Apply(5).TextColor);
+            ClassicAssert.AreEqual(new SKColor(0xFFFF0000), format.Apply(-5).TextColor);
+            ClassicAssert.AreEqual("-5", format.Apply(-5).Text);
+        }
+
+        [Test]
+        public void TestTextColorOutsideThePalette()
+        {
+            ClassicAssert.AreEqual(SKColor.Empty, CellFormat.GetInstance("[Color 57]0").Apply(5).TextColor);
         }
     }
 }
