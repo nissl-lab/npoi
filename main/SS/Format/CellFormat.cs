@@ -80,7 +80,7 @@ namespace NPOI.SS.Format
         private readonly CellFormatPart textFmt;
         private readonly int formatPartCount;
 
-        private static readonly Regex ONE_PART = new Regex(CellFormatPart.FORMAT_PAT.ToString() + "(;|$)", RegexOptions.IgnoreCase | RegexOptions.IgnorePatternWhitespace | RegexOptions.Compiled);
+        private static readonly Regex ONE_PART = new Regex(CellFormatPart.FORMAT_PAT.ToString() + "(;|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.IgnorePatternWhitespace | RegexOptions.Compiled);
 
         /*
          * Cells that cannot be formatted, e.g. cells that have a date or time
