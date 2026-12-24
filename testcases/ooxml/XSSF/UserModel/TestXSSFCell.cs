@@ -763,19 +763,21 @@ namespace TestCases.XSSF.UserModel
         }
 
         /// <summary>
-        /// Bug 61869: updating a shared formula produces an unreadable file
+        /// Bug 61869: updating a shared formula produces an unreadable file.
+        /// As in Excel, a cell that is given its own formula leaves its shared formula group: the other
+        /// cells keep the formula they had, and the next cell of the group takes over from the master.
         /// </summary>
         [Test]
         public void Test61869()
         {
-            XSSFWorkbook wb = XSSFTestDataSamples.OpenSampleWorkbook("61869.xlsx");
-            try
+            using (XSSFWorkbook wb = XSSFTestDataSamples.OpenSampleWorkbook("61869.xlsx"))
             {
                 XSSFSheet sheet = wb.GetSheetAt(0) as XSSFSheet;
                 XSSFCell c2 = sheet.GetRow(1).GetCell(2) as XSSFCell;
                 ClassicAssert.AreEqual("SUM(A2,B2)", c2.CellFormula);
                 ClassicAssert.AreEqual(ST_CellFormulaType.shared, c2.GetCTCell().f.t);
                 ClassicAssert.AreEqual(0, c2.GetCTCell().f.si);
+                ClassicAssert.AreEqual("C2:C3", c2.GetCTCell().f.@ref);
                 XSSFCell c3 = sheet.GetRow(2).GetCell(2) as XSSFCell;
                 ClassicAssert.AreEqual(ST_CellFormulaType.shared, c3.GetCTCell().f.t);
                 ClassicAssert.AreEqual(0, c3.GetCTCell().f.si);
@@ -784,18 +786,122 @@ namespace TestCases.XSSF.UserModel
                 ClassicAssert.AreEqual("SUM(A2,B2)", sheet.GetSharedFormula(0).Value);
 
                 c2.SetCellFormula("SUM(A2:B2)");
-                ClassicAssert.AreEqual(ST_CellFormulaType.shared, c2.GetCTCell().f.t); // c2 remains the master formula
+                ClassicAssert.AreEqual("SUM(A2:B2)", c2.CellFormula);
+                ClassicAssert.AreEqual(ST_CellFormulaType.normal, c2.GetCTCell().f.t);
+                ClassicAssert.IsFalse(c2.GetCTCell().f.isSetRef());
 
-                ClassicAssert.AreEqual("SUM(A2:B2)", sheet.GetSharedFormula(0).Value);
-                ClassicAssert.AreEqual(ST_CellFormulaType.shared, c3.GetCTCell().f.t);
+                ClassicAssert.AreEqual("SUM(A3,B3)", c3.CellFormula);
+                ClassicAssert.AreEqual(ST_CellFormulaType.shared, c3.GetCTCell().f.t); // c3 becomes the master formula
                 ClassicAssert.AreEqual(0, c3.GetCTCell().f.si);
-                ClassicAssert.AreEqual("SUM(A3:B3)", c3.CellFormula);  // formula in the follower cell is rebuilt
+                ClassicAssert.AreEqual("C3", c3.GetCTCell().f.@ref);
+                ClassicAssert.AreEqual("SUM(A3,B3)", sheet.GetSharedFormula(0).Value);
 
+                using (XSSFWorkbook wb2 = XSSFTestDataSamples.WriteOutAndReadBack(wb))
+                {
+                    XSSFSheet sheet2 = wb2.GetSheetAt(0) as XSSFSheet;
+                    ClassicAssert.AreEqual("SUM(A2:B2)", sheet2.GetRow(1).GetCell(2).CellFormula);
+                    ClassicAssert.AreEqual("SUM(A3,B3)", sheet2.GetRow(2).GetCell(2).CellFormula);
+                    ClassicAssert.AreEqual("SUM(A3,B3)", sheet2.GetSharedFormula(0).Value);
+                }
+
+                // c3 is the only cell left in the group
+                c3.SetCellFormula("SUM(A3:B3)");
+                ClassicAssert.AreEqual("SUM(A3:B3)", c3.CellFormula);
+                ClassicAssert.AreEqual(ST_CellFormulaType.normal, c3.GetCTCell().f.t);
+                ClassicAssert.IsFalse(c3.GetCTCell().f.isSetRef());
+                ClassicAssert.AreEqual("SUM(A2:B2)", c2.CellFormula);
             }
-            catch (Exception)
+        }
+
+        [Test]
+        public void TestSetCellFormulaOnSharedFormulaFollower()
+        {
+            using (XSSFWorkbook wb = XSSFTestDataSamples.OpenSampleWorkbook("testSharedFormulasRangeSetBlankBug.xlsx"))
             {
-                //Assert.Fail(e.Message);
-                wb.Close();
+                XSSFSheet sheet = wb.GetSheetAt(0) as XSSFSheet;
+                XSSFCell g3 = sheet.GetRow(2).GetCell(6) as XSSFCell;
+                XSSFCell g5 = sheet.GetRow(4).GetCell(6) as XSSFCell;
+                ClassicAssert.AreEqual("G3:G10", g3.GetCTCell().f.@ref);
+                ClassicAssert.AreEqual(1, g5.GetCTCell().f.si);
+                ClassicAssert.AreEqual("CONCATENATE(A5,$E5,\" \",$F$24)", g5.CellFormula);
+
+                g5.SetCellFormula("UPPER(A5)");
+                ClassicAssert.AreEqual("UPPER(A5)", g5.CellFormula);
+                ClassicAssert.AreEqual(ST_CellFormulaType.normal, g5.GetCTCell().f.t);
+                ClassicAssert.AreEqual(0, g5.GetCTCell().f.si);
+
+                ClassicAssert.AreEqual("G3:G10", g3.GetCTCell().f.@ref);
+                ClassicAssert.AreEqual("G3:G10", sheet.GetSharedFormula(1).@ref);
+
+                using (XSSFWorkbook wb2 = XSSFTestDataSamples.WriteOutAndReadBack(wb))
+                {
+                    foreach (ISheet s in new ISheet[] { sheet, wb2.GetSheetAt(0) })
+                    {
+                        ClassicAssert.AreEqual("CONCATENATE(A3,$E3,\" \",$F$24)", s.GetRow(2).GetCell(6).CellFormula);
+                        ClassicAssert.AreEqual("CONCATENATE(A4,$E4,\" \",$F$24)", s.GetRow(3).GetCell(6).CellFormula);
+                        ClassicAssert.AreEqual("UPPER(A5)", s.GetRow(4).GetCell(6).CellFormula);
+                        ClassicAssert.AreEqual("CONCATENATE(A6,$E6,\" \",$F$24)", s.GetRow(5).GetCell(6).CellFormula);
+                        ClassicAssert.AreEqual("CONCATENATE(A10,$E10,\" \",$F$24)", s.GetRow(9).GetCell(6).CellFormula);
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void TestSetCellFormulaOnSharedFormulaMasterOfMultiColumnRange()
+        {
+            using (XSSFWorkbook wb = XSSFTestDataSamples.OpenSampleWorkbook("testSharedFormulasRangeSetBlankBug.xlsx"))
+            {
+                XSSFSheet sheet = wb.GetSheetAt(0) as XSSFSheet;
+                XSSFCell h2 = sheet.GetRow(1).GetCell(7) as XSSFCell;
+                ClassicAssert.AreEqual("H2:J17", h2.GetCTCell().f.@ref);
+
+                h2.SetCellFormula("UPPER(B2)");
+                ClassicAssert.AreEqual(ST_CellFormulaType.normal, h2.GetCTCell().f.t);
+
+                using (XSSFWorkbook wb2 = XSSFTestDataSamples.WriteOutAndReadBack(wb))
+                {
+                    foreach (ISheet s in new ISheet[] { sheet, wb2.GetSheetAt(0) })
+                    {
+                        ClassicAssert.AreEqual("UPPER(B2)", s.GetRow(1).GetCell(7).CellFormula);
+                        ClassicAssert.AreEqual("CONCATENATE(C2,$E2,\" \",$F$24)", s.GetRow(1).GetCell(8).CellFormula);
+                        ClassicAssert.AreEqual("CONCATENATE(D2,$E2,\" \",$F$24)", s.GetRow(1).GetCell(9).CellFormula);
+                        ClassicAssert.AreEqual("CONCATENATE(B3,$E3,\" \",$F$24)", s.GetRow(2).GetCell(7).CellFormula);
+                        ClassicAssert.AreEqual("CONCATENATE(C17,$E17,\" \",$F$24)", s.GetRow(16).GetCell(8).CellFormula);
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void TestSetArrayFormulaOnSharedFormulaMaster()
+        {
+            using (XSSFWorkbook wb = XSSFTestDataSamples.OpenSampleWorkbook("61869.xlsx"))
+            {
+                XSSFSheet sheet = wb.GetSheetAt(0) as XSSFSheet;
+                XSSFCell c2 = sheet.GetRow(1).GetCell(2) as XSSFCell;
+                sheet.SetArrayFormula("SUM(A2:B2*2)", CellRangeAddress.ValueOf("C2"));
+
+                ClassicAssert.AreEqual("SUM(A2:B2*2)", c2.CellFormula);
+                ClassicAssert.AreEqual(ST_CellFormulaType.array, c2.GetCTCell().f.t);
+                ClassicAssert.AreEqual("C2", c2.GetCTCell().f.@ref);
+                ClassicAssert.AreEqual("SUM(A3,B3)", sheet.GetRow(2).GetCell(2).CellFormula);
+            }
+        }
+
+        [Test]
+        public void TestSetInvalidCellFormulaKeepsSharedFormula()
+        {
+            using (XSSFWorkbook wb = XSSFTestDataSamples.OpenSampleWorkbook("61869.xlsx"))
+            {
+                XSSFSheet sheet = wb.GetSheetAt(0) as XSSFSheet;
+                XSSFCell c2 = sheet.GetRow(1).GetCell(2) as XSSFCell;
+
+                Assert.Throws<FormulaParseException>(() => c2.SetCellFormula("SUM(A2"));
+
+                ClassicAssert.AreEqual("SUM(A2,B2)", c2.CellFormula);
+                ClassicAssert.AreEqual("C2:C3", c2.GetCTCell().f.@ref);
+                ClassicAssert.AreEqual("SUM(A3,B3)", sheet.GetRow(2).GetCell(2).CellFormula);
             }
         }
 
