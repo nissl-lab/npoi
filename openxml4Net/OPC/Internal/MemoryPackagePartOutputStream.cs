@@ -1,6 +1,4 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Text;
 using System.IO;
 
 namespace NPOI.OpenXml4Net.OPC.Internal
@@ -9,16 +7,25 @@ namespace NPOI.OpenXml4Net.OPC.Internal
     {
         private readonly MemoryPackagePart _part;
 
-        private readonly MemoryStream _buff;
+        // Each stream has its own initially empty buffer.
+        // The part's data stays untouched until Publish() is called.
+        private readonly MemoryStream _buff = new MemoryStream();
+
+        private bool _published;
 
         public MemoryPackagePartOutputStream(MemoryPackagePart part)
         {
             this._part = part;
-            //if (this._part.data == null)
+        }
+
+        // Make this stream's buffer the _part's data (once)
+        private void Publish()
+        {
+            if(!_published)
             {
-                this._part.data = new MemoryStream();
+                _part.data = _buff;
+                _published = true;
             }
-            _buff = this._part.data;
         }
 
         public override int Read(byte[] buffer, int offset, int count)
@@ -43,14 +50,16 @@ namespace NPOI.OpenXml4Net.OPC.Internal
         {
             get { return _buff.Length; }
         }
-        
+
         public void Write(int b)
         {
-            _buff.WriteByte((byte)b);
+            Publish();
+            _buff.WriteByte((byte) b);
         }
         public override void SetLength(long value)
         {
             _buff.SetLength(value);
+            Publish(); // only after SetLength succeeded
         }
         public override long Seek(long offset, SeekOrigin origin)
         {
@@ -85,24 +94,26 @@ namespace NPOI.OpenXml4Net.OPC.Internal
         public override void Flush()
         {
             _buff.Flush();
-
-            /*
-             * Clear this streams buffer, in case flush() is called a second time
-             * Fix bug 1921637 - provided by Rainer Schwarze
-             */
-            _buff.Position = 0;
         }
 
 
         public override void Write(byte[] b, int off, int len)
         {
+            // Validate first, so an invalid call never discards the old content
+            if(b == null) throw new ArgumentNullException(nameof(b));
+            if(off < 0) throw new ArgumentOutOfRangeException(nameof(off));
+            if(len < 0) throw new ArgumentOutOfRangeException(nameof(len));
+            if(b.Length - off < len) throw new ArgumentException("offset and length exceed the array");
+            if(len == 0) return; // zero-length write is a no-op
+
+            Publish();
             _buff.Write(b, off, len);
         }
 
 
         public void Write(byte[] b)
         {
-            _buff.Write(b, (int)_buff.Position, b.Length);
+            Write(b, 0, b.Length);
         }
     }
 }
