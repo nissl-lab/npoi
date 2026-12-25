@@ -17,7 +17,9 @@
 
 namespace NPOI.XSSF.Streaming
 {
+    using System;
     using System.IO;
+    using NPOI.SS;
     using NPOI.SS.UserModel;
     using NPOI.SS.Util;
     using NPOI.Util;
@@ -161,14 +163,14 @@ namespace NPOI.XSSF.Streaming
             float w = 0;
             int col2 = anchor.Col1 - 1;
 
-            while (w <= scaledWidth)
+            while (w <= scaledWidth && col2 < SpreadsheetVersion.EXCEL2007.LastColumnIndex)
             {
                 w += GetColumnWidthInPixels(++col2);
             }
 
-            //assert(w > scaledWidth);
+            //assert(w > scaledWidth || col2 is the last column);
             double cw = GetColumnWidthInPixels(col2);
-            double deltaW = w - scaledWidth;
+            double deltaW = Math.Max(w - scaledWidth, 0);
             int dx2 = (int)(Units.EMU_PER_PIXEL * (cw - deltaW));
 
             anchor.Col2 = (/*setter*/col2);
@@ -177,14 +179,14 @@ namespace NPOI.XSSF.Streaming
             double h = 0;
             int row2 = anchor.Row1 - 1;
 
-            while (h <= scaledHeight)
+            while (h <= scaledHeight && row2 < SpreadsheetVersion.EXCEL2007.LastRowIndex)
             {
                 h += GetRowHeightInPixels(++row2);
             }
 
-            //assert(h > scaledHeight);
+            //assert(h > scaledHeight || row2 is the last row);
             double ch = GetRowHeightInPixels(row2);
-            double deltaH = h - scaledHeight;
+            double deltaH = Math.Max(h - scaledHeight, 0);
             int dy2 = (int)(Units.EMU_PER_PIXEL * (ch - deltaH));
             anchor.Row2 = (/*setter*/row2);
             anchor.Dy2 = (/*setter*/dy2);

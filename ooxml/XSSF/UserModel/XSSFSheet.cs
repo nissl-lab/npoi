@@ -206,7 +206,7 @@ namespace NPOI.XSSF.UserModel
             {
                 EnsureWorksheetLoaded();
                 CT_SheetFormatPr pr = worksheet.sheetFormatPr;
-                return (float) (pr == null ? 0 : pr.defaultRowHeight);
+                return (float) (pr == null ? DEFAULT_ROW_HEIGHT : pr.defaultRowHeight);
             }
             set
             {

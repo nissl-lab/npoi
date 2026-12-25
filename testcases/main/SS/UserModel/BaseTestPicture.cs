@@ -19,7 +19,9 @@ using NPOI.SS.UserModel;
 using NUnit.Framework;using NUnit.Framework.Legacy;
 using NPOI.Util;
 using NPOI.SS.Util;
+using System;
 using System.IO;
+using System.Threading.Tasks;
 using TestCases.HSSF;
 using SkiaSharp;
 
@@ -107,6 +109,59 @@ namespace TestCases.SS.UserModel
             }
         }
 
+
+        [Test]
+        public void ResizeWithZeroDefaultRowHeight()
+        {
+            using IWorkbook wb = _testDataProvider.CreateWorkbook();
+            ISheet sheet = wb.CreateSheet();
+            sheet.DefaultRowHeightInPoints = 0;
+            IPicture pict = CreatePicture(sheet, 0, 0);
+
+            AssertCompletes(() => pict.Resize());
+
+            Assert.That(pict.ClientAnchor.Row2, Is.EqualTo(wb.SpreadsheetVersion.LastRowIndex));
+        }
+
+        [Test]
+        public void ResizeInLastCellStaysInSheet()
+        {
+            using IWorkbook wb = _testDataProvider.CreateWorkbook();
+            int lastCol = wb.SpreadsheetVersion.LastColumnIndex;
+            int lastRow = wb.SpreadsheetVersion.LastRowIndex;
+            IPicture pict = CreatePicture(wb.CreateSheet(), lastCol, lastRow);
+
+            pict.Resize();
+
+            IClientAnchor anchor = pict.ClientAnchor;
+            Assert.That(anchor.Col2, Is.EqualTo(lastCol));
+            Assert.That(anchor.Row2, Is.EqualTo(lastRow));
+            Assert.That(anchor.Dx2, Is.GreaterThan(0));
+            Assert.That(anchor.Dy2, Is.GreaterThan(0));
+        }
+
+        /// <summary>
+        /// Adds a picture that is larger than a cell to the sheet.
+        /// </summary>
+        public static IPicture CreatePicture(ISheet sheet, int col, int row)
+        {
+            IWorkbook wb = sheet.Workbook;
+            byte[] bytes = HSSFITestDataProvider.Instance.GetTestDataFileContent("logoKarmokar4.png");
+            int pictureIdx = wb.AddPicture(bytes, PictureType.PNG);
+            IClientAnchor anchor = wb.GetCreationHelper().CreateClientAnchor();
+            anchor.Col1 = col;
+            anchor.Row1 = row;
+            return sheet.CreateDrawingPatriarch().CreatePicture(anchor, pictureIdx);
+        }
+
+        /// <summary>
+        /// Fails, instead of blocking the test run, if the action doesn't come to an end.
+        /// </summary>
+        public static void AssertCompletes(Action action)
+        {
+            Task task = Task.Run(action);
+            Assert.That(task.Wait(TimeSpan.FromSeconds(30)), Is.True, "the action did not complete");
+        }
 
         private void HandleResize(IWorkbook wb, ISheet sheet, IRow row)
         {

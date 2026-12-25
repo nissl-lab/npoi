@@ -19,5 +19,17 @@ namespace TestCases.XSSF.UserModel
 
             Assert.That(sheet.DefaultRowHeight, Is.EqualTo(expectedTwips));
         }
+
+        [Test]
+        public void DefaultRowHeight_WithoutSheetFormatPr_IsThatOfNewSheet()
+        {
+            using var workbook = new XSSFWorkbook();
+            var newSheet = (XSSFSheet)workbook.CreateSheet();
+            var sheet = (XSSFSheet)workbook.CreateSheet();
+            sheet.GetCTWorksheet().sheetFormatPr = null;
+
+            Assert.That(sheet.DefaultRowHeightInPoints, Is.EqualTo(newSheet.DefaultRowHeightInPoints));
+            Assert.That(sheet.CreateRow(0).HeightInPoints, Is.EqualTo(newSheet.DefaultRowHeightInPoints));
+        }
     }
 }
