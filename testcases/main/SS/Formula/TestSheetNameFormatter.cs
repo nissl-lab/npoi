@@ -53,6 +53,8 @@ namespace TestCases.SS.Formula
 
 
             ConfirmFormat("3rdTimeLucky", "'3rdTimeLucky'"); // digit in first pos
+            ConfirmFormat(".P", "'.P'"); // dot in first pos
+            ConfirmFormat("v1.0", "v1.0"); // dot further on OK
             ConfirmFormat("_", "_"); // plain underscore OK
             ConfirmFormat("my_3rd_sheet", "my_3rd_sheet"); // underscores and digits OK
             ConfirmFormat("A12220", "'A12220'");
