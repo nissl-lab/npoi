@@ -65,7 +65,7 @@ namespace NPOI.XDDF.UserModel.Chart
             }
             public bool IsNumeric => true;
             public string Formula => categoryDS.numRef.f;
-            public int PointCount => (int) category.ptCount.val;
+            public int PointCount => checked((int) category.ptCount.val);
 
             public bool IsReference => true;
 
@@ -90,7 +90,7 @@ namespace NPOI.XDDF.UserModel.Chart
             }
             public string Formula => categoryDS.strRef.f;
 
-            public int PointCount => (int) category.ptCount.val;
+            public int PointCount => checked((int) category.ptCount.val);
 
             public bool IsReference => true;
 
@@ -130,7 +130,7 @@ namespace NPOI.XDDF.UserModel.Chart
             }
             public bool IsNumeric => true;
             public bool IsReference => true;
-            public int PointCount => (int) values.ptCount.val;
+            public int PointCount => checked((int) values.ptCount.val);
             public Double GetPointAt(int index)
             {
                 return double.Parse(values.GetPtArray(index).v);

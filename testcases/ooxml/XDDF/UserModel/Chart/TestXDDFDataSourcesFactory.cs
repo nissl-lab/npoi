@@ -23,6 +23,7 @@ using System.Text;
 
 namespace TestCases.XDDF.UserModel.Chart
 {
+    using NPOI.OpenXmlFormats.Dml.Chart;
     using NPOI.SS.Util;
     using NPOI.XDDF.UserModel.Chart;
     using NPOI.XSSF.UserModel;
@@ -149,6 +150,26 @@ namespace TestCases.XDDF.UserModel.Chart
                 exception = e;
             }
             ClassicAssert.IsNotNull(exception);
+        }
+        [Test]
+        public void TestOversizedPointCountIsRejected()
+        {
+            uint oversized = (uint) int.MaxValue + 1u;
+
+            CT_AxDataSource numericCategory = new CT_AxDataSource();
+            numericCategory.AddNewNumRef().AddNewNumCache().AddNewPtCount().val = oversized;
+            XDDFCategoryDataSource numericCategorySource = XDDFDataSourcesFactory.FromDataSource(numericCategory);
+            Assert.Throws<OverflowException>(() => _ = numericCategorySource.PointCount);
+
+            CT_AxDataSource stringCategory = new CT_AxDataSource();
+            stringCategory.AddNewStrRef().AddNewStrCache().AddNewPtCount().val = oversized;
+            XDDFCategoryDataSource stringCategorySource = XDDFDataSourcesFactory.FromDataSource(stringCategory);
+            Assert.Throws<OverflowException>(() => _ = stringCategorySource.PointCount);
+
+            CT_NumDataSource values = new CT_NumDataSource();
+            values.AddNewNumRef().AddNewNumCache().AddNewPtCount().val = oversized;
+            IXDDFNumericalDataSource<Double> valuesSource = XDDFDataSourcesFactory.FromDataSource(values);
+            Assert.Throws<OverflowException>(() => _ = valuesSource.PointCount);
         }
 
         private void assertDataSourceIsEqualToArray<T>(IXDDFDataSource<T> ds, T[] array)
