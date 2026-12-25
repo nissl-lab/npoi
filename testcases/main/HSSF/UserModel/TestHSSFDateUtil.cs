@@ -330,6 +330,9 @@ namespace TestCases.HSSF.UserModel
                 "0.0", "0.000",
                 "0%", "0.0%",
                 "[]Foo", "[BLACK]0.00%",
+                // a letter in quoted text is not a date letter
+                "\"USD\" 0", "\"Days\" 0", "\"ID-\"0000", "\"h \"00", "\"d\" 0",
+                "[Red]\"Days\" 0", "\"USD\" 0;\"USD\" -0", "\"s\".000", "\"s\",0",
                 "", null
         };
             for (int i = 0; i < formats.Length; i++)
