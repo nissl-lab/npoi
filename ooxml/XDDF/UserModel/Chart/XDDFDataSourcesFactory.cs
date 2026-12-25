@@ -21,6 +21,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Text;
 
@@ -133,7 +134,7 @@ namespace NPOI.XDDF.UserModel.Chart
             public int PointCount => (int) values.ptCount.val;
             public Double GetPointAt(int index)
             {
-                return double.Parse(values.GetPtArray(index).v);
+                return double.Parse(values.GetPtArray(index).v, CultureInfo.InvariantCulture);
             }
             public string DataRangeReference => valuesDS.numRef.f;
             public int ColIndex => 0;

@@ -18,6 +18,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Text;
 
@@ -366,7 +367,7 @@ namespace NPOI.XSSF.EventUserModel
                                 try
                                 {
                                     // Try to use the value as a formattable number
-                                    double d = double.Parse(fv);
+                                    double d = double.Parse(fv, CultureInfo.InvariantCulture);
                                     thisStr = formatter.FormatRawCellContents(d, this.formatIndex, this.formatString);
                                 }
                                 catch(FormatException)
@@ -406,7 +407,7 @@ namespace NPOI.XSSF.EventUserModel
                     case XSSFDataType.Number:
                         String n = value.ToString();
                         if(this.formatString != null && n.Length > 0)
-                            thisStr = formatter.FormatRawCellContents(Double.Parse(n), this.formatIndex, this.formatString);
+                            thisStr = formatter.FormatRawCellContents(Double.Parse(n, CultureInfo.InvariantCulture), this.formatIndex, this.formatString);
                         else
                             thisStr = n;
                         break;
