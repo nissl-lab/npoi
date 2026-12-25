@@ -39,13 +39,18 @@ namespace NPOI.SS.Formula.Functions
      *
      * @author cedric dot walter @ gmail dot com
      */
-    public class Roman : Fixed2ArgFunction
+    public class Roman : Var1or2ArgFunction
     {
 
         //M (1000), CM (900), D (500), CD (400), C (100), XC (90), L (50), XL (40), X (10), IX (9), V (5), IV (4) and I (1).
         public static int[] VALUES = new int[] { 1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1 };
         public static String[] ROMAN = new String[] { "M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I" };
 
+
+        public override ValueEval Evaluate(int srcRowIndex, int srcColumnIndex, ValueEval numberVE)
+        {
+            return Evaluate(srcRowIndex, srcColumnIndex, numberVE, MissingArgEval.instance);
+        }
 
         public override ValueEval Evaluate(int srcRowIndex, int srcColumnIndex, ValueEval numberVE, ValueEval formVE)
         {
@@ -55,9 +60,9 @@ namespace NPOI.SS.Formula.Functions
                 ValueEval ve = OperandResolver.GetSingleValue(numberVE, srcRowIndex, srcColumnIndex);
                 number = OperandResolver.CoerceValueToInt(ve);
             }
-            catch (EvaluationException)
+            catch (EvaluationException e)
             {
-                return ErrorEval.VALUE_INVALID;
+                return e.GetErrorEval();
             }
             if (number < 0)
             {
@@ -73,14 +78,25 @@ namespace NPOI.SS.Formula.Functions
             }
 
             int form = 0;
-            try
+            if (formVE != MissingArgEval.instance)
             {
-                ValueEval ve = OperandResolver.GetSingleValue(formVE, srcRowIndex, srcColumnIndex);
-                form = OperandResolver.CoerceValueToInt(ve);
-            }
-            catch (EvaluationException)
-            {
-                return ErrorEval.NUM_ERROR;
+                try
+                {
+                    ValueEval ve = OperandResolver.GetSingleValue(formVE, srcRowIndex, srcColumnIndex);
+                    if (ve is BoolEval boolEval)
+                    {
+                        // TRUE is the classic form and FALSE the most simplified one
+                        form = boolEval.BooleanValue ? 0 : 4;
+                    }
+                    else
+                    {
+                        form = OperandResolver.CoerceValueToInt(ve);
+                    }
+                }
+                catch (EvaluationException e)
+                {
+                    return e.GetErrorEval();
+                }
             }
 
             if (form > 4 || form < 0)
