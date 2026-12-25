@@ -27,6 +27,7 @@ namespace NPOI.XWPF.UserModel
     using System;
     using System.Collections.Generic;
     using System.IO;
+    using System.Linq;
     using System.Text; 
     using System.Xml;
     using System.Xml.Linq;
@@ -360,7 +361,69 @@ namespace NPOI.XWPF.UserModel
         public void ReplaceText(string oldText, string newText)
         {
             string text = this.Text.Replace(oldText, newText);
-            this.SetText(text);
+            this.SetReplacedText(text);
+        }
+
+        /// <summary>
+        /// Writes back a string derived from <see cref="Text"/>, where every w:noBreakHyphen reads
+        /// as U+2011: the elements stay in place and only the text between them is rewritten.
+        /// </summary>
+        internal void SetReplacedText(string value)
+        {
+            int hyphens = run.SizeOfNoBreakHyphenArray();
+            if(hyphens == 0)
+            {
+                SetText(value);
+                return;
+            }
+
+            // indexes of the w:t elements before, between and after the hyphens
+            var segments = new List<List<int>> { new List<int>() };
+            int t = 0;
+            foreach(RunItemsChoiceType name in run.ItemsElementName)
+            {
+                if(name == RunItemsChoiceType.t)
+                    segments[segments.Count - 1].Add(t++);
+                else if(name == RunItemsChoiceType.noBreakHyphen)
+                    segments.Add(new List<int>());
+            }
+
+            string[] oldParts = Text.Split('\u2011');
+            string[] parts = value.Split('\u2011');
+            if(oldParts.Length == segments.Count && parts.Length == segments.Count
+                && segments.Select((s, i) => s.Count > 0 || parts[i] == oldParts[i]).All(ok => ok))
+            {
+                for(int i = 0; i < parts.Length; i++)
+                {
+                    if(parts[i] == oldParts[i])
+                        continue;
+                    foreach(int pos in segments[i])
+                        SetText(pos == segments[i][0] ? parts[i] : "", pos);
+                }
+                return;
+            }
+
+            // a hyphen was replaced or added, so keep them all as characters of the text only
+            while(hyphens-- > 0)
+                run.RemoveNoBreakHyphen(0);
+            SetText(value);
+            for(int i = 1; i < run.SizeOfTArray(); i++)
+                SetText("", i);
+        }
+
+        /// <summary>
+        /// Position in <see cref="Text"/> of the start of the w:t (or other text element) number textPos
+        /// </summary>
+        internal int TextOffset(int textPos)
+        {
+            var text = new StringBuilder();
+            for(int i = 0; i < run.Items.Count; i++)
+            {
+                if(run.Items[i] is CT_Text && textPos-- == 0)
+                    break;
+                _getText(run.Items[i], text, run.ItemsElementName[i], false);
+            }
+            return text.Length;
         }
         /// <summary>
         ///Sets the text of this text run
@@ -672,10 +735,10 @@ namespace NPOI.XWPF.UserModel
         {
             if(o is CT_Text ctText)
             {
-                // Field Codes (w:instrText, defined in spec sec. 17.16.23)
+                // Field Codes (w:instrText and w:delInstrText, defined in spec sec. 17.16.23)
                 //  come up as instances of CTText, but we don't want them
                 //  in the normal text output
-                if(!(itemType == RunItemsChoiceType.instrText))
+                if(itemType != RunItemsChoiceType.instrText && itemType != RunItemsChoiceType.delInstrText)
                 {
                     text.Append(upperCase ? ctText.Value?.ToUpper(LocaleUtil.GetUserLocale()) : ctText.Value);
                 }
@@ -729,6 +792,11 @@ namespace NPOI.XWPF.UserModel
                 if(itemType == RunItemsChoiceType.cr)
                 {
                     text.Append("\n");
+                }
+                if(itemType == RunItemsChoiceType.noBreakHyphen)
+                {
+                    // U+2011 NON-BREAKING HYPHEN
+                    text.Append('\u2011');
                 }
             }
             if(o is CT_FtnEdnRef ftn)

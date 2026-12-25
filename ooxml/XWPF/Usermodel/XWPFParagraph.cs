@@ -1405,7 +1405,12 @@ namespace NPOI.XWPF.UserModel
             }
             else
             {
-                this.runs[ts.BeginRun].ReplaceText(this.runs[ts.BeginRun].Text.Substring(ts.BeginChar), newText);
+                XWPFRun beginRun = this.runs[ts.BeginRun];
+                int begin = ts.BeginChar;
+                // w:noBreakHyphen is part of Text but not of the w:t that BeginChar refers to
+                if (beginRun.GetCTR().SizeOfNoBreakHyphenArray() > 0)
+                    begin += beginRun.TextOffset(ts.BeginText);
+                beginRun.ReplaceText(beginRun.Text.Substring(begin), newText);
                 this.runs[ts.EndRun].ReplaceText(this.runs[ts.EndRun].Text.Substring(0, ts.EndChar + 1), "");
                 for (int i = ts.EndRun-1; i > ts.BeginRun; i--)
                 {

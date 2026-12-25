@@ -2005,14 +2005,14 @@ namespace NPOI.XWPF.UserModel
             var initialFirstText = paragraph.Runs[firstRun].Text;
             if(firstRun == lastRun)
             {
-                paragraph.Runs[firstRun].SetText(initialFirstText.Substring(0, firstIndex) + newValue + initialFirstText.Substring(lastIndex));
+                paragraph.Runs[firstRun].SetReplacedText(initialFirstText.Substring(0, firstIndex) + newValue + initialFirstText.Substring(lastIndex));
             }
             else
             {
-                paragraph.Runs[firstRun].SetText(initialFirstText.Substring(0, firstIndex) + newValue);
+                paragraph.Runs[firstRun].SetReplacedText(initialFirstText.Substring(0, firstIndex) + newValue);
 
                 if(lastRun != -1)
-                    paragraph.Runs[lastRun].SetText(paragraph.Runs[lastRun].Text.Substring(lastIndex));
+                    paragraph.Runs[lastRun].SetReplacedText(paragraph.Runs[lastRun].Text.Substring(lastIndex));
             }
 
             int removeTo = lastRun == -1 ? paragraph.Runs.Count : lastRun;

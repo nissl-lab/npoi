@@ -763,6 +763,21 @@ namespace TestCases.XWPF.UserModel
             ClassicAssert.AreEqual(0, run3.GetEmbeddedCharts().Count);
         }
 
+        [Test]
+        public void TestTextSkipsDeletedFieldCodesAndKeepsNoBreakHyphen()
+        {
+            CT_R ctRun = new CT_R();
+            ctRun.AddNewT().Value = "TEST STRING 1";
+            ctRun.AddNewInstrText().Value = "InstrText";
+            ctRun.AddNewNoBreakHyphen();
+            ctRun.AddNewDelInstrText().Value = "DelInstrText";
+            ctRun.AddNewT().Value = "1";
+
+            XWPFRun run = new XWPFRun(ctRun, p);
+
+            ClassicAssert.AreEqual("TEST STRING 1\u20111", run.Text);
+        }
+
         // a14 is not among the namespaces that NPOI always declares on w:document
         [TestCase("xmlns:a14='http://schemas.microsoft.com/office/drawing/2010/main'", "")]
         [TestCase("", "xmlns:a14='http://schemas.microsoft.com/office/drawing/2010/main'")]
@@ -851,6 +866,64 @@ namespace TestCases.XWPF.UserModel
 
             doc.FindAndReplaceText("new", "Big");
             ClassicAssert.AreEqual("Hello Big World", run.GetText(0));
+        }
+
+        [TestCase("Hello", "World", "World\u2011x", 1)]
+        [TestCase("x", "There", "Hello\u2011There", 1)]
+        [TestCase("\u2011", "\u2011\u2011", "Hello\u2011\u2011x", 0)]
+        [TestCase("o\u2011x", "0", "Hell0", 0)]
+        [TestCase("Hello\u2011x", "A\u2011B", "A\u2011B", 1)]
+        public void TestReplaceTextDoesNotDuplicateNoBreakHyphen(string oldText, string newText, string expected, int elements)
+        {
+            XWPFRun run = p.CreateRun();
+            run.SetText("Hello");
+            run.GetCTR().AddNewNoBreakHyphen();
+            run.GetCTR().AddNewT().Value = "x";
+
+            run.ReplaceText(oldText, newText);
+
+            ClassicAssert.AreEqual(expected, run.Text);
+            ClassicAssert.AreEqual(elements, run.GetCTR().SizeOfNoBreakHyphenArray());
+            XWPFDocument reopened = XWPFTestDataSamples.WriteOutAndReadBack(doc);
+            ClassicAssert.AreEqual(expected, reopened.Paragraphs[0].Runs[0].Text);
+        }
+
+        [Test]
+        public void TestParagraphReplaceTextAcrossRunsKeepsNoBreakHyphen()
+        {
+            XWPFRun first = p.CreateRun();
+            first.GetCTR().AddNewT().Value = "ab";
+            first.GetCTR().AddNewNoBreakHyphen();
+            first.GetCTR().AddNewT().Value = "Hel";
+            XWPFRun second = p.CreateRun();
+            second.SetText("lo");
+            second.GetCTR().AddNewNoBreakHyphen();
+
+            p.ReplaceText("Hello", "World");
+
+            ClassicAssert.AreEqual("ab\u2011World", first.Text);
+            ClassicAssert.AreEqual("\u2011", second.Text);
+            ClassicAssert.AreEqual(1, first.GetCTR().SizeOfNoBreakHyphenArray());
+        }
+
+        [Test]
+        public void TestFindAndReplaceTextDoesNotDuplicateNoBreakHyphen()
+        {
+            XWPFRun first = p.CreateRun();
+            first.SetText("Hello");
+            first.GetCTR().AddNewNoBreakHyphen();
+            first.GetCTR().AddNewT().Value = "Wor";
+            XWPFRun second = p.CreateRun();
+            second.SetText("ld");
+            second.GetCTR().AddNewNoBreakHyphen();
+            second.GetCTR().AddNewT().Value = "end";
+
+            doc.FindAndReplaceText("World", "There");
+
+            ClassicAssert.AreEqual("Hello\u2011There", first.Text);
+            ClassicAssert.AreEqual("\u2011end", second.Text);
+            ClassicAssert.AreEqual(1, first.GetCTR().SizeOfNoBreakHyphenArray());
+            ClassicAssert.AreEqual(1, second.GetCTR().SizeOfNoBreakHyphenArray());
         }
     }
 }
