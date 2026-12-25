@@ -38,8 +38,9 @@ namespace TestCases.XWPF.UserModel
         {
             const string wordprocessingNamespace = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
             var source = new XmlDocument();
-            source.LoadXml("""
-                <w:tbl xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+            source.LoadXml($"""
+                <w:tbl xmlns:w="{wordprocessingNamespace}">
+                  {(rowContent ? "<w:tblPr/><w:tblGrid/>" : "")}
                   <w:bookmarkStart w:id="1" w:name="marker"/>
                   <w:bookmarkEnd w:id="1"/>
                   <w:commentRangeStart w:id="2"/>
@@ -61,20 +62,32 @@ namespace TestCases.XWPF.UserModel
             var namespaceManager = new XmlNamespaceManager(source.NameTable);
             namespaceManager.AddNamespace("w", wordprocessingNamespace);
             var table = CT_Tbl.Parse(source.DocumentElement, namespaceManager);
-            if (rowContent)
-            {
-                table.Items1.AddRange(table.Items);
-                foreach (var name in table.ItemsElementName)
-                {
-                    table.Items1ElementName.Add((Items1ChoiceType)Enum.Parse(typeof(Items1ChoiceType), name.ToString()));
-                }
-                table.Items.Clear();
-                table.ItemsElementName.Clear();
-            }
 
             var saved = SerializeTable(table);
             var actual = saved.GetElementsByTagName("tbl", wordprocessingNamespace)[0].ChildNodes;
             AssertMarkup(source.DocumentElement.ChildNodes, actual);
+        }
+
+        [TestCase("<w:tblPr/><w:tblGrid><w:gridCol w:w='1200'/></w:tblGrid><w:bookmarkStart w:id='1' w:name='marker'/>")]
+        [TestCase("<w:bookmarkStart w:id='1' w:name='marker'/><w:tblPr/><w:tblGrid><w:gridCol w:w='1200'/></w:tblGrid>")]
+        [TestCase("<w:bookmarkStart w:id='1' w:name='marker'/>")]
+        public void TestBookmarkAroundTableRowRoundTrip(string beforeRow)
+        {
+            const string ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+            var source = new XmlDocument();
+            source.LoadXml($"""
+                <w:tbl xmlns:w="{ns}">
+                  {beforeRow}
+                  <w:tr><w:tc><w:p/></w:tc></w:tr>
+                  <w:bookmarkEnd w:id="1"/>
+                </w:tbl>
+                """);
+            var namespaces = new XmlNamespaceManager(source.NameTable);
+            namespaces.AddNamespace("w", ns);
+            var table = CT_Tbl.Parse(source.DocumentElement, namespaces);
+
+            ClassicAssert.AreEqual(1, table.SizeOfTrArray());
+            AssertMarkup(source.DocumentElement.ChildNodes, SerializeTable(table).GetElementsByTagName("tbl", ns)[0].ChildNodes);
         }
 
         [TestCase("tr")]
@@ -112,18 +125,16 @@ namespace TestCases.XWPF.UserModel
             }
         }
 
-        [TestCase("del")]
-        [TestCase("ins")]
-        [TestCase("moveFrom")]
-        [TestCase("moveTo")]
-        public void TestTableRunTrackChangePreservesElementName(string elementName)
+        [Test]
+        public void TestTableRunTrackChangePreservesElementName(
+            [Values("del", "ins", "moveFrom", "moveTo")] string elementName, [Values("w", "x")] string prefix)
         {
             const string wordprocessingNamespace = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
             var source = new XmlDocument();
             source.LoadXml($"""
-                <w:tbl xmlns:w="{wordprocessingNamespace}">
-                  <w:{elementName} w:id="42" w:author="editor" w:date="2026-01-01T00:00:00Z"/>
-                </w:tbl>
+                <{prefix}:tbl xmlns:{prefix}="{wordprocessingNamespace}">
+                  <{prefix}:{elementName} {prefix}:id="42" {prefix}:author="editor" {prefix}:date="2026-01-01T00:00:00Z"/>
+                </{prefix}:tbl>
                 """);
             var namespaces = new XmlNamespaceManager(source.NameTable);
             namespaces.AddNamespace("w", wordprocessingNamespace);

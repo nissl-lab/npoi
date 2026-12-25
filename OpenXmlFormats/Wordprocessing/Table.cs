@@ -63,7 +63,9 @@ namespace NPOI.OpenXmlFormats.Wordprocessing
             CT_Tbl ctObj = new CT_Tbl();
             foreach (XmlNode childNode in node.ChildNodes)
             {
-                if (childNode.LocalName == "customXmlMoveToRangeEnd")
+                // The same range markup may stand before tblPr or among the rows.
+                bool inRowContent = ctObj.tblPr != null || ctObj.tblGrid != null || ctObj.Items1.Count > 0;
+                if (!inRowContent && childNode.LocalName == "customXmlMoveToRangeEnd")
                 {
                     ctObj.Items.Add(CT_Markup.Parse(childNode, namespaceManager));
                     ctObj.ItemsElementName.Add(ItemsChoiceType30.customXmlMoveToRangeEnd);
@@ -73,77 +75,77 @@ namespace NPOI.OpenXmlFormats.Wordprocessing
                 else if (childNode.LocalName == "tblGrid")
                     ctObj.tblGrid = CT_TblGrid.Parse(childNode, namespaceManager);
 
-                else if (childNode.LocalName == "moveToRangeEnd")
+                else if (!inRowContent && childNode.LocalName == "moveToRangeEnd")
                 {
                     ctObj.Items.Add(CT_MarkupRange.Parse(childNode, namespaceManager));
                     ctObj.ItemsElementName.Add(ItemsChoiceType30.moveToRangeEnd);
                 }
-                else if (childNode.LocalName == "moveToRangeStart")
+                else if (!inRowContent && childNode.LocalName == "moveToRangeStart")
                 {
                     ctObj.Items.Add(CT_MoveBookmark.Parse(childNode, namespaceManager));
                     ctObj.ItemsElementName.Add(ItemsChoiceType30.moveToRangeStart);
                 }
-                else if (childNode.LocalName == "customXmlDelRangeEnd")
+                else if (!inRowContent && childNode.LocalName == "customXmlDelRangeEnd")
                 {
                     ctObj.Items.Add(CT_Markup.Parse(childNode, namespaceManager));
                     ctObj.ItemsElementName.Add(ItemsChoiceType30.customXmlDelRangeEnd);
                 }
-                else if (childNode.LocalName == "moveFromRangeStart")
+                else if (!inRowContent && childNode.LocalName == "moveFromRangeStart")
                 {
                     ctObj.Items.Add(CT_MoveBookmark.Parse(childNode, namespaceManager));
                     ctObj.ItemsElementName.Add(ItemsChoiceType30.moveFromRangeStart);
                 }
-                else if (childNode.LocalName == "bookmarkEnd")
+                else if (!inRowContent && childNode.LocalName == "bookmarkEnd")
                 {
                     ctObj.Items.Add(CT_MarkupRange.Parse(childNode, namespaceManager));
                     ctObj.ItemsElementName.Add(ItemsChoiceType30.bookmarkEnd);
                 }
-                else if (childNode.LocalName == "bookmarkStart")
+                else if (!inRowContent && childNode.LocalName == "bookmarkStart")
                 {
                     ctObj.Items.Add(CT_Bookmark.Parse(childNode, namespaceManager));
                     ctObj.ItemsElementName.Add(ItemsChoiceType30.bookmarkStart);
                 }
-                else if (childNode.LocalName == "commentRangeEnd")
+                else if (!inRowContent && childNode.LocalName == "commentRangeEnd")
                 {
                     ctObj.Items.Add(CT_MarkupRange.Parse(childNode, namespaceManager));
                     ctObj.ItemsElementName.Add(ItemsChoiceType30.commentRangeEnd);
                 }
-                else if (childNode.LocalName == "commentRangeStart")
+                else if (!inRowContent && childNode.LocalName == "commentRangeStart")
                 {
                     ctObj.Items.Add(CT_MarkupRange.Parse(childNode, namespaceManager));
                     ctObj.ItemsElementName.Add(ItemsChoiceType30.commentRangeStart);
                 }
-                else if (childNode.LocalName == "customXmlMoveToRangeStart")
+                else if (!inRowContent && childNode.LocalName == "customXmlMoveToRangeStart")
                 {
                     ctObj.Items.Add(CT_TrackChange.Parse(childNode, namespaceManager));
                     ctObj.ItemsElementName.Add(ItemsChoiceType30.customXmlMoveToRangeStart);
                 }
-                else if (childNode.LocalName == "customXmlInsRangeEnd")
+                else if (!inRowContent && childNode.LocalName == "customXmlInsRangeEnd")
                 {
                     ctObj.Items.Add(CT_Markup.Parse(childNode, namespaceManager));
                     ctObj.ItemsElementName.Add(ItemsChoiceType30.customXmlInsRangeEnd);
                 }
-                else if (childNode.LocalName == "customXmlInsRangeStart")
+                else if (!inRowContent && childNode.LocalName == "customXmlInsRangeStart")
                 {
                     ctObj.Items.Add(CT_TrackChange.Parse(childNode, namespaceManager));
                     ctObj.ItemsElementName.Add(ItemsChoiceType30.customXmlInsRangeStart);
                 }
-                else if (childNode.LocalName == "customXmlDelRangeStart")
+                else if (!inRowContent && childNode.LocalName == "customXmlDelRangeStart")
                 {
                     ctObj.Items.Add(CT_TrackChange.Parse(childNode, namespaceManager));
                     ctObj.ItemsElementName.Add(ItemsChoiceType30.customXmlDelRangeStart);
                 }
-                else if (childNode.LocalName == "customXmlMoveFromRangeEnd")
+                else if (!inRowContent && childNode.LocalName == "customXmlMoveFromRangeEnd")
                 {
                     ctObj.Items.Add(CT_Markup.Parse(childNode, namespaceManager));
                     ctObj.ItemsElementName.Add(ItemsChoiceType30.customXmlMoveFromRangeEnd);
                 }
-                else if (childNode.LocalName == "customXmlMoveFromRangeStart")
+                else if (!inRowContent && childNode.LocalName == "customXmlMoveFromRangeStart")
                 {
                     ctObj.Items.Add(CT_TrackChange.Parse(childNode, namespaceManager));
                     ctObj.ItemsElementName.Add(ItemsChoiceType30.customXmlMoveFromRangeStart);
                 }
-                else if (childNode.LocalName == "moveFromRangeEnd")
+                else if (!inRowContent && childNode.LocalName == "moveFromRangeEnd")
                 {
                     ctObj.Items.Add(CT_MarkupRange.Parse(childNode, namespaceManager));
                     ctObj.ItemsElementName.Add(ItemsChoiceType30.moveFromRangeEnd);

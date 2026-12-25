@@ -2082,9 +2082,9 @@ namespace NPOI.OpenXmlFormats.Wordprocessing
                 return null;
             var ctObj = new CT_RunTrackChange
             {
-                author = XmlHelper.ReadString(node.Attributes["w:author"]),
-                date = XmlHelper.ReadString(node.Attributes["w:date"]),
-                id = XmlHelper.ReadString(node.Attributes["w:id"])
+                author = XmlHelper.ReadString(node.Attributes["author", node.NamespaceURI]),
+                date = XmlHelper.ReadString(node.Attributes["date", node.NamespaceURI]),
+                id = XmlHelper.ReadString(node.Attributes["id", node.NamespaceURI])
             };
             foreach (XmlNode childNode in node.ChildNodes)
             {
