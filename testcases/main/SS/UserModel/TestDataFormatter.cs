@@ -660,6 +660,22 @@ namespace TestCases.SS.UserModel
             );
         }
 
+        [Test]
+        public void TestQuotedTextInDateFormat()
+        {
+            const double date = 45369.604166666664; // 2024-03-18 14:30
+            DataFormatter formatter = new DataFormatter(CultureInfo.GetCultureInfo("en-US"));
+            // the long date format of the Spanish and Portuguese versions of Excel
+            ClassicAssert.AreEqual("18 de March de 2024", formatter.FormatRawCellContents(date, -1, "[$-C0A]d\" de \"mmmm\" de \"yyyy;@"));
+            ClassicAssert.AreEqual("Date: 18/03/2024", formatter.FormatRawCellContents(date, -1, "\"Date: \"dd/mm/yyyy"));
+            ClassicAssert.AreEqual("18/03/2024 at 14:30", formatter.FormatRawCellContents(date, -1, "dd/mm/yyyy\" at \"hh:mm"));
+            ClassicAssert.AreEqual("At 2:30 PM", formatter.FormatRawCellContents(date, -1, "\"At \"h:mm AM/PM"));
+            ClassicAssert.AreEqual("14h 30m", formatter.FormatRawCellContents(date, -1, "h\"h \"mm\"m\""));
+            ClassicAssert.AreEqual("2024\u5e743\u670818\u65e5", formatter.FormatRawCellContents(date, -1, "yyyy\"\u5e74\"m\"\u6708\"d\"\u65e5\""));
+            ClassicAssert.AreEqual("Month 3", formatter.FormatRawCellContents(date, -1, "\"Month \"m"));
+            ClassicAssert.AreEqual("it's a\\b 18", formatter.FormatRawCellContents(date, -1, "\"it's a\\b \"d"));
+        }
+
         //TODO Fix these so that they work
         [Test]
         [Ignore("Fix these so that they work")]
