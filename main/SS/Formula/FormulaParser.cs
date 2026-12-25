@@ -2286,17 +2286,17 @@ namespace NPOI.SS.Formula
                 }
                 catch (FormatException)
                 {
-                    return new NumberPtg(numberStr);
+                    return CreateNumberPtg(numberStr);
                 }
                 catch (OverflowException)
                 {
-                    return new NumberPtg(numberStr);
+                    return CreateNumberPtg(numberStr);
                 }
                 if (IntPtg.IsInRange(intVal))
                 {
                     return new IntPtg(intVal);
                 }
-                return new NumberPtg(numberStr);
+                return CreateNumberPtg(numberStr);
             }
 
             if (number1 != null)
@@ -2313,7 +2313,18 @@ namespace NPOI.SS.Formula
                 number.Append(exponent);
             }
 
-            return new NumberPtg(number.ToString());
+            return CreateNumberPtg(number.ToString());
+        }
+
+        private static NumberPtg CreateNumberPtg(String numberStr)
+        {
+            // .NET Framework fails to parse a number beyond the double range, .NET returns infinity
+            if (!Double.TryParse(numberStr, NumberStyles.Float, CultureInfo.InvariantCulture, out double value)
+                || Double.IsInfinity(value))
+            {
+                throw new FormulaParseException("Number literal is too large: " + numberStr);
+            }
+            return new NumberPtg(value);
         }
 
 

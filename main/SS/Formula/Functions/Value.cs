@@ -204,12 +204,8 @@ namespace NPOI.SS.Formula.Functions
                     return Double.NaN;
                 }
             }
-            double d;
-            try
-            {
-                d = Double.Parse(sb.ToString(), CultureInfo.InvariantCulture);
-            }
-            catch (FormatException)
+            if (!Double.TryParse(sb.ToString(), NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out double d)
+                || Double.IsInfinity(d))
             {
                 // still a problem parsing the number - probably out of range
                 return Double.NaN;
