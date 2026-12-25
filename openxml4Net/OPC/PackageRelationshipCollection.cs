@@ -379,7 +379,7 @@ namespace NPOI.OpenXml4Net.OPC
                     TargetMode targetMode = TargetMode.Internal;
                     if (targetModeAttr != string.Empty)
                     {
-                        targetMode = targetModeAttr.ToLower()
+                        targetMode = targetModeAttr.ToLowerInvariant()
                                 .Equals("internal") ? TargetMode.Internal
                                 : TargetMode.External;
                     }
