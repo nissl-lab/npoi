@@ -61,6 +61,13 @@ namespace NPOI.SS.Formula
      */
     public class FormulaParser
     {
+        /// <summary>
+        /// The default value of <see cref="MaxNestingDepth"/>. Excel itself allows 64 levels of nested functions.
+        /// </summary>
+        public const int DefaultMaxNestingDepth = 128;
+
+        private static int _maxNestingDepth = DefaultMaxNestingDepth;
+
         private readonly String _formulaString;
         private readonly int _formulaLength;
         /** points at the next character to be read (after the {@link #look} codepoint) */
@@ -90,6 +97,9 @@ namespace NPOI.SS.Formula
         private readonly int _sheetIndex;
         private readonly int _rowIndex; // 0-based
 
+        /** the number of parentheses, function calls and unary signs enclosing the current parse position */
+        private int _nestingDepth;
+
         /**
          * Create the formula Parser, with the string that is To be
          *  Parsed against the supplied workbook.
@@ -112,6 +122,25 @@ namespace NPOI.SS.Formula
             _formulaLength = _formulaString.Length;
             _sheetIndex = sheetIndex;
             _rowIndex = rowIndex;
+        }
+
+        /// <summary>
+        /// The maximum number of nested parentheses, function calls and unary signs in a formula.
+        /// The parser is recursive, so a formula with too many levels could otherwise exhaust the call stack,
+        /// which ends the process. A formula with more levels is rejected with a <see cref="FormulaParseException"/>.
+        /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">The value is negative.</exception>
+        public static int MaxNestingDepth
+        {
+            get { return _maxNestingDepth; }
+            set
+            {
+                if (value < 0)
+                {
+                    throw new ArgumentOutOfRangeException(nameof(value), value, "The maximum nesting depth must not be negative");
+                }
+                _maxNestingDepth = value;
+            }
         }
 
 
@@ -272,6 +301,17 @@ namespace NPOI.SS.Formula
             }
             GetChar();
         }
+
+        private void EnterNesting()
+        {
+            if (_nestingDepth >= _maxNestingDepth)
+            {
+                throw new FormulaParseException("Formula has more than " + _maxNestingDepth
+                    + " levels of nested parentheses, functions or unary signs");
+            }
+            _nestingDepth++;
+        }
+
         private String ParseUnquotedIdentifier()
         {
             if (look == '\'')
@@ -1673,7 +1713,16 @@ namespace NPOI.SS.Formula
             }
 
             Match('(');
-            ParseNode[] args = Arguments();
+            ParseNode[] args;
+            EnterNesting();
+            try
+            {
+                args = Arguments();
+            }
+            finally
+            {
+                _nestingDepth--;
+            }
             Match(')');
 
             return GetFunction(name, nameToken, args);
@@ -1891,7 +1940,16 @@ namespace NPOI.SS.Formula
                     return ParseUnary(true);
                 case '(':
                     Match('(');
-                    ParseNode inside = UnionExpression();
+                    ParseNode inside;
+                    EnterNesting();
+                    try
+                    {
+                        inside = UnionExpression();
+                    }
+                    finally
+                    {
+                        _nestingDepth--;
+                    }
                     Match(')');
                     return new ParseNode(ParenthesisPtg.instance, inside);
                 case '"':
@@ -1918,7 +1976,16 @@ namespace NPOI.SS.Formula
         {
 
             bool numberFollows = IsDigit(look) || look == '.';
-            ParseNode factor = PowerFactor();
+            ParseNode factor;
+            EnterNesting();
+            try
+            {
+                factor = PowerFactor();
+            }
+            finally
+            {
+                _nestingDepth--;
+            }
 
             if (numberFollows)
             {

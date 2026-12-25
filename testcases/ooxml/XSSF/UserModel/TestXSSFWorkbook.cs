@@ -15,6 +15,7 @@
    limitations under the License.
 ==================================================================== */
 
+using ICSharpCode.SharpZipLib.Zip;
 using NPOI;
 using NPOI.OpenXml4Net.OPC;
 using NPOI.OpenXml4Net.OPC.Internal;
@@ -1458,6 +1459,104 @@ namespace TestCases.XSSF.UserModel
                 ICellStyle defaultStyle = wb.GetCellStyleAt(0);
                 ClassicAssert.IsNotNull(defaultStyle);
             }
+        }
+
+        private sealed class TrackingStream : MemoryStream
+        {
+            public bool IsClosed { get; private set; }
+
+            public TrackingStream(byte[] content) : base(content) { }
+
+            protected override void Dispose(bool disposing)
+            {
+                IsClosed = true;
+                base.Dispose(disposing);
+            }
+        }
+
+        private static byte[] ReadSampleFile(string name)
+        {
+            return File.ReadAllBytes(XSSFTestDataSamples.GetSampleFile(name).FullName);
+        }
+
+        [Test]
+        public void StreamIsClosedByDefault()
+        {
+            byte[] content = ReadSampleFile("47090.xlsx");
+
+            TrackingStream stream1 = new TrackingStream(content);
+            using(XSSFWorkbook wb = new XSSFWorkbook(stream1))
+            {
+                Assert.That(wb.NumberOfSheets, Is.EqualTo(2));
+                Assert.That(stream1.IsClosed, Is.True);
+            }
+
+            TrackingStream stream2 = new TrackingStream(content);
+            using(XSSFWorkbook wb = new XSSFWorkbook(stream2, true, false))
+            {
+                Assert.That(wb.NumberOfSheets, Is.EqualTo(2));
+                Assert.That(stream2.IsClosed, Is.True);
+            }
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void StreamCanBeLeftOpen(bool readOnly)
+        {
+            using(TrackingStream stream = new TrackingStream(ReadSampleFile("47090.xlsx")))
+            {
+                XSSFWorkbook wb = new XSSFWorkbook(stream, readOnly, leaveOpen: true);
+                Assert.That(wb.NumberOfSheets, Is.EqualTo(2));
+                Assert.That(stream.IsClosed, Is.False, "after loading");
+
+                wb.Close();
+                Assert.That(stream.IsClosed, Is.False, "after closing the workbook");
+
+                stream.Position = 0;
+                using(XSSFWorkbook again = new XSSFWorkbook(stream, readOnly, leaveOpen: true))
+                {
+                    Assert.That(again.NumberOfSheets, Is.EqualTo(2));
+                }
+            }
+        }
+
+        /// <summary>
+        /// Bug 67579: read several workbooks from one zip stream.
+        /// </summary>
+        [Test]
+        public void ReadFromZipStream()
+        {
+            string[] names = { "48495.xlsx", "47090.xlsx" };
+            MemoryStream zip = new MemoryStream();
+            using(ZipOutputStream zos = new ZipOutputStream(zip))
+            {
+                zos.IsStreamOwner = false;
+                foreach(string name in names)
+                {
+                    byte[] content = ReadSampleFile(name);
+                    zos.PutNextEntry(new ZipEntry(name));
+                    zos.Write(content, 0, content.Length);
+                    zos.CloseEntry();
+                }
+            }
+            zip.Position = 0;
+
+            List<string> read = new List<string>();
+            using(ZipInputStream zis = new ZipInputStream(zip))
+            {
+                ZipEntry entry;
+                while((entry = zis.GetNextEntry()) != null)
+                {
+                    using(XSSFWorkbook wb = new XSSFWorkbook(zis, true, leaveOpen: true))
+                    using(XSSFWorkbook expected = XSSFTestDataSamples.OpenSampleWorkbook(entry.Name))
+                    {
+                        Assert.That(wb.NumberOfSheets, Is.EqualTo(expected.NumberOfSheets));
+                        Assert.That(wb.GetSheetName(0), Is.EqualTo(expected.GetSheetName(0)));
+                    }
+                    read.Add(entry.Name);
+                }
+            }
+            Assert.That(read, Is.EqualTo(names));
         }
     }
 }

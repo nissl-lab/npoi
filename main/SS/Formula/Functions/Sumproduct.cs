@@ -97,6 +97,7 @@ namespace NPOI.SS.Formula.Functions
                 double val = GetScalarValue(evalArgs[n]);
                 term *= val;
             }
+            NumericFunction.CheckValue(term);
             return new NumberEval(term);
         }
 
@@ -187,6 +188,7 @@ namespace NPOI.SS.Formula.Functions
                 }
             }
 
+            NumericFunction.CheckValue(acc);
             return new NumberEval(acc);
         }
 

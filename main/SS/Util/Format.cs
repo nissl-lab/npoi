@@ -31,6 +31,14 @@ namespace NPOI.SS.Util
         }
         public abstract StringBuilder Format(object obj, StringBuilder toAppendTo, CultureInfo culture);
 
+        // BigDecimal isn't IConvertible, and its parameterless ToString() keeps using the culture that was
+        // current when the type was first used
+        private protected static double ToDouble(object obj)
+        {
+            object toConvert = obj is BigDecimal number ? number.ToString(CultureInfo.InvariantCulture) : obj;
+            return Convert.ToDouble(toConvert, CultureInfo.InvariantCulture);
+        }
+
         //public abstract Object Parse(string source);
         public abstract object ParseObject(string source, int pos);
         public TimeZoneInfo TimeZone
@@ -58,7 +66,7 @@ namespace NPOI.SS.Util
         /** Format a number as an SSN */
         public override string Format(object obj, CultureInfo culture)
         {
-            var result = Convert.ToDouble(obj, CultureInfo.InvariantCulture).ToString(df, culture);
+            var result = ToDouble(obj).ToString(df, culture);
             var sb = new StringBuilder();
             sb.Append(result.Substring(0, 3)).Append('-');
             sb.Append(result.Substring(3, 2)).Append('-');
@@ -99,7 +107,7 @@ namespace NPOI.SS.Util
         /** Format a number as Zip + 4 */
         public override string Format(object obj, CultureInfo culture)
         {
-            var result = Convert.ToDouble(obj, CultureInfo.InvariantCulture).ToString(df, culture);
+            var result = ToDouble(obj).ToString(df, culture);
             return result.Substring(0, 5)+'-'+result.Substring(5, 4);
         }
 
@@ -137,7 +145,7 @@ namespace NPOI.SS.Util
         /** Format a number as a phone number */
         public override string Format(object obj, CultureInfo culture)
         {
-            var result = Convert.ToDouble(obj, CultureInfo.InvariantCulture).ToString(df, culture);
+            var result = ToDouble(obj).ToString(df, culture);
             var sb = new StringBuilder();
             String seg1, seg2, seg3;
             var len = result.Length;
@@ -227,10 +235,7 @@ namespace NPOI.SS.Util
             }
             else
             {
-                object toConvert = obj;
-                if(obj is BigDecimal)
-                    toConvert = obj.ToString();
-                var value = Convert.ToDouble(toConvert, CultureInfo.InvariantCulture);
+                var value = ToDouble(obj);
                 var ret = value.ToString(_pattern, culture);
                 if (string.IsNullOrEmpty(ret))
                     ret = "0";

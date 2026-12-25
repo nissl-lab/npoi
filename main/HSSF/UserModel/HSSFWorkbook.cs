@@ -2368,14 +2368,21 @@ namespace NPOI.HSSF.UserModel
             set
             {
                 InternalWorkbook iwb = Workbook;
-                RecalcIdRecord recalc = iwb.RecalcId;
-                recalc.EngineId=(0);
+                if (value)
+                {
+                    // Excel recalculates if this is lower than the ID of its own engine
+                    iwb.RecalcId.EngineId = 0;
+                }
+                else if (ForceFormulaRecalculation)
+                {
+                    iwb.GetWorkbookRecordList().Remove(iwb.RecalcId);
+                }
             }
             get
             {
                 InternalWorkbook iwb = Workbook;
                 RecalcIdRecord recalc = (RecalcIdRecord)iwb.FindFirstRecordBySid(RecalcIdRecord.sid);
-                return recalc != null && recalc.EngineId != 0;
+                return recalc != null && recalc.EngineId == 0;
             }
         }
 

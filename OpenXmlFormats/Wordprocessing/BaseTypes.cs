@@ -31,7 +31,7 @@ namespace NPOI.OpenXmlFormats.Wordprocessing
             CT_OnOff ctObj = new CT_OnOff();
             if (node.Attributes["w:val"] != null)
             {
-                ctObj.valField = XmlHelper.ReadBool(node.Attributes["w:val"]);
+                ctObj.val = XmlHelper.ReadBool(node.Attributes["w:val"]);
             }
             else
             {
