@@ -103,11 +103,15 @@ namespace NPOI.SS.UserModel.Helpers
             // rows that are moved along
             CellRangeAddress overwrite;
             if(n > 0) {
-                // area is moved down => overwritten area is [endRow + n - movedRows, endRow + n]
-                overwrite = new CellRangeAddress(Math.Max(endRow + 1, endRow + n - movedRows), endRow + n, 0, 0);
+                // area is moved down => overwritten area is [endRow + n - movedRows + 1, endRow + n]
+                int firstRow = Math.Max(endRow + 1, endRow + n - movedRows + 1);
+                int lastRow = endRow + n;
+                overwrite = new CellRangeAddress(firstRow, lastRow, merged.FirstColumn, merged.LastColumn);
             } else {
-                // area is moved up => overwritten area is [startRow + n, startRow + n + movedRows]
-                overwrite = new CellRangeAddress(startRow + n, Math.Min(startRow - 1, startRow + n + movedRows), 0, 0);
+                // area is moved up => overwritten area is [startRow + n, startRow + n + movedRows - 1]
+                int firstRow = startRow + n;
+                int lastRow = Math.Min(startRow - 1, startRow + n + movedRows - 1);
+                overwrite = new CellRangeAddress(firstRow, lastRow, merged.FirstColumn, merged.LastColumn);
             }
 
             // if the merged-region and the overwritten area intersect, we need to remove it
