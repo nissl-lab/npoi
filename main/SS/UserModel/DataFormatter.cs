@@ -139,6 +139,12 @@ namespace NPOI.SS.UserModel
          *  in a numeric format 
          */
         private static readonly Regex alternateGrouping = new Regex("([#0]([^.#0])[#0]{3})", RegexOptions.Compiled);
+
+        /**
+         * A regex to find commas right after the decimal places, eg 0.0,,"M". Each one scales the
+         * number down by a thousand. Quoted, escaped, spacer and padding characters are skipped.
+         */
+        private static readonly Regex commasAfterDecimals = new Regex("\"[^\"]*\"|[\\\\_*].|(\\.[0#?]+)(,+)(?![0#?,])", RegexOptions.Compiled);
     
         /**
          * Cells formatted with a date or time format and which contain invalid date or time values
@@ -899,7 +905,10 @@ namespace NPOI.SS.UserModel
             // eg for a format like #'##0 which wants 12'345 not 12,345
             Match agm = alternateGrouping.Match(formatStr);
 
-            string format = cleanFormatForNumber(formatStr);
+            // .NET only scales by commas that are directly left of the decimal point
+            string format = commasAfterDecimals.Replace(formatStr,
+                m => m.Groups[2].Success ? m.Groups[2].Value + m.Groups[1].Value : m.Value);
+            format = cleanFormatForNumber(format);
             NumberFormatInfo symbols = decimalSymbols;
 
             // Do we need to change the grouping character?

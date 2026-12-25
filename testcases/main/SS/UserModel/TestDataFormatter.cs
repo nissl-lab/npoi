@@ -911,6 +911,25 @@ namespace TestCases.SS.UserModel
             ClassicAssert.AreEqual("1.000.000", dfIT.FormatRawCellContents(1e24, -1, "#,##0,,,,,,"));
         }
 
+        [TestCase(1500000, "0.0,,\"M\"", "1.5M")]
+        [TestCase(1500000, "$#,##0.0,\"K\"", "$1,500.0K")]
+        [TestCase(1234567, "#,##0.00,,\\ \\M", "1.23 M")]
+        [TestCase(1500000, "0.0,,_);(0.0,,)", "1.5")]
+        [TestCase(-1500000, "0.0,,_);(0.0,,)", "(1.5)")]
+        [TestCase(-1500000, "0.0,,\"M\";(0.0,,\"M\")", "(1.5M)")]
+        public void TestFormatWithScalingCommasBeforeText(double value, string format, string expected)
+        {
+            DataFormatter dfUS = new DataFormatter(CultureInfo.GetCultureInfo("en-US"));
+            ClassicAssert.AreEqual(expected, dfUS.FormatRawCellContents(value, -1, format));
+        }
+
+        [Test]
+        public void TestFormatWithScalingCommasBeforeTextOtherLocale()
+        {
+            DataFormatter dfIT = new DataFormatter(CultureInfo.GetCultureInfo("it-IT"));
+            ClassicAssert.AreEqual("1.500,0K", dfIT.FormatRawCellContents(1500000, -1, "#,##0.0,\"K\""));
+        }
+
         /**
          * bug 60031: DataFormatter parses months incorrectly when put at the end of date segment
          */
