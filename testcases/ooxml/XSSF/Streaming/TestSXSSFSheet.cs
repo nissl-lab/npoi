@@ -160,6 +160,102 @@ namespace TestCases.XSSF.Streaming
         }
 
         [Test]
+        public void AppendRowsToTemplate()
+        {
+            XSSFWorkbook template = new XSSFWorkbook();
+            ISheet templateSheet = template.CreateSheet();
+            templateSheet.CreateRow(1).CreateCell(0).SetCellValue("first");
+            templateSheet.CreateRow(2).CreateCell(0).SetCellValue("second");
+
+            using SXSSFWorkbook workbook = new SXSSFWorkbook(template, 1);
+            SXSSFSheet sheet = (SXSSFSheet)workbook.GetSheetAt(0);
+            Assert.That(sheet.FirstRowNum, Is.EqualTo(1));
+            Assert.That(sheet.LastRowNum, Is.EqualTo(2));
+            Assert.That(sheet.PhysicalNumberOfRows, Is.EqualTo(2));
+
+            IRow appended = sheet.CreateRow(sheet.LastRowNum + 1);
+            Assert.That(appended.RowNum, Is.EqualTo(3));
+            appended.CreateCell(0).SetCellValue("third");
+            sheet.CreateRow(5).CreateCell(0).SetCellValue("fourth");
+            Assert.That(sheet.FirstRowNum, Is.EqualTo(1));
+            Assert.That(sheet.LastRowNum, Is.EqualTo(5));
+            Assert.That(sheet.PhysicalNumberOfRows, Is.EqualTo(4));
+
+            sheet.FlushRows();
+            Assert.That(sheet.FirstRowNum, Is.EqualTo(1));
+            Assert.That(sheet.LastRowNum, Is.EqualTo(5));
+            Assert.That(sheet.PhysicalNumberOfRows, Is.EqualTo(4));
+
+            using IWorkbook reopened = SXSSFITestDataProvider.instance.WriteOutAndReadBack(workbook);
+            ISheet saved = reopened.GetSheetAt(0);
+            Assert.That(saved.GetRow(1).GetCell(0).StringCellValue, Is.EqualTo("first"));
+            Assert.That(saved.GetRow(2).GetCell(0).StringCellValue, Is.EqualTo("second"));
+            Assert.That(saved.GetRow(3).GetCell(0).StringCellValue, Is.EqualTo("third"));
+            Assert.That(saved.GetRow(5).GetCell(0).StringCellValue, Is.EqualTo("fourth"));
+        }
+
+        [Test]
+        public void CountSparseRowsAfterFlush()
+        {
+            using SXSSFWorkbook workbook = new SXSSFWorkbook(1);
+            SXSSFSheet sheet = (SXSSFSheet)workbook.CreateSheet();
+            sheet.CreateRow(3);
+            sheet.CreateRow(5);
+            sheet.CreateRow(7);
+            Assert.That(sheet.PhysicalNumberOfRows, Is.EqualTo(3));
+
+            sheet.FlushRows();
+            Assert.That(sheet.FirstRowNum, Is.EqualTo(3));
+            Assert.That(sheet.LastRowNum, Is.EqualTo(7));
+            Assert.That(sheet.PhysicalNumberOfRows, Is.EqualTo(3));
+            Assert.That(sheet.CreateRow(sheet.LastRowNum + 1).RowNum, Is.EqualTo(8));
+            Assert.That(sheet.PhysicalNumberOfRows, Is.EqualTo(4));
+        }
+
+        [Test]
+        public void RejectRowAlreadyFlushedByWindow()
+        {
+            using SXSSFWorkbook workbook = new SXSSFWorkbook(1);
+            SXSSFSheet sheet = (SXSSFSheet)workbook.CreateSheet();
+            sheet.CreateRow(3);
+            sheet.CreateRow(5);
+
+            Assert.Throws<ArgumentException>(() => sheet.CreateRow(3));
+            Assert.That(sheet.PhysicalNumberOfRows, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void RemoveAppendedRowFromTemplate()
+        {
+            using XSSFWorkbook template = new XSSFWorkbook();
+            ISheet templateSheet = template.CreateSheet();
+            templateSheet.CreateRow(1);
+            templateSheet.CreateRow(2);
+
+            using SXSSFWorkbook workbook = new SXSSFWorkbook(template, 1);
+            SXSSFSheet sheet = (SXSSFSheet)workbook.GetSheetAt(0);
+            IRow appended = sheet.CreateRow(3);
+            sheet.RemoveRow(appended);
+
+            Assert.That(sheet.LastRowNum, Is.EqualTo(2));
+            Assert.That(sheet.PhysicalNumberOfRows, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void AppendToEmptyTemplate()
+        {
+            XSSFWorkbook template = new XSSFWorkbook();
+            template.CreateSheet();
+            using SXSSFWorkbook workbook = new SXSSFWorkbook(template);
+            ISheet sheet = workbook.GetSheetAt(0);
+            Assert.That(sheet.FirstRowNum, Is.Zero);
+            Assert.That(sheet.LastRowNum, Is.Zero);
+            Assert.That(sheet.PhysicalNumberOfRows, Is.Zero);
+            sheet.CreateRow(0);
+            Assert.That(sheet.PhysicalNumberOfRows, Is.EqualTo(1));
+        }
+
+        [Test]
         public void ChangeRowNum()
         {
             SXSSFWorkbook wb = new SXSSFWorkbook(3);

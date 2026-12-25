@@ -202,6 +202,10 @@ namespace NPOI.XSSF.Streaming
         {
             get
             {
+                if (_sh.PhysicalNumberOfRows > 0)
+                {
+                    return _sh.FirstRowNum;
+                }
                 if (_writer.NumberOfFlushedRows > 0)
                 {
                     return _writer.LowestIndexOfFlushedRows;
@@ -321,9 +325,11 @@ namespace NPOI.XSSF.Streaming
         {
             get
             {
-                if (_rows.Count == 0)
-                    return _writer.NumberOfFlushedRows > 0 ? LastFlushedRowNumber : 0;
-                return  _LastRowNum;
+                if (_rows.Count > 0)
+                {
+                    return _LastRowNum;
+                }
+                return _writer.NumberOfFlushedRows > 0 ? LastFlushedRowNumber : _sh.LastRowNum;
             }
         }
 
@@ -361,7 +367,7 @@ namespace NPOI.XSSF.Streaming
         {
             get
             {
-                return _rows.Count + _writer.NumberOfFlushedRows;
+                return _sh.PhysicalNumberOfRows + _rows.Count + _writer.NumberOfFlushedRows;
             }
         }
 
@@ -697,11 +703,11 @@ namespace NPOI.XSSF.Streaming
             }
 
             // attempt to overwrite a row that is already flushed to disk
-            if (rownum <= _writer.NumberLastFlushedRow)
+            if (rownum <= LastFlushedRowNumber)
             {
                 throw new ArgumentException(
                         "Attempting to write a row[" + rownum + "] " +
-                        "in the range [0," + _writer.NumberLastFlushedRow + "] that is already written to disk.");
+                        "in the range [0," + LastFlushedRowNumber + "] that is already written to disk.");
             }
 
             // attempt to overwrite a existing row in the input template
