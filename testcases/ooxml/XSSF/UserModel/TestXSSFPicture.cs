@@ -54,6 +54,22 @@ namespace TestCases.XSSF.UserModel
             wb.Close();
         }
 
+        [Test]
+        public void ResizeWithoutSheetFormatPr()
+        {
+            using XSSFWorkbook wb = new XSSFWorkbook();
+            IPicture expected = CreatePicture(wb.CreateSheet(), 1, 1);
+            expected.Resize();
+            XSSFSheet sheet = (XSSFSheet)wb.CreateSheet();
+            sheet.GetCTWorksheet().sheetFormatPr = null;
+            IPicture pict = CreatePicture(sheet, 1, 1);
+
+            AssertCompletes(() => pict.Resize());
+
+            Assert.That(pict.ClientAnchor.Row2, Is.EqualTo(expected.ClientAnchor.Row2));
+            Assert.That(pict.ClientAnchor.Dy2, Is.EqualTo(expected.ClientAnchor.Dy2));
+        }
+
 
         [Test]
         public void Create()

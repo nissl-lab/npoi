@@ -225,6 +225,7 @@ namespace NPOI.SS.Util
 
             double w = 0;
             int col2 = anchor.Col1;
+            int lastCol = sheet.Workbook.SpreadsheetVersion.LastColumnIndex;
             int dx2 = 0;
 
             //space in the leftmost cell
@@ -238,7 +239,7 @@ namespace NPOI.SS.Util
                 w -= anchor.Dx1 / (double)Units.EMU_PER_PIXEL;
             }
 
-            while (w < scaledWidth)
+            while (w < scaledWidth && col2 <= lastCol)
             {
                 w += sheet.GetColumnWidthInPixels(col2++);
             }
@@ -258,11 +259,18 @@ namespace NPOI.SS.Util
                 }
                 if (dx2 < 0) dx2 = 0;
             }
+            else if (col2 > lastCol)
+            {
+                //the picture doesn't fit, end it at the right edge of the sheet
+                col2 = lastCol;
+                dx2 = isHSSF ? 1023 : (int)(sheet.GetColumnWidthInPixels(col2) * Units.EMU_PER_PIXEL);
+            }
             anchor.Col2 = (/*setter*/col2);
             anchor.Dx2 = (/*setter*/dx2);
 
             double h = 0;
             int row2 = anchor.Row1;
+            int lastRow = sheet.Workbook.SpreadsheetVersion.LastRowIndex;
             int dy2 = 0;
 
             h = GetRowHeightInPixels(sheet, row2++);
@@ -275,7 +283,7 @@ namespace NPOI.SS.Util
                 h -= anchor.Dy1 / (double)Units.EMU_PER_PIXEL;
             }
 
-            while (h < scaledHeight)
+            while (h < scaledHeight && row2 <= lastRow)
             {
                 h += GetRowHeightInPixels(sheet, row2++);
             }
@@ -293,6 +301,12 @@ namespace NPOI.SS.Util
                     dy2 = (int)((ch - delta) * Units.EMU_PER_PIXEL);
                 }
                 if (dy2 < 0) dy2 = 0;
+            }
+            else if (row2 > lastRow)
+            {
+                //the picture doesn't fit, end it at the bottom edge of the sheet
+                row2 = lastRow;
+                dy2 = isHSSF ? 255 : (int)(GetRowHeightInPixels(sheet, row2) * Units.EMU_PER_PIXEL);
             }
 
             anchor.Row2 = (/*setter*/row2);
