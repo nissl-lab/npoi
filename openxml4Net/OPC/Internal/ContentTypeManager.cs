@@ -122,11 +122,10 @@ namespace NPOI.OpenXml4Net.OPC.Internal
          */
         public void AddContentType(PackagePartName partName, String contentType)
         {
-            bool defaultCTExists = false;
             String extension = partName.Extension.ToLower();
+            bool defaultCTExists = this.defaultContentType.TryGetValue(extension, out String defaultCT);
             if ((extension.Length == 0)
-                    || (this.defaultContentType.ContainsKey(extension) && !(defaultCTExists = this.defaultContentType
-                            .ContainsValue(contentType))))
+                    || (defaultCTExists && defaultCT != contentType))
                 this.AddOverrideContentType(partName, contentType);
             else if (!defaultCTExists)
                 this.AddDefaultContentType(extension, contentType);
