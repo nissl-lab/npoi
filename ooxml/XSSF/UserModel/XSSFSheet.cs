@@ -1818,6 +1818,23 @@ namespace NPOI.XSSF.UserModel
             return null;
         }
 
+        internal bool IsInArrayFormulaRange(int rowIndex, int columnIndex)
+        {
+            EnsureWorksheetLoaded();
+            return arrayFormulas.Exists(range => range.IsInRange(rowIndex, columnIndex));
+        }
+
+        internal void OnMoveSingleCellArrayFormula(XSSFCell cell, int oldColumn)
+        {
+            EnsureWorksheetLoaded();
+            int rowIndex = cell.RowIndex;
+            CellRangeAddress newRange = new CellRangeAddress(rowIndex, rowIndex, cell.ColumnIndex, cell.ColumnIndex);
+            // The same range can be registered more than once, see XSSFColumn.Cells
+            arrayFormulas.RemoveAll(range => range.IsInRange(rowIndex, oldColumn));
+            arrayFormulas.Add(newRange);
+            cell.GetCTCell().f.@ref = newRange.FormatAsString();
+        }
+
         /// <summary>
         /// when a cell with a 'master' shared formula is removed,  the next
         /// cell in the range becomes the master
@@ -1846,12 +1863,13 @@ namespace NPOI.XSSF.UserModel
                             int firstColumn = i == cell.RowIndex ? cell.ColumnIndex + 1 : ref1.FirstColumn;
                             for(int j = firstColumn; j <= ref1.LastColumn; j++)
                             {
-                                XSSFCell nextCell = (XSSFCell) row.GetCell(j);
+                                XSSFCell nextCell = (XSSFCell) row.GetCell(j, MissingCellPolicy.RETURN_NULL_AND_BLANK);
                                 if(nextCell != null
                                    && nextCell.CellType == CellType.Formula)
                                 {
                                     CT_CellFormula nextF = nextCell.GetCTCell().f;
-                                    if(nextF.t == ST_CellFormulaType.shared
+                                    if(nextF != null
+                                       && nextF.t == ST_CellFormulaType.shared
                                        && nextF.si == f.si)
                                     {
                                         nextF.Value = nextCell.GetCellFormula(evalWb);

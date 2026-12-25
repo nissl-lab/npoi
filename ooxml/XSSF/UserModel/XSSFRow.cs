@@ -744,9 +744,75 @@ namespace NPOI.XSSF.UserModel
             }
         }
 
+        /// <summary>
+        /// Moves the supplied cell to a new column, which must not already have a cell there!
+        /// The cell keeps its value, style and formula. Formulas, comments and hyperlinks that
+        /// refer to the old position are not adjusted. A rejected move leaves the row unchanged.
+        /// </summary>
+        /// <param name="cell">The cell to move</param>
+        /// <param name="newColumn">The new column number (0 based)</param>
+        /// <exception cref="ArgumentException">if newColumn is out of range or already has a cell,
+        /// or if the cell does not belong to this row</exception>
+        /// <exception cref="InvalidOperationException">if the move would change part of a
+        /// multi-cell array formula</exception>
         public void MoveCell(ICell cell, int newColumn)
         {
-            throw new NotImplementedException();
+            XSSFCell.CheckBounds(newColumn);
+            if (_cells.ContainsKey(newColumn))
+            {
+                throw new ArgumentException("Asked to move cell to column " + newColumn + " but there's already a cell there");
+            }
+
+            // Compare instances: a cell that was removed or replaced still reports this row as its parent
+            if (cell == null || !_cells.TryGetValue(cell.ColumnIndex, out ICell ownCell) || !ReferenceEquals(ownCell, cell))
+            {
+                throw new ArgumentException("Asked to move a cell, but it didn't belong to our row");
+            }
+
+            XSSFCell xcell = (XSSFCell)cell;
+            int oldColumn = xcell.ColumnIndex;
+            bool isArrayFormula = xcell.IsPartOfArrayFormulaGroup;
+            if ((isArrayFormula && xcell.ArrayFormulaRange.NumberOfCells > 1)
+                || _sheet.IsInArrayFormulaRange(RowNum, newColumn))
+            {
+                throw new InvalidOperationException("Cannot move cell " + xcell.GetReference() + " to column " + newColumn
+                    + " because a multi-cell array formula is affected. You cannot change part of an array.");
+            }
+
+            if (xcell.CellType == CellType.Formula)
+            {
+                DetachFromSharedFormula(xcell);
+                // The calculation chain is keyed by the old reference
+                ((XSSFWorkbook)_sheet.Workbook).OnDeleteFormula(xcell);
+            }
+
+            // Cells read from a file may have no reference and rely on their position in the XML,
+            // which stops being valid once the row has a gap or a different order.
+            foreach (XSSFCell other in _cells.Values)
+            {
+                if (other.GetCTCell().r == null)
+                {
+                    other.SetCellNum(other.ColumnIndex);
+                }
+            }
+
+            // A style inherited from the old column has to become the cell's own before it moves
+            xcell.ApplyDefaultCellStyleIfNecessary();
+
+            _cells.Remove(oldColumn);
+            xcell.SetCellNum(newColumn);
+            _cells.Add(newColumn, xcell);
+
+            if (isArrayFormula)
+            {
+                _sheet.OnMoveSingleCellArrayFormula(xcell, oldColumn);
+            }
+
+            // Recompute the bounds now: UpdateCacheOnAdd would take an unknown (-1) bound left by
+            // the removal as "no other cells" and set it to the new column.
+            _sortedCellCache = null;
+            _cachedFirstCellNum = GetFirstKey();
+            _cachedLastCellNum = GetLastKey();
         }
 
         public IRow CopyRowTo(int targetIndex)
@@ -835,6 +901,25 @@ namespace NPOI.XSSF.UserModel
             }
             //if (cellnum < 0 || cellnum >= cells.Count) return null;
             return cell;
+        }
+
+        // Shared formulas are resolved relative to the cell's position, so a cell needs its own copy
+        // of the formula before it moves. If it is the master, the next cell of the group takes over.
+        private void DetachFromSharedFormula(XSSFCell cell)
+        {
+            CT_CellFormula f = cell.GetCTCell().f;
+            if (f == null || f.t != ST_CellFormulaType.shared)
+            {
+                return;
+            }
+
+            // Resolve the formula before OnDeleteFormula replaces the master
+            string formula = cell.CellFormula;
+            _sheet.OnDeleteFormula(cell, null);
+            f.Value = formula;
+            f.t = ST_CellFormulaType.normal;
+            f.@ref = null;
+            f.si = 0;
         }
 
         private int GetFirstKey()
