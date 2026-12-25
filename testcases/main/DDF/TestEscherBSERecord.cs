@@ -112,5 +112,44 @@ namespace TestCases.DDF
                     , record.ToString());
         }
 
+        // Mirrors TestEscherBSERecord.fillFieldsReturnsBytesConsumedNotReconstructedSize,
+        // added in Apache POI by PR #1105.
+        [Test]
+        public void FillFieldsReturnsBytesConsumedNotReconstructedSize()
+        {
+            const int blipBodyLen = 16 + 4 + 16 + 8 + 4 + 1 + 1 + 10; // = 60 declared bytes after the header
+            const int cbSave = 30;                                    // overstated: only 10 picture bytes declared
+            const int trailing = 20;                                  // BSE remaining data
+            const int bseBodyLen = 36 + (8 + blipBodyLen) + trailing; // = 124
+
+            byte[] data = new byte[8 + bseBodyLen];                   // = 132
+            int pos = 0;
+
+            // BSE header
+            LittleEndian.PutShort(data, pos, unchecked((short)0x0002)); pos += 2; // options
+            LittleEndian.PutShort(data, pos, EscherBSERecord.RECORD_ID); pos += 2; // 0xF007
+            LittleEndian.PutInt(data, pos, bseBodyLen); pos += 4;
+            pos += 36; // fixed BSE fields, content irrelevant here
+
+            // Embedded metafile (WMF) blip
+            LittleEndian.PutShort(data, pos, unchecked((short)0x2160)); pos += 2; // options
+            LittleEndian.PutShort(data, pos, EscherMetafileBlip.RECORD_ID_WMF); pos += 2; // 0xF01B
+            LittleEndian.PutInt(data, pos, blipBodyLen); pos += 4;
+            pos += 16;                                  // UID
+            LittleEndian.PutInt(data, pos, 0); pos += 4; // cb (uncompressed size)
+            pos += 16;                                  // bounds
+            pos += 8;                                   // point size
+            LittleEndian.PutInt(data, pos, cbSave); pos += 4;
+            data[pos++] = 0xFE;                         // compression: none
+            data[pos++] = 0xFE;                         // filter
+            // the 10 declared picture bytes and the 20 trailing bytes stay zero
+
+            EscherBSERecord r = new EscherBSERecord();
+            int bytesWritten = r.FillFields(data, 0, new DefaultEscherRecordFactory());
+
+            ClassicAssert.AreEqual(8 + bseBodyLen, bytesWritten,
+                "BSE must report its declared on-disk length, not the blip's reconstructed size");
+        }
+
     }
 }
