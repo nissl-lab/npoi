@@ -73,6 +73,7 @@ namespace TestCases.SS.Formula.Functions
          * a real part such as "-i" or "3i", whose coefficient the regex captures as the real part
          */
         [Test]
+        [SetCulture("en-US")] // COMPLEX reads and writes numbers in the current culture
         public void TestImaginaryAndImRealOfComplex()
         {
             double[][] parts = {

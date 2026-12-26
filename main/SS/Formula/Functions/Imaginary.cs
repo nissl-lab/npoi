@@ -55,6 +55,7 @@ namespace NPOI.SS.Formula.Functions
         public static int GROUP2_IMAGINARY_INTEGER_OR_DOUBLE = 2;
         public static int GROUP3_IMAGINARY_SIGN = 3;
         public static int GROUP4_IMAGINARY_INTEGER_OR_DOUBLE = 4;
+        public static int GROUP5_IMAGINARY_GROUP = 5;
 
         public override ValueEval Evaluate(int srcRowIndex, int srcColumnIndex, ValueEval inumberVE)
         {
@@ -77,7 +78,7 @@ namespace NPOI.SS.Formula.Functions
             String imaginary = "";
             if (result == true)
             {
-                String imaginaryGroup = m.Groups[5].Value;
+                String imaginaryGroup = m.Groups[GROUP5_IMAGINARY_GROUP].Value;
                 bool hasImaginaryPart = imaginaryGroup.Equals("i") || imaginaryGroup.Equals("j");
 
                 if (imaginaryGroup.Length == 0)
@@ -125,7 +126,7 @@ namespace NPOI.SS.Formula.Functions
         /// </summary>
         internal static bool IsImaginaryOnly(System.Text.RegularExpressions.Match m)
         {
-            return m.Groups[5].Length != 0 && m.Groups[GROUP3_IMAGINARY_SIGN].Length == 0
+            return m.Groups[GROUP5_IMAGINARY_GROUP].Length != 0 && m.Groups[GROUP3_IMAGINARY_SIGN].Length == 0
                 && m.Groups[GROUP4_IMAGINARY_INTEGER_OR_DOUBLE].Length == 0;
         }
 
