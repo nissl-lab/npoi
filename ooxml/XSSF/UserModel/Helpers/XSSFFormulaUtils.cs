@@ -151,7 +151,15 @@ namespace NPOI.XSSF.UserModel.Helpers
                         UpdatePtg(ptg, oldName, newName);
                     }
                     String updatedFormula = FormulaRenderer.ToFormulaString(_fpwb, ptgs);
-                    if (!formula.Equals(updatedFormula)) f.Value = (updatedFormula);
+                    if (!formula.Equals(updatedFormula))
+                    {
+                        f.Value = (updatedFormula);
+                        if (f.t == ST_CellFormulaType.shared)
+                        {
+                            // the sheet resolves the other cells of the group from its own copy of the master formula
+                            ((XSSFSheet)cell.Sheet).OnReadCell(cell);
+                        }
+                    }
                 }
             }
         }
