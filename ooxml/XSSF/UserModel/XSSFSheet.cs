@@ -33,6 +33,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Cysharp.Text;
 using System.Xml;
 using CT_Shape = NPOI.OpenXmlFormats.Vml.CT_Shape;
@@ -4019,8 +4020,8 @@ namespace NPOI.XSSF.UserModel
 
             // Table numbers need to be unique in the file, not just
             //  unique within the sheet. Find the next one
-            int tableNumber = GetPackagePart().Package
-                .GetPartsByContentType(XSSFRelation.TABLE.ContentType).Count + 1;
+            int tableNumber = GetNextPartNumber(XSSFRelation.TABLE, GetPackagePart().Package
+                .GetPartsByContentType(XSSFRelation.TABLE.ContentType).Count + 1);
             RelationPart rp = CreateRelationship(
                 XSSFRelation.TABLE,
                 XSSFFactory.GetInstance(),
@@ -4045,6 +4046,139 @@ namespace NPOI.XSSF.UserModel
                 tables.Values
             );
             return tableList;
+        }
+
+        // A sheet made by XSSFWorkbook.CloneSheet starts out related to the table parts of the source sheet,
+        // and a table part shared by two sheets is not a valid workbook: give each copy its own part, id and name.
+        internal void CloneTables()
+        {
+            var wb = (XSSFWorkbook)Workbook;
+            foreach (KeyValuePair<string, XSSFTable> entry in tables.ToList())
+            {
+                var table = entry.Value;
+                uint id = 1;
+                HashSet<string> usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                for (int i = 0; i < wb.NumberOfSheets; i++)
+                {
+                    foreach (XSSFTable t in ((XSSFSheet)wb.GetSheetAt(i)).GetTables())
+                    {
+                        id = Math.Max(id, t.GetCTTable().id + 1);
+                        if (!string.IsNullOrEmpty(t.Name))
+                            usedNames.Add(t.Name);
+                        if (!string.IsNullOrEmpty(t.DisplayName))
+                            usedNames.Add(t.DisplayName);
+                    }
+                }
+
+                var clonedTable = CreateTable();
+                byte[] xml;
+                using (var ms = new MemoryStream())
+                {
+                    var doc = new TableDocument();
+                    doc.SetTable(table.GetCTTable());
+                    doc.Save(ms);
+                    xml = ms.ToArray();
+                }
+                using (var ms = new MemoryStream(xml))
+                {
+                    clonedTable.ReadFrom(ConvertStreamToXml(ms));
+                }
+
+                string oldName = string.IsNullOrEmpty(table.DisplayName) ? table.Name : table.DisplayName;
+                string baseName = string.IsNullOrEmpty(table.Name) ? (string.IsNullOrEmpty(oldName) ? "Table" + id : oldName) : table.Name;
+                string newName = baseName;
+                for (int n = 2; usedNames.Contains(newName) || wb.GetName(newName) != null; n++)
+                {
+                    newName = baseName + n;
+                }
+                var ct = clonedTable.GetCTTable();
+                ct.id = id;
+                clonedTable.Name = newName;
+                clonedTable.DisplayName = newName;
+
+                if (!string.IsNullOrEmpty(oldName))
+                {
+                    var structuredRef = new Regex("(?<![\\w.])" + Regex.Escape(oldName) + "\\[",
+                        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+                    string replacement = newName + "[";
+                    string retarget(string f) => RetargetStructuredReferences(f, structuredRef, replacement);
+                    if (ct.tableColumns != null)
+                    {
+                        foreach (CT_TableColumn col in ct.tableColumns.tableColumn)
+                        {
+                            if (col.calculatedColumnFormula != null)
+                                col.calculatedColumnFormula.Value = retarget(col.calculatedColumnFormula.Value);
+                            if (col.totalsRowFormula != null)
+                                col.totalsRowFormula.Value = retarget(col.totalsRowFormula.Value);
+                        }
+                    }
+                    if (clonedTable.StartCellReference is CellReference firstCell &&
+                        clonedTable.EndCellReference is CellReference lastCell)
+                    {
+                        for (int r = firstCell.Row; r <= lastCell.Row; r++)
+                        {
+                            if (GetRow(r) is not XSSFRow row)
+                                continue;
+                            for (int c = firstCell.Col; c <= lastCell.Col; c++)
+                            {
+                                var f = (row.GetCell(c) as XSSFCell)?.GetCTCell().f;
+                                if (f != null && !string.IsNullOrEmpty(f.Value))
+                                    f.Value = retarget(f.Value);
+                            }
+                        }
+                    }
+                }
+
+                RemoveRelation(table, false);
+                tables.Remove(entry.Key);
+                worksheet.tableParts.tablePart.RemoveAll(tp => tp.id == entry.Key);
+                worksheet.tableParts.count = (uint)worksheet.tableParts.tablePart.Count;
+            }
+        }
+
+        private static string RetargetStructuredReferences(string formula, Regex structuredRef, string replacement)
+        {
+            if (string.IsNullOrEmpty(formula))
+                return formula;
+            if (formula.IndexOf('"') < 0)
+                return structuredRef.Replace(formula, replacement);
+
+            System.Text.StringBuilder sb = new System.Text.StringBuilder(formula.Length);
+            int segStart = 0;
+            int i = 0;
+            while (i < formula.Length)
+            {
+                if (formula[i] == '"')
+                {
+                    if (i > segStart)
+                        sb.Append(structuredRef.Replace(formula.Substring(segStart, i - segStart), replacement));
+                    int quoteStart = i;
+                    i++;
+                    while (i < formula.Length)
+                    {
+                        if (formula[i] == '"')
+                        {
+                            i++;
+                            if (i < formula.Length && formula[i] == '"')
+                            {
+                                i++;
+                                continue;
+                            }
+                            break;
+                        }
+                        i++;
+                    }
+                    sb.Append(formula, quoteStart, i - quoteStart);
+                    segStart = i;
+                }
+                else
+                {
+                    i++;
+                }
+            }
+            if (segStart < formula.Length)
+                sb.Append(structuredRef.Replace(formula.Substring(segStart), replacement));
+            return sb.ToString();
         }
 
         #region ISheet Members
