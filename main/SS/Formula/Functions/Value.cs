@@ -66,6 +66,20 @@ namespace NPOI.SS.Formula.Functions
          */
         private static Double ConvertTextToNumber(String strText)
         {
+            // accounting style negative numbers: "(5)" is -5
+            String trimmed = strText.Trim();
+            if (trimmed.Length > 2 && trimmed[0] == '(' && trimmed[trimmed.Length - 1] == ')')
+            {
+                String inner = trimmed.Substring(1, trimmed.Length - 2).Trim();
+                if (inner.Length == 0 || inner[0] == '(' || inner[0] == '+' || inner[0] == '-')
+                {
+                    return Double.NaN;
+                }
+                double amount = ConvertTextToNumber(inner);
+                // a sign inside the parentheses is not a number
+                return amount < 0 ? Double.NaN : -amount;
+            }
+
             bool foundCurrency = false;
             bool foundUnaryPlus = false;
             bool foundUnaryMinus = false;
