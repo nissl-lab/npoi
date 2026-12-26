@@ -630,6 +630,7 @@ namespace TestCases.SS.UserModel
             IWorkbook wb = _testDataProvider.CreateWorkbook();
             ICell cell = wb.CreateSheet("Sheet1").CreateRow(0).CreateCell(0);
             cell.CellFormula = ("B1&C1");
+            ClassicAssert.AreEqual(CellType.Formula, cell.CellType);
             try
             {
                 cell.SetCellValue(wb.GetCreationHelper().CreateRichTextString("hello"));
@@ -638,6 +639,7 @@ namespace TestCases.SS.UserModel
             {
                 throw new AssertionException("Identified bug 44606");
             }
+            ClassicAssert.AreEqual(CellType.Formula, cell.CellType);
         }
 
         /**
@@ -1078,6 +1080,35 @@ namespace TestCases.SS.UserModel
             }
 
             wb.Close();
+        }
+
+        [Test]
+        public void TestFormulaSetValueDoesNotChangeType()
+        {
+            using (IWorkbook wb = _testDataProvider.CreateWorkbook())
+            {
+                ISheet sheet = wb.CreateSheet();
+                IRow row = sheet.CreateRow(0);
+                ICell cell = row.CreateCell(0);
+                cell.SetCellFormula("SQRT(-1)");
+
+                ClassicAssert.AreEqual(CellType.Formula, cell.CellType);
+
+                cell.SetCellValue(DateTime.UtcNow);
+                ClassicAssert.AreEqual(CellType.Formula, cell.CellType);
+
+                cell.SetCellValue(1.0);
+                ClassicAssert.AreEqual(CellType.Formula, cell.CellType);
+
+                cell.SetCellValue("test");
+                ClassicAssert.AreEqual(CellType.Formula, cell.CellType);
+
+                cell.SetCellValue(wb.GetCreationHelper().CreateRichTextString("test"));
+                ClassicAssert.AreEqual(CellType.Formula, cell.CellType);
+
+                cell.SetCellValue(false);
+                ClassicAssert.AreEqual(CellType.Formula, cell.CellType);
+            }
         }
     }
 }

@@ -766,5 +766,34 @@ namespace TestCases.SS.UserModel
             cellValue = formatter.FormatCellValue(cell, installevaluator);
             ClassicAssert.AreEqual("Referenced value in sheet 2" + suffix, cellValue);
         }
+
+        [Test]
+        public void TestFormulaEvaluatorEvaluateVlookupFormulaCell()
+        {
+            using (IWorkbook wb = _testDataProvider.CreateWorkbook())
+            {
+                ISheet mainSheet = wb.CreateSheet("main");
+                ISheet otherSheet = wb.CreateSheet("other");
+                IRow otherRow1 = otherSheet.CreateRow(0);
+                otherRow1.CreateCell(0, CellType.String).SetCellValue("Thing One");
+                otherRow1.CreateCell(1, CellType.String).SetCellValue("1");
+                IRow otherRow2 = otherSheet.CreateRow(1);
+                otherRow2.CreateCell(0, CellType.String).SetCellValue("Thing Two");
+                otherRow2.CreateCell(1, CellType.String).SetCellValue("2");
+
+                IRow row = mainSheet.CreateRow(0);
+                row.CreateCell(0, CellType.String).SetCellValue("Thing Two");
+                ICell a2 = row.CreateCell(1, CellType.Formula);
+                string formula = "VLOOKUP(A1,other!A:B,2,FALSE)";
+                a2.SetCellFormula(formula);
+
+                IFormulaEvaluator evaluator = wb.GetCreationHelper().CreateFormulaEvaluator();
+                CellType resultType = evaluator.EvaluateFormulaCell(a2);
+                ClassicAssert.AreEqual(CellType.String, resultType);
+                ClassicAssert.AreEqual("2", a2.StringCellValue);
+                ClassicAssert.AreEqual(CellType.Formula, a2.CellType);
+                ClassicAssert.AreEqual(formula, a2.CellFormula);
+            }
+        }
     }
 }

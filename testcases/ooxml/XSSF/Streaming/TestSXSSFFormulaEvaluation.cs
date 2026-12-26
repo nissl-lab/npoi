@@ -19,11 +19,16 @@
 
 namespace TestCases.XSSF.Streaming
 {
+    using NPOI.OpenXmlFormats.Spreadsheet;
     using NPOI.SS.UserModel;
     using NPOI.XSSF;
     using NPOI.XSSF.Streaming;
     using NPOI.XSSF.UserModel;
     using NUnit.Framework;using NUnit.Framework.Legacy;
+    using System;
+    using System.IO;
+    using System.IO.Compression;
+    using System.Xml.Linq;
     using TestCases.SS.UserModel;
 
     /**
@@ -196,6 +201,138 @@ namespace TestCases.XSSF.Streaming
             Assume.That(false, "This test is disabled because it fails for SXSSF because " +
                         "handling of errors in formulas is slightly different than in XSSF, " +
                         "but this proved to be non-trivial to solve...");
+        }
+
+        [TestCase(false, true)]
+        [TestCase(true, false)]
+        public void TestEvaluateAndReopenAllResultTypes(bool useSharedStringsTable, bool useEvaluateAll)
+        {
+            string specialText = "  a<b & \"c\" > d  ";
+            DateTime expectedDate = new DateTime(2024, 2, 29);
+
+            byte[] bytes;
+            using (SXSSFWorkbook wb = new SXSSFWorkbook(null, 100, false, useSharedStringsTable))
+            {
+                IRow row = wb.CreateSheet("Data").CreateRow(0);
+                row.CreateCell(0).SetCellValue(specialText);
+                row.CreateCell(1).SetCellValue(70);
+                string[] formulas = { "B1*2", "DATE(2024,2,29)", "A1&\"!\"", "IF(B1<0,\"x\",\"\")", "CHAR(10)", "\"   \"", "B1>50", "B1<50", "NA()" };
+                for (int i = 0; i < formulas.Length; i++)
+                    row.CreateCell(i + 2).SetCellFormula(formulas[i]);
+
+                IFormulaEvaluator eval = wb.GetCreationHelper().CreateFormulaEvaluator();
+                if (useEvaluateAll) eval.EvaluateAll();
+                else for (int i = 2; i <= 10; i++) eval.EvaluateFormulaCell(row.GetCell(i));
+
+                ClassicAssert.AreEqual(CellType.Formula, row.GetCell(4).CellType);
+                ClassicAssert.AreEqual(specialText + "!", row.GetCell(4).StringCellValue);
+                ClassicAssert.AreEqual(expectedDate, row.GetCell(3).DateCellValue);
+
+                using (MemoryStream ms = new MemoryStream()) { wb.Write(ms); bytes = ms.ToArray(); }
+            }
+
+            using (MemoryStream ms = new MemoryStream(bytes))
+            using (ZipArchive zip = new ZipArchive(ms, ZipArchiveMode.Read))
+            using (Stream s = zip.GetEntry("xl/worksheets/sheet1.xml").Open())
+            {
+                XDocument doc = XDocument.Load(s, LoadOptions.PreserveWhitespace);
+                XNamespace ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+                XElement CellXml(string r) => System.Linq.Enumerable.First(doc.Descendants(ns + "c"), c => (string)c.Attribute("r") == r);
+
+                ClassicAssert.IsNull(CellXml("C1").Attribute("t"));
+                ClassicAssert.AreEqual("140", CellXml("C1").Element(ns + "v")?.Value);
+                ClassicAssert.AreEqual("str", (string)CellXml("E1").Attribute("t"));
+                ClassicAssert.AreEqual("str", (string)CellXml("F1").Attribute("t"));
+                ClassicAssert.IsNull(CellXml("F1").Element(ns + "v"));
+                ClassicAssert.AreEqual("preserve", (string)CellXml("G1").Element(ns + "v")?.Attribute(XNamespace.Xml + "space"));
+                ClassicAssert.AreEqual("preserve", (string)CellXml("H1").Element(ns + "v")?.Attribute(XNamespace.Xml + "space"));
+                ClassicAssert.AreEqual("b", (string)CellXml("I1").Attribute("t"));
+                ClassicAssert.AreEqual("1", CellXml("I1").Element(ns + "v")?.Value);
+                ClassicAssert.AreEqual("b", (string)CellXml("J1").Attribute("t"));
+                ClassicAssert.AreEqual("0", CellXml("J1").Element(ns + "v")?.Value);
+                ClassicAssert.AreEqual("e", (string)CellXml("K1").Attribute("t"));
+                ClassicAssert.AreEqual("#N/A", CellXml("K1").Element(ns + "v")?.Value);
+            }
+
+            using (MemoryStream ms = new MemoryStream(bytes))
+            using (XSSFWorkbook xwb = new XSSFWorkbook(ms))
+            {
+                IRow xr = xwb.GetSheet("Data").GetRow(0);
+                ClassicAssert.AreEqual(specialText, xr.GetCell(0).StringCellValue);
+                ClassicAssert.AreEqual(70.0, xr.GetCell(1).NumericCellValue);
+                CellType[] expectedTypes = { CellType.Numeric, CellType.Numeric, CellType.String, CellType.String, CellType.String, CellType.String, CellType.Boolean, CellType.Boolean, CellType.Error };
+                for (int i = 0; i < expectedTypes.Length; i++)
+                {
+                    ClassicAssert.AreEqual(CellType.Formula, xr.GetCell(i + 2).CellType);
+                    ClassicAssert.AreEqual(expectedTypes[i], xr.GetCell(i + 2).CachedFormulaResultType);
+                }
+                ClassicAssert.AreEqual(140.0, xr.GetCell(2).NumericCellValue);
+                ClassicAssert.AreEqual(expectedDate, xr.GetCell(3).DateCellValue);
+                ClassicAssert.AreEqual(specialText + "!", xr.GetCell(4).StringCellValue);
+                ClassicAssert.AreEqual("", xr.GetCell(5).StringCellValue);
+                ClassicAssert.AreEqual("\n", xr.GetCell(6).StringCellValue);
+                ClassicAssert.AreEqual("   ", xr.GetCell(7).StringCellValue);
+                ClassicAssert.IsTrue(xr.GetCell(8).BooleanCellValue);
+                ClassicAssert.IsFalse(xr.GetCell(9).BooleanCellValue);
+                ClassicAssert.AreEqual(FormulaError.NA.Code, xr.GetCell(10).ErrorCellValue);
+            }
+        }
+
+        [Test]
+        public void TestFlushedRowsKeepEvaluatedFormulaResults()
+        {
+            byte[] bytes;
+            using (SXSSFWorkbook wb = new SXSSFWorkbook(2))
+            {
+                ISheet sheet = wb.CreateSheet("Stream");
+                IFormulaEvaluator eval = wb.GetCreationHelper().CreateFormulaEvaluator();
+                IRow r0 = sheet.CreateRow(0);
+                r0.CreateCell(0).SetCellValue(10);
+                r0.CreateCell(1).SetCellFormula("\"row0-\"&A1");
+                r0.CreateCell(2).SetCellFormula("A1=10");
+                r0.CreateCell(3).SetCellFormula("1/0");
+                for (int i = 1; i <= 3; i++) eval.EvaluateFormulaCell(r0.GetCell(i));
+                sheet.CreateRow(1);
+                sheet.CreateRow(2);
+                sheet.CreateRow(3);
+                Assert.Throws<RowFlushedException>(() => eval.EvaluateAll());
+                using (MemoryStream ms = new MemoryStream()) { wb.Write(ms); bytes = ms.ToArray(); }
+            }
+
+            using (MemoryStream ms = new MemoryStream(bytes))
+            using (XSSFWorkbook xwb = new XSSFWorkbook(ms))
+            {
+                IRow r0 = xwb.GetSheet("Stream").GetRow(0);
+                ClassicAssert.AreEqual("row0-10", r0.GetCell(1).StringCellValue);
+                ClassicAssert.IsTrue(r0.GetCell(2).BooleanCellValue);
+                ClassicAssert.AreEqual(FormulaError.DIV0.Code, r0.GetCell(3).ErrorCellValue);
+            }
+        }
+
+        [Test]
+        public void TestInternalErrorLabelsDoNotReachSavedXml()
+        {
+            byte[] bytes;
+            using (SXSSFWorkbook wb = new SXSSFWorkbook())
+            {
+                IRow row = wb.CreateSheet("Err").CreateRow(0);
+                row.CreateCell(0).SetCellFormula("A1");
+                row.CreateCell(1).SetCellFormula("NA()");
+                wb.GetCreationHelper().CreateFormulaEvaluator().EvaluateFormulaCell(row.GetCell(0));
+                row.GetCell(1).SetCellErrorValue(FormulaError.FUNCTION_NOT_IMPLEMENTED.Code);
+                using (MemoryStream ms = new MemoryStream()) { wb.Write(ms); bytes = ms.ToArray(); }
+            }
+
+            using (MemoryStream ms = new MemoryStream(bytes))
+            using (ZipArchive zip = new ZipArchive(ms, ZipArchiveMode.Read))
+            using (StreamReader sr = new StreamReader(zip.GetEntry("xl/worksheets/sheet1.xml").Open()))
+            {
+                string xml = sr.ReadToEnd();
+                ClassicAssert.IsFalse(xml.Contains("~CIRCULAR~REF~"));
+                ClassicAssert.IsFalse(xml.Contains("~FUNCTION~NOT~IMPLEMENTED~"));
+                ClassicAssert.IsTrue(xml.Contains("<c r=\"A1\"><f>A1</f></c>"));
+                ClassicAssert.IsTrue(xml.Contains("<c r=\"B1\"><f>NA()</f></c>"));
+            }
         }
     }
 
