@@ -66,18 +66,75 @@ namespace NPOI.SS.Formula.Functions
 
                 // collect pairs of ranges and criteria
                 AreaEval[] ae = new AreaEval[(args.Length - firstCriteria) / 2];
-                IMatchPredicate[] mp = new IMatchPredicate[ae.Length];
+                ValueEval[] criteria = new ValueEval[ae.Length];
                 for(int i = firstCriteria, k = 0; i < (args.Length - 1); i += 2, k++)
                 {
                     ae[k] = ConvertRangeArg(args[i]);
-
-                    mp[k] = Countif.CreateCriteriaPredicate(args[i + 1], ec.RowIndex, ec.ColumnIndex);
+                    criteria[k] = args[i + 1];
                 }
 
                 ValidateCriteriaRanges(sumRange, ae);
+
+                // an array gives one result for each element, a cell range is reduced to a single cell
+                int height = 1;
+                int width = 1;
+                foreach(ValueEval criterion in criteria)
+                {
+                    if(criterion is CacheAreaEval array)
+                    {
+                        height = Math.Max(height, array.Height);
+                        width = Math.Max(width, array.Width);
+                    }
+                }
+
+                if(height == 1 && width == 1)
+                {
+                    return EvaluateElement(sumRange, ae, criteria, 0, 0, ec);
+                }
+
+                ValueEval[] results = new ValueEval[height * width];
+                for(int r = 0; r < height; r++)
+                {
+                    for(int c = 0; c < width; c++)
+                    {
+                        results[r * width + c] = EvaluateElement(sumRange, ae, criteria, r, c, ec);
+                    }
+                }
+
+                return new CacheAreaEval(ec.RowIndex, ec.ColumnIndex, ec.RowIndex + height - 1, ec.ColumnIndex + width - 1, results);
+            }
+            catch(EvaluationException e)
+            {
+                return e.GetErrorEval();
+            }
+        }
+
+        /// <summary>
+        /// Evaluate the function for one element of the criteria arrays
+        /// </summary>
+        /// <param name="sumRange">the range to aggregate, if used</param>
+        /// <param name="ranges">criteria ranges</param>
+        /// <param name="criteria">criteria arguments, one for each range</param>
+        /// <param name="row">relative row of the element</param>
+        /// <param name="column">relative column of the element</param>
+        /// <param name="ec">the context of the formula cell</param>
+        /// <returns>the computed value or an <see cref="ErrorEval"/></returns>
+        private ValueEval EvaluateElement(AreaEval sumRange, AreaEval[] ranges, ValueEval[] criteria,
+            int row, int column, OperationEvaluationContext ec)
+        {
+            try
+            {
+                IMatchPredicate[] mp = new IMatchPredicate[criteria.Length];
+                for(int k = 0; k < criteria.Length; k++)
+                {
+                    mp[k] = criteria[k] is CacheAreaEval array
+                        ? Countif.CreateCriteriaPredicate(array, array.FirstRow + row, array.FirstColumn + column)
+                        : Countif.CreateCriteriaPredicate(criteria[k], ec.RowIndex, ec.ColumnIndex);
+                }
+
                 ValidateCriteria(mp);
 
-                return AggregateMatchingCells(CreateAggregator(), sumRange, ae, mp);
+                return AggregateMatchingCells(CreateAggregator(), sumRange, ranges, mp);
             }
             catch(EvaluationException e)
             {

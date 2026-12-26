@@ -131,6 +131,117 @@ namespace TestCases.SS.Formula.Functions
             CellValue evaluate = evaluator.Evaluate(cell);
             ClassicAssert.AreEqual(2.0d, evaluate.NumberValue, 0.00000000000001);
         }
+
+        // A1:E1 = foo, foo, bar, baz, bar and A2:E2 = 1, 2, 3, 4, 5
+        private ISheet CreateSheetForArrayCriteria()
+        {
+            ISheet sheet = workbook.CreateSheet("test");
+            IRow row1 = sheet.CreateRow(0);
+            IRow row2 = sheet.CreateRow(1);
+            string[] texts = { "foo", "foo", "bar", "baz", "bar" };
+            for(int i = 0; i < texts.Length; i++)
+            {
+                row1.CreateCell(i).SetCellValue(texts[i]);
+                row2.CreateCell(i).SetCellValue(i + 1);
+            }
+            return sheet;
+        }
+
+        private void AssertFormula(ISheet sheet, int rowIndex, int columnIndex, string formula, double expected)
+        {
+            IRow row = sheet.GetRow(rowIndex) ?? sheet.CreateRow(rowIndex);
+            ICell cell = row.CreateCell(columnIndex);
+            cell.SetCellFormula(formula);
+            AssertNumeric(cell, formula, expected);
+        }
+
+        private void AssertNumeric(ICell cell, string formula, double expected)
+        {
+            CellValue value = workbook.GetCreationHelper().CreateFormulaEvaluator().Evaluate(cell);
+            string message = formula + " in " + cell.Address;
+            Assert.That(value.CellType, Is.EqualTo(CellType.Numeric), message + " gave error code " + value.ErrorValue);
+            Assert.That(value.NumberValue, Is.EqualTo(expected), message);
+        }
+
+        /// <summary>
+        /// Bug 70005 - SUM(COUNTIFS) with an array of criteria used only one of them, picked by the position
+        /// of the formula cell, and gave #VALUE! when that position is outside the array.
+        /// </summary>
+        [TestCase(0)]
+        [TestCase(3)]
+        public void TestBug70005(int columnIndex)
+        {
+            ISheet sheet = CreateSheetForArrayCriteria();
+
+            AssertFormula(sheet, 2, columnIndex, "SUM(COUNTIFS(A1:F1,{\"bar\",\"baz\"}))", 3);
+            AssertFormula(sheet, 3, columnIndex, "SUM(COUNTIFS(A1:F1,{\"bar\";\"foo\"}))", 4);
+            AssertFormula(sheet, 4, columnIndex, "SUM(COUNTIFS(A1:F1,{\"bar\",\"baz\"},A2:F2,\">3\"))", 2);
+        }
+
+        [Test]
+        public void TestArrayCriteriaGiveOneResultForEachElement()
+        {
+            ISheet sheet = CreateSheetForArrayCriteria();
+
+            AssertFormula(sheet, 2, 3, "MAX(COUNTIFS(A1:F1,{\"baz\",\"bar\"}))", 2);
+            AssertFormula(sheet, 3, 3, "SUMPRODUCT(COUNTIFS(A1:F1,{\"bar\",\"baz\"}),{10,1})", 21);
+            // outside of an array formula a cell shows the first element
+            AssertFormula(sheet, 4, 3, "COUNTIFS(A1:F1,{\"baz\",\"bar\"})", 1);
+        }
+
+        [Test]
+        public void TestTwoArrayCriteria()
+        {
+            ISheet sheet = CreateSheetForArrayCriteria();
+
+            // two rows are matched element by element: bar and >3, foo and >1
+            AssertFormula(sheet, 2, 3, "SUM(COUNTIFS(A1:F1,{\"bar\",\"foo\"},A2:F2,{\">3\",\">1\"}))", 2);
+            // a row and a column give every combination: bar and >3, foo and >3, bar and >1, foo and >1
+            AssertFormula(sheet, 3, 3, "SUM(COUNTIFS(A1:F1,{\"bar\",\"foo\"},A2:F2,{\">3\";\">1\"}))", 4);
+        }
+
+        [Test]
+        public void TestArrayCriteriaInSumifsMaxifsMinifs()
+        {
+            ISheet sheet = CreateSheetForArrayCriteria();
+
+            AssertFormula(sheet, 2, 3, "SUM(SUMIFS(A2:F2,A1:F1,{\"bar\",\"foo\"}))", 11);
+            AssertFormula(sheet, 3, 3, "MAX(MAXIFS(A2:F2,A1:F1,{\"baz\",\"foo\"}))", 4);
+            AssertFormula(sheet, 4, 3, "MIN(MINIFS(A2:F2,A1:F1,{\"baz\",\"bar\"}))", 3);
+        }
+
+        [Test]
+        public void TestErrorInArrayCriteria()
+        {
+            ISheet sheet = CreateSheetForArrayCriteria();
+            ICell cell = sheet.CreateRow(2).CreateCell(3);
+            cell.SetCellFormula("SUM(COUNTIFS(A1:F1,{\"bar\",#N/A}))");
+
+            CellValue value = workbook.GetCreationHelper().CreateFormulaEvaluator().Evaluate(cell);
+            Assert.That(value.CellType, Is.EqualTo(CellType.Error));
+            Assert.That(value.ErrorValue, Is.EqualTo(FormulaError.NA.Code));
+        }
+
+        [Test]
+        public void TestArrayCriteriaInArrayFormula()
+        {
+            ISheet sheet = CreateSheetForArrayCriteria();
+            string formula = "COUNTIFS(A1:F1,{\"bar\",\"baz\",\"foo\"})";
+            ICell[] cells = sheet.SetArrayFormula(formula, CellRangeAddress.ValueOf("H4:J4")).FlattenedCells;
+
+            AssertNumeric(cells[0], formula, 2);
+            AssertNumeric(cells[1], formula, 1);
+            AssertNumeric(cells[2], formula, 2);
+        }
+
+        [Test]
+        public void TestRangeCriteriaUseCellInSameColumn()
+        {
+            ISheet sheet = CreateSheetForArrayCriteria();
+
+            AssertFormula(sheet, 2, 0, "COUNTIFS(A1:F1,A1:F1)", 2);
+            AssertFormula(sheet, 2, 3, "SUM(COUNTIFS(A1:F1,A1:F1))", 1);
+        }
     }
 
 }
