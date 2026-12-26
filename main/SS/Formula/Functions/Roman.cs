@@ -54,21 +54,18 @@ namespace NPOI.SS.Formula.Functions
 
         public override ValueEval Evaluate(int srcRowIndex, int srcColumnIndex, ValueEval numberVE, ValueEval formVE)
         {
-            int number = 0;
+            double number = 0;
+            double form = 0;
             try
             {
-                ValueEval ve = OperandResolver.GetSingleValue(numberVE, srcRowIndex, srcColumnIndex);
-                number = OperandResolver.CoerceValueToInt(ve);
-            }
-            catch (EvaluationException e)
-            {
-                return e.GetErrorEval();
-            }
+                // an omitted number counts as 0
+                if (numberVE != MissingArgEval.instance)
+                {
+                    ValueEval ve = OperandResolver.GetSingleValue(numberVE, srcRowIndex, srcColumnIndex);
+                    number = Math.Truncate(OperandResolver.CoerceValueToDouble(ve));
+                }
 
-            int form = 0;
-            if (formVE != MissingArgEval.instance)
-            {
-                try
+                if (formVE != MissingArgEval.instance)
                 {
                     ValueEval ve = OperandResolver.GetSingleValue(formVE, srcRowIndex, srcColumnIndex);
                     if (ve is BoolEval boolEval)
@@ -78,24 +75,17 @@ namespace NPOI.SS.Formula.Functions
                     }
                     else
                     {
-                        form = OperandResolver.CoerceValueToInt(ve);
+                        form = Math.Truncate(OperandResolver.CoerceValueToDouble(ve));
                     }
                 }
-                catch (EvaluationException e)
-                {
-                    return e.GetErrorEval();
-                }
+            }
+            catch (EvaluationException e)
+            {
+                return e.GetErrorEval();
             }
 
-            if (number < 0)
-            {
-                return ErrorEval.VALUE_INVALID;
-            }
-            if (number > 3999)
-            {
-                return ErrorEval.VALUE_INVALID;
-            }
-            if (form > 4 || form < 0)
+            // check the range before the casts below, which would overflow
+            if (!(number >= 0 && number <= 3999) || !(form >= 0 && form <= 4))
             {
                 return ErrorEval.VALUE_INVALID;
             }
@@ -104,14 +94,14 @@ namespace NPOI.SS.Formula.Functions
                 return new StringEval("");
             }
 
-            String result = integerToRoman(number);
+            String result = integerToRoman((int)number);
 
             if (form == 0)
             {
                 return new StringEval(result);
             }
 
-            return new StringEval(MakeConcise(result, form));
+            return new StringEval(MakeConcise(result, (int)form));
         }
 
         /**

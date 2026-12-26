@@ -20,6 +20,14 @@ namespace TestCases.SS.Formula.Functions
         [TestCase("ROMAN(499,FALSE)", "ID")]
         [TestCase("ROMAN(\"12\")", "XII")]
         [TestCase("ROMAN(0)", "")]
+        [TestCase("ROMAN(,)", "")]
+        [TestCase("ROMAN(,1)", "")]
+        [TestCase("ROMAN(1.9)", "I")]
+        [TestCase("ROMAN(499,1.9)", "LDVLIV")]
+        [TestCase("ROMAN(499,4.9)", "ID")]
+        [TestCase("ROMAN(3999.9)", "MMMCMXCIX")]
+        [TestCase("ROMAN(-0.5)", "")]
+        [TestCase("ROMAN(499,-0.5)", "CDXCIX")]
         public void TestValue(string formula, string expected)
         {
             using(HSSFWorkbook wb = new HSSFWorkbook())
@@ -41,6 +49,12 @@ namespace TestCases.SS.Formula.Functions
         [TestCase("ROMAN(0,5)", "#VALUE!")]
         [TestCase("ROMAN(4000,NA())", "#N/A")]
         [TestCase("ROMAN(-1,NA())", "#N/A")]
+        [TestCase("ROMAN(,5)", "#VALUE!")]
+        [TestCase("ROMAN(,NA())", "#N/A")]
+        [TestCase("ROMAN(-1.5)", "#VALUE!")]
+        [TestCase("ROMAN(499,-1.5)", "#VALUE!")]
+        [TestCase("ROMAN(1E+10)", "#VALUE!")]
+        [TestCase("ROMAN(499,1E+10)", "#VALUE!")]
         public void TestError(string formula, string expected)
         {
             using(HSSFWorkbook wb = new HSSFWorkbook())
