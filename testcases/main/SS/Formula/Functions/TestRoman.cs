@@ -37,6 +37,10 @@ namespace TestCases.SS.Formula.Functions
         [TestCase("ROMAN(5,\"a\")", "#VALUE!")]
         [TestCase("ROMAN(NA())", "#N/A")]
         [TestCase("ROMAN(5,NA())", "#N/A")]
+        [TestCase("ROMAN(0,NA())", "#N/A")]
+        [TestCase("ROMAN(0,5)", "#VALUE!")]
+        [TestCase("ROMAN(4000,NA())", "#N/A")]
+        [TestCase("ROMAN(-1,NA())", "#N/A")]
         public void TestError(string formula, string expected)
         {
             using(HSSFWorkbook wb = new HSSFWorkbook())

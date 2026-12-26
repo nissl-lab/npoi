@@ -64,18 +64,6 @@ namespace NPOI.SS.Formula.Functions
             {
                 return e.GetErrorEval();
             }
-            if (number < 0)
-            {
-                return ErrorEval.VALUE_INVALID;
-            }
-            if (number > 3999)
-            {
-                return ErrorEval.VALUE_INVALID;
-            }
-            if (number == 0)
-            {
-                return new StringEval("");
-            }
 
             int form = 0;
             if (formVE != MissingArgEval.instance)
@@ -99,9 +87,21 @@ namespace NPOI.SS.Formula.Functions
                 }
             }
 
+            if (number < 0)
+            {
+                return ErrorEval.VALUE_INVALID;
+            }
+            if (number > 3999)
+            {
+                return ErrorEval.VALUE_INVALID;
+            }
             if (form > 4 || form < 0)
             {
                 return ErrorEval.VALUE_INVALID;
+            }
+            if (number == 0)
+            {
+                return new StringEval("");
             }
 
             String result = integerToRoman(number);
