@@ -28,8 +28,11 @@ namespace TestCases.XSSF.Extractor
     using NPOI;
     using NPOI.HSSF;
     using NPOI.HSSF.Extractor;
+    using NPOI.OpenXml4Net.OPC;
+    using NPOI.SS.UserModel;
     using NPOI.XSSF;
     using NPOI.XSSF.Extractor;
+    using NPOI.XSSF.UserModel;
     using NUnit.Framework;
     using NUnit.Framework.Legacy;
     using System.Text.RegularExpressions;
@@ -429,6 +432,30 @@ namespace TestCases.XSSF.Extractor
                 "should not be able to find appended phonetic run");
             ex.Close();
 
+        }
+
+        [Test]
+        [SetCulture("de-DE")]
+        public void TestNumbersInCultureWithCommaAsDecimalSeparator()
+        {
+            using MemoryStream stream = new MemoryStream();
+            using(XSSFWorkbook wb = new XSSFWorkbook())
+            {
+                ICellStyle style = wb.CreateCellStyle();
+                style.DataFormat = wb.CreateDataFormat().GetFormat("0.00");
+                IRow row = wb.CreateSheet().CreateRow(0);
+                row.CreateCell(0).SetCellValue(1.5);
+                row.CreateCell(1).SetCellFormula("A1*2.5");
+                row.GetCell(0).CellStyle = style;
+                row.GetCell(1).CellStyle = style;
+                wb.GetCreationHelper().CreateFormulaEvaluator().EvaluateAll();
+                wb.Write(stream, true);
+            }
+            stream.Position = 0;
+
+            XSSFEventBasedExcelExtractor ex = new XSSFEventBasedExcelExtractor(OPCPackage.Open(stream));
+            StringAssert.Contains("1,50\t3,75", ex.Text);
+            ex.Close();
         }
     }
 }

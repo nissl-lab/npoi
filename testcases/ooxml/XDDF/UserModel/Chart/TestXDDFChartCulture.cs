@@ -21,6 +21,7 @@ using System;
 using System.Globalization;
 using System.IO;
 using System.Threading;
+using NPOI.OpenXmlFormats.Dml.Chart;
 using NPOI.SS.UserModel;
 using NPOI.XSSF.UserModel;
 using NPOI.XDDF.UserModel.Chart;
@@ -124,6 +125,18 @@ namespace TestCases.XDDF.UserModel.Chart
             {
                 Thread.CurrentThread.CurrentCulture = originalCulture;
             }
+        }
+
+        [Test]
+        [SetCulture("de-DE")]
+        public void TestReadNumericPointInNonUSCulture()
+        {
+            CT_NumDataSource source = new CT_NumDataSource();
+            CT_NumData cache = source.AddNewNumRef().AddNewNumCache();
+            cache.AddNewPtCount().val = 1;
+            cache.AddNewPt().v = "1200.5";
+
+            ClassicAssert.AreEqual(1200.5, XDDFDataSourcesFactory.FromDataSource(source).GetPointAt(0));
         }
 
         [Test]
