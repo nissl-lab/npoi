@@ -67,7 +67,7 @@ namespace NPOI.SS.Formula.Functions
                 String realGroup = m.Groups[(2)].Value;
                 bool hasRealPart = realGroup.Length != 0;
 
-                if (realGroup.Length == 0)
+                if (realGroup.Length == 0 || Imaginary.IsImaginaryOnly(m))
                 {
                     return new StringEval(Convert.ToString(0));
                 }
