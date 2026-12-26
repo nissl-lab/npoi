@@ -601,5 +601,22 @@ namespace TestCases.XWPF.UserModel
             ClassicAssert.IsTrue(ctStyles.IsSetDocDefaults());
             ClassicAssert.AreEqual(5, ctStyles.GetStyleList().Count);
         }
+
+        /// <summary>
+        /// https://github.com/nissl-lab/npoi/issues/1670
+        /// </summary>
+        [Test]
+        public void AddingADocxPartKeepsTheContentTypeOfTheDocument()
+        {
+            XWPFDocument doc = XWPFTestDataSamples.OpenSampleDocument("SampleDoc.docx");
+            PackagePartName chunk = PackagingUriHelper.CreatePartName("/word/chunk.docx");
+            doc.Package.CreatePart(chunk, XWPFRelation.DOCUMENT.ContentType);
+
+            OPCPackage back = XWPFTestDataSamples.WriteOutAndReadBack(doc).Package;
+
+            PackagePartName main = PackagingUriHelper.CreatePartName("/word/document.xml");
+            ClassicAssert.AreEqual(XWPFRelation.DOCUMENT.ContentType, back.GetPart(main).ContentType);
+            ClassicAssert.AreEqual(XWPFRelation.DOCUMENT.ContentType, back.GetPart(chunk).ContentType);
+        }
     }
 }
