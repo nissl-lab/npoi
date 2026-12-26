@@ -19,6 +19,7 @@
 
 namespace TestCases.XSSF.Streaming
 {
+    using ICSharpCode.SharpZipLib.Zip;
     using NPOI.OpenXmlFormats.Spreadsheet;
     using NPOI.SS.UserModel;
     using NPOI.XSSF;
@@ -27,7 +28,6 @@ namespace TestCases.XSSF.Streaming
     using NUnit.Framework;using NUnit.Framework.Legacy;
     using System;
     using System.IO;
-    using System.IO.Compression;
     using System.Xml.Linq;
     using TestCases.SS.UserModel;
 
@@ -232,8 +232,8 @@ namespace TestCases.XSSF.Streaming
             }
 
             using (MemoryStream ms = new MemoryStream(bytes))
-            using (ZipArchive zip = new ZipArchive(ms, ZipArchiveMode.Read))
-            using (Stream s = zip.GetEntry("xl/worksheets/sheet1.xml").Open())
+            using (ZipFile zip = new ZipFile(ms))
+            using (Stream s = zip.GetInputStream(zip.GetEntry("xl/worksheets/sheet1.xml")))
             {
                 XDocument doc = XDocument.Load(s, LoadOptions.PreserveWhitespace);
                 XNamespace ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
@@ -324,8 +324,8 @@ namespace TestCases.XSSF.Streaming
             }
 
             using (MemoryStream ms = new MemoryStream(bytes))
-            using (ZipArchive zip = new ZipArchive(ms, ZipArchiveMode.Read))
-            using (StreamReader sr = new StreamReader(zip.GetEntry("xl/worksheets/sheet1.xml").Open()))
+            using (ZipFile zip = new ZipFile(ms))
+            using (StreamReader sr = new StreamReader(zip.GetInputStream(zip.GetEntry("xl/worksheets/sheet1.xml"))))
             {
                 string xml = sr.ReadToEnd();
                 ClassicAssert.IsFalse(xml.Contains("~CIRCULAR~REF~"));
