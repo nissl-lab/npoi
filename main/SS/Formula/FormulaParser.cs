@@ -2184,7 +2184,7 @@ namespace NPOI.SS.Formula
         private int ParseErrorLiteral()
         {
             Match('#');
-            String part1 = ParseUnquotedIdentifier().ToUpper();
+            String part1 = ParseUnquotedIdentifier().ToUpperInvariant();
 
             switch (part1[0])
             {
