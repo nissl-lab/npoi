@@ -102,6 +102,51 @@ namespace TestCases.SS.Formula.Functions
             ClassicAssert.AreEqual(ErrorEval.VALUE_INVALID, new PPMT().Evaluate(seven, 0, 0));
         }
 
+        [Test]
+        public void TestPeriodOutOfRange()
+        {
+            ConfirmNumError(0.1, 4, 3, 1000);
+            ConfirmNumError(0.1, 0, 3, 1000);
+            ConfirmNumError(0.1, 4, 3, 1000, 0, 1);
+            ConfirmNumError(0.08, 1, 0, 10000, 0, 1);
+            ConfirmNumError(0.1, 4.9, 3.9, 1000);
+            ConfirmNumError(0.1, 0.999, 3, 1000);
+        }
+
+        [Test]
+        public void TestFractionalPeriods()
+        {
+            // expected values from Excel, which shows them to 2 decimal places
+            ConfirmApproximately(-336.14, 0.1, 4, 3.5, 1000);
+            ConfirmApproximately(-2048.81, 0.1, 1, 0.5, 1000);
+            ConfirmApproximately(-365.56, 0.1, 1, 3, 1000, 0, 1);
+
+            ClassicAssert.IsNaN(Finance.PPMT(0.1, 4, 3, 1000));
+            ClassicAssert.AreEqual(-336.14, Finance.PPMT(0.1, 4.0, 3.5, 1000, 0, 0), 0.005);
+        }
+
+        private static void ConfirmNumError(params double[] args)
+        {
+            ValueEval[] evals = new ValueEval[args.Length];
+            for (int i = 0; i < args.Length; i++)
+            {
+                evals[i] = new NumberEval(args[i]);
+            }
+            ClassicAssert.AreEqual(ErrorEval.NUM_ERROR, new PPMT().Evaluate(evals, 0, 0));
+        }
+
+        private static void ConfirmApproximately(double expected, params double[] args)
+        {
+            ValueEval[] evals = new ValueEval[args.Length];
+            for (int i = 0; i < args.Length; i++)
+            {
+                evals[i] = new NumberEval(args[i]);
+            }
+            ValueEval result = new PPMT().Evaluate(evals, 0, 0);
+            ClassicAssert.IsInstanceOf<NumberEval>(result);
+            ClassicAssert.AreEqual(expected, ((NumberEval)result).NumberValue, 0.005);
+        }
+
         private static void ConfirmValue(double expected, params double[] args)
         {
             ValueEval[] evals = new ValueEval[args.Length];

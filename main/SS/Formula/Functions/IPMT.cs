@@ -33,8 +33,8 @@ namespace NPOI.SS.Formula.Functions
                 throw new EvaluationException(ErrorEval.VALUE_INVALID);
 
             double interestRate = ArgToDouble(args[0], srcCellRow, srcCellCol);
-            int period = ArgToInt(args[1], srcCellRow, srcCellCol);
-            int numberPayments = ArgToInt(args[2], srcCellRow, srcCellCol);
+            double period = ArgToDouble(args[1], srcCellRow, srcCellCol);
+            double numberPayments = ArgToDouble(args[2], srcCellRow, srcCellCol);
             double PV = ArgToDouble(args[3], srcCellRow, srcCellCol);
             double FV = args.Length > 4 ? OptionalArgToDouble(args[4], srcCellRow, srcCellCol) : 0;
             int type = args.Length > 5 ? OptionalArgToType(args[5], srcCellRow, srcCellCol) : 0;
@@ -50,12 +50,6 @@ namespace NPOI.SS.Formula.Functions
         {
             ValueEval ve = OperandResolver.GetSingleValue(arg, srcCellRow, srcCellCol);
             return OperandResolver.CoerceValueToDouble(ve);
-        }
-
-        internal static int ArgToInt(ValueEval arg, int srcCellRow, int srcCellCol)
-        {
-            ValueEval ve = OperandResolver.GetSingleValue(arg, srcCellRow, srcCellCol);
-            return OperandResolver.CoerceValueToInt(ve);
         }
 
         internal static double OptionalArgToDouble(ValueEval arg, int srcCellRow, int srcCellCol)

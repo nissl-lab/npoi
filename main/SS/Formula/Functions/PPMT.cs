@@ -33,8 +33,8 @@ namespace NPOI.SS.Formula.Functions
                 throw new EvaluationException(ErrorEval.VALUE_INVALID);
 
             double interestRate = IPMT.ArgToDouble(args[0], srcCellRow, srcCellCol);
-            int period = IPMT.ArgToInt(args[1], srcCellRow, srcCellCol);
-            int numberPayments = IPMT.ArgToInt(args[2], srcCellRow, srcCellCol);
+            double period = IPMT.ArgToDouble(args[1], srcCellRow, srcCellCol);
+            double numberPayments = IPMT.ArgToDouble(args[2], srcCellRow, srcCellCol);
             double PV = IPMT.ArgToDouble(args[3], srcCellRow, srcCellCol);
             double FV = args.Length > 4 ? IPMT.OptionalArgToDouble(args[4], srcCellRow, srcCellCol) : 0;
             int type = args.Length > 5 ? IPMT.OptionalArgToType(args[5], srcCellRow, srcCellCol) : 0;

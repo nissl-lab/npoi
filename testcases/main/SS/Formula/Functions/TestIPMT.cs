@@ -110,7 +110,39 @@ namespace TestCases.SS.Formula.Functions
             ConfirmNumError(0.1, 0, 3, 1000);
             ConfirmNumError(0.1, 4, 3, 1000);
             ConfirmNumError(0.1, 4, 3, 1000, 0, 1);
+            ConfirmNumError(0.1, -1, 3, 1000);
             ConfirmValue(0, 0.1, 1, 3, 1000, 0, 1);
+            ConfirmValue(-100, 0.1, 1, 3, 1000);
+            ConfirmValue(-36.55589123867069, 0.1, 3, 3, 1000);
+        }
+
+        [Test]
+        public void TestFractionalPeriods()
+        {
+            // expected values from Excel, which shows them to 2 decimal places
+            ConfirmApproximately(-18.71, 0.1, 3.5, 3, 1000);
+            ConfirmApproximately(-85.25, 0.1, 1.5, 3, 1000);
+            ConfirmApproximately(-46.96, 0.1, 3, 3.5, 1000);
+            ConfirmApproximately(-3.81, 0.1, 3.9, 3, 1000);
+            ConfirmApproximately(-0.38, 0.1, 3.99, 3, 1000);
+            ConfirmApproximately(-25.88, 0.1, 3.7, 3.5, 1000);
+            ConfirmApproximately(-16.41, 0.1, 4, 3.5, 1000);
+            ConfirmApproximately(-12.05, 0.1, 4.5, 3.9, 1000);
+            ConfirmApproximately(-0.31, 0.1, 4.89, 3.9, 1000);
+            ConfirmApproximately(-100, 0.1, 1, 0.5, 1000);
+            ConfirmApproximately(-100, 0.1, 1, 0.0001, 1000);
+            ConfirmApproximately(-77.50, 0.1, 1.5, 3, 1000, 0, 1);
+            ConfirmApproximately(-31.76, 0.1, 2, 1.5, 1000, 0, 1);
+            ConfirmValue(0, 0.1, 1, 0.5, 1000, 0, 1);
+
+            ConfirmNumError(0.1, 4.9, 3.9, 1000);
+            ConfirmNumError(0.1, 0.999, 3, 1000);
+            ConfirmNumError(0.1, 1, 0, 1000);
+
+            ClassicAssert.AreEqual(-36.55589123867069, Finance.IPMT(0.1, 3, 3, 1000), 1e-9);
+            ClassicAssert.AreEqual(-18.71, Finance.IPMT(0.1, 3.5, 3, 1000, 0, 0), 0.005);
+            ClassicAssert.IsNaN(Finance.IPMT(0.1, 4, 3, 1000));
+            ClassicAssert.IsNaN(Finance.IPMT(0.1, 4.9, 3.9, 1000, 0, 0));
         }
 
         private static void ConfirmNumError(params double[] args)
@@ -121,6 +153,18 @@ namespace TestCases.SS.Formula.Functions
                 evals[i] = new NumberEval(args[i]);
             }
             ClassicAssert.AreEqual(ErrorEval.NUM_ERROR, new IPMT().Evaluate(evals, 0, 0));
+        }
+
+        private static void ConfirmApproximately(double expected, params double[] args)
+        {
+            ValueEval[] evals = new ValueEval[args.Length];
+            for (int i = 0; i < args.Length; i++)
+            {
+                evals[i] = new NumberEval(args[i]);
+            }
+            ValueEval result = new IPMT().Evaluate(evals, 0, 0);
+            ClassicAssert.IsInstanceOf<NumberEval>(result);
+            ClassicAssert.AreEqual(expected, ((NumberEval)result).NumberValue, 0.005);
         }
 
         private static void ConfirmValue(double expected, params double[] args)
