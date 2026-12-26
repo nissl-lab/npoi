@@ -39,7 +39,7 @@ namespace NPOI.SS.Formula.Functions
      *
      * @author cedric dot walter @ gmail dot com
      */
-    public class Roman : Fixed2ArgFunction
+    public class Roman : Var1or2ArgFunction
     {
 
         //M (1000), CM (900), D (500), CD (400), C (100), XC (90), L (50), XL (40), X (10), IX (9), V (5), IV (4) and I (1).
@@ -47,23 +47,45 @@ namespace NPOI.SS.Formula.Functions
         public static String[] ROMAN = new String[] { "M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I" };
 
 
+        public override ValueEval Evaluate(int srcRowIndex, int srcColumnIndex, ValueEval numberVE)
+        {
+            return Evaluate(srcRowIndex, srcColumnIndex, numberVE, MissingArgEval.instance);
+        }
+
         public override ValueEval Evaluate(int srcRowIndex, int srcColumnIndex, ValueEval numberVE, ValueEval formVE)
         {
-            int number = 0;
+            double number = 0;
+            double form = 0;
             try
             {
-                ValueEval ve = OperandResolver.GetSingleValue(numberVE, srcRowIndex, srcColumnIndex);
-                number = OperandResolver.CoerceValueToInt(ve);
+                // an omitted number counts as 0
+                if (numberVE != MissingArgEval.instance)
+                {
+                    ValueEval ve = OperandResolver.GetSingleValue(numberVE, srcRowIndex, srcColumnIndex);
+                    number = Math.Truncate(OperandResolver.CoerceValueToDouble(ve));
+                }
+
+                if (formVE != MissingArgEval.instance)
+                {
+                    ValueEval ve = OperandResolver.GetSingleValue(formVE, srcRowIndex, srcColumnIndex);
+                    if (ve is BoolEval boolEval)
+                    {
+                        // TRUE is the classic form and FALSE the most simplified one
+                        form = boolEval.BooleanValue ? 0 : 4;
+                    }
+                    else
+                    {
+                        form = Math.Truncate(OperandResolver.CoerceValueToDouble(ve));
+                    }
+                }
             }
-            catch (EvaluationException)
+            catch (EvaluationException e)
             {
-                return ErrorEval.VALUE_INVALID;
+                return e.GetErrorEval();
             }
-            if (number < 0)
-            {
-                return ErrorEval.VALUE_INVALID;
-            }
-            if (number > 3999)
+
+            // check the range before the casts below, which would overflow
+            if (!(number >= 0 && number <= 3999) || !(form >= 0 && form <= 4))
             {
                 return ErrorEval.VALUE_INVALID;
             }
@@ -72,30 +94,14 @@ namespace NPOI.SS.Formula.Functions
                 return new StringEval("");
             }
 
-            int form = 0;
-            try
-            {
-                ValueEval ve = OperandResolver.GetSingleValue(formVE, srcRowIndex, srcColumnIndex);
-                form = OperandResolver.CoerceValueToInt(ve);
-            }
-            catch (EvaluationException)
-            {
-                return ErrorEval.NUM_ERROR;
-            }
-
-            if (form > 4 || form < 0)
-            {
-                return ErrorEval.VALUE_INVALID;
-            }
-
-            String result = integerToRoman(number);
+            String result = integerToRoman((int)number);
 
             if (form == 0)
             {
                 return new StringEval(result);
             }
 
-            return new StringEval(MakeConcise(result, form));
+            return new StringEval(MakeConcise(result, (int)form));
         }
 
         /**
