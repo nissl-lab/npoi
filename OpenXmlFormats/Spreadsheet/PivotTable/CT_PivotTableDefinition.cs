@@ -3403,7 +3403,8 @@ namespace NPOI.OpenXmlFormats.Spreadsheet
             XmlHelper.WriteAttribute(sw, "f", this.f, false);
             XmlHelper.WriteAttribute(sw, "m", this.m, false);
             XmlHelper.WriteAttribute(sw, "c", this.c, false);
-            XmlHelper.WriteAttribute(sw, "x", this.x, true);
+            if (this.t == ST_ItemType.data || this.xSpecified)
+                XmlHelper.WriteAttribute(sw, "x", this.x, true);
             XmlHelper.WriteAttribute(sw, "d", this.d, false);
             XmlHelper.WriteAttribute(sw, "e", this.e, false, true);
             sw.Write("/>");
@@ -3567,6 +3568,7 @@ namespace NPOI.OpenXmlFormats.Spreadsheet
             set
             {
                 this.xField = value;
+                this.xFieldSpecified = true;
             }
         }
 
