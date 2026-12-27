@@ -313,7 +313,10 @@ namespace TestCases.HSSF.UserModel
                 "yyyy-mm-dd hh:mm:ss", "yyyy/mm/dd HH:MM:SS",
                 "mm/dd HH:MM", "yy/mmm/dd SS",
                 "mm/dd HH:MM AM", "mm/dd HH:MM am",
-                "mm/dd HH:MM PM", "mm/dd HH:MM pm"
+                "mm/dd HH:MM PM", "mm/dd HH:MM pm",
+                "[h] \"hours\"", "[m] \"minutes\"", "[s] \"seconds\"",
+                "[h] \"x\"", "[hh]:mm \"h\"", "[Red][h] \"hours\"",
+                "[Hh] \"x\"", "[>=100][Mm] \"x\"", "[$-409][SS] \"x\""
                 //"m/d/yy h:mm AM/PM"
         };
             for (int i = 0; i < formats.Length; i++)
