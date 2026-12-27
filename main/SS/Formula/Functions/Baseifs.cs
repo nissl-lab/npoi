@@ -32,6 +32,9 @@ namespace NPOI.SS.Formula.Functions
     /// </summary>
     public abstract class Baseifs : FreeRefFunction
     {
+        // .NET Framework can't create a larger array of references, newer runtimes allow only slightly more
+        private const int MaxResultCount = 0x7FEFFFFF;
+
         /// <summary>
         /// Implementations must be stateless.
         /// return true if there should be a range argument before the criteria pairs
@@ -90,6 +93,12 @@ namespace NPOI.SS.Formula.Functions
                 if(height == 1 && width == 1)
                 {
                     return EvaluateElement(sumRange, ae, criteria, 0, 0, ec);
+                }
+
+                // a column and a row of criteria are small, but give height * width results
+                if((long)height * width > MaxResultCount)
+                {
+                    return ErrorEval.VALUE_INVALID;
                 }
 
                 ValueEval[] results = new ValueEval[height * width];

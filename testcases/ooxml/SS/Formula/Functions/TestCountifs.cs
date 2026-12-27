@@ -19,6 +19,9 @@
 namespace TestCases.SS.Formula.Functions
 {
     using NPOI.HSSF.UserModel;
+    using NPOI.SS.Formula;
+    using NPOI.SS.Formula.Eval;
+    using NPOI.SS.Formula.Functions;
     using NPOI.SS.UserModel;
     using NPOI.SS.Util;
     using NPOI.Util;
@@ -241,6 +244,24 @@ namespace TestCases.SS.Formula.Functions
 
             AssertFormula(sheet, 2, 0, "COUNTIFS(A1:F1,A1:F1)", 2);
             AssertFormula(sheet, 2, 3, "SUM(COUNTIFS(A1:F1,A1:F1))", 1);
+        }
+
+        /// <summary>
+        /// A column and a row of criteria give more results than an array can hold. As an int the number of
+        /// results is negative in the first case and 65536 in the second one.
+        /// </summary>
+        [TestCase(65536, 32768)]
+        [TestCase(65536, 65537)]
+        public void TestTooManyResultsOfArrayCriteria(int height, int width)
+        {
+            AreaEval range = new CacheAreaEval(0, 0, 0, 0, new ValueEval[] { new NumberEval(1) });
+            ValueEval column = new CacheAreaEval(0, 0, height - 1, 0, new ValueEval[height]);
+            ValueEval row = new CacheAreaEval(0, 0, 0, width - 1, new ValueEval[width]);
+            OperationEvaluationContext ec = new OperationEvaluationContext(null, null, 0, 0, 0, null);
+
+            ValueEval result = Countifs.instance.Evaluate(new ValueEval[] { range, column, range, row }, ec);
+
+            Assert.That(result, Is.EqualTo(ErrorEval.VALUE_INVALID));
         }
     }
 
