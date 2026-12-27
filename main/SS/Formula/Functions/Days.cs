@@ -64,7 +64,7 @@ namespace NPOI.SS.Formula.Functions
             }
             // DateUtil does not take a time of day on 9999-12-31; DAYS only counts whole days
             DateTime d = DateUtil.GetJavaDate(date > DateUtil.MAX_EXCEL_DATE_SERIAL ? Math.Floor(date) : date, false);
-            return d.ToLocalTime();
+            return d;
         }
     }
 }
