@@ -48,7 +48,16 @@ namespace NPOI.SS.Formula.Functions
 
         public override ValueEval Evaluate(int srcRowIndex, int srcColumnIndex, ValueEval numberVE)
         {
-            String octal = OperandResolver.CoerceValueToString(numberVE);
+            String octal;
+            try
+            {
+                ValueEval ve = OperandResolver.GetSingleValue(numberVE, srcRowIndex, srcColumnIndex);
+                octal = OperandResolver.CoerceValueToString(ve);
+            }
+            catch (EvaluationException e)
+            {
+                return e.GetErrorEval();
+            }
             try
             {
                 return new NumberEval(BaseNumberUtils.ConvertToDecimal(octal, OCTAL_BASE, MAX_NUMBER_OF_PLACES));
