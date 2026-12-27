@@ -73,6 +73,31 @@ namespace TestCases.SS.Formula.Functions
             ConfirmValueError("dividing by zero", "3.14159", "0", ErrorEval.DIV_ZERO);
         }
         [Test]
+        public void TestLargeResults()
+        {
+            ISheet sheet = new HSSFWorkbook().CreateSheet();
+            Util.Utils.AddRow(sheet, 0, 5E+12, 10);
+            IFormulaEvaluator fe = new HSSFFormulaEvaluator((HSSFWorkbook)sheet.Workbook);
+            ICell cell = sheet.GetRow(0).CreateCell(100);
+            Util.Utils.AssertDouble(fe, cell, "QUOTIENT(A1, B1)", 5E+11);
+            Util.Utils.AssertDouble(fe, cell, "QUOTIENT(-A1, 3)", -1666666666666);
+            Util.Utils.AssertDouble(fe, cell, "QUOTIENT(1E+300, 7E+10)", Math.Truncate(1E+300 / 7E+10));
+            Util.Utils.AssertError(fe, cell, "QUOTIENT(1E+300, 1E-300)", FormulaError.NUM);
+
+            ValueEval result = new Quotient().Evaluate(-1, -1, new NumberEval(-1), new NumberEval(2));
+            ClassicAssert.AreEqual("0", ((NumberEval)result).StringValue);
+        }
+        [Test]
+        public void TestErrorArguments()
+        {
+            ISheet sheet = new HSSFWorkbook().CreateSheet();
+            Util.Utils.AddRow(sheet, 0, 5, 2);
+            IFormulaEvaluator fe = new HSSFFormulaEvaluator((HSSFWorkbook)sheet.Workbook);
+            ICell cell = sheet.GetRow(0).CreateCell(100);
+            Util.Utils.AssertError(fe, cell, "QUOTIENT(NA(), B1)", FormulaError.NA);
+            Util.Utils.AssertError(fe, cell, "QUOTIENT(A1, 1/0)", FormulaError.DIV0);
+        }
+        [Test]
         public void TestWithCellRefs()
         {
             IWorkbook wb = new HSSFWorkbook();

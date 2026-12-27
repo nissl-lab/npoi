@@ -2,6 +2,7 @@
 using NPOI.SS.Formula.Eval;
 namespace NPOI.SS.Formula.Functions
 {
+    using System;
     /**
      * <p>Implementation for Excel QUOTIENT () function.</p>
      * <p>
@@ -31,9 +32,9 @@ namespace NPOI.SS.Formula.Functions
                 ValueEval ve = OperandResolver.GetSingleValue(venumerator, srcRowIndex, srcColumnIndex);
                 enumerator = OperandResolver.CoerceValueToDouble(ve);
             }
-            catch (EvaluationException)
+            catch (EvaluationException e)
             {
-                return ErrorEval.VALUE_INVALID;
+                return e.GetErrorEval();
             }
 
             double denominator = 0;
@@ -42,9 +43,9 @@ namespace NPOI.SS.Formula.Functions
                 ValueEval ve = OperandResolver.GetSingleValue(vedenominator, srcRowIndex, srcColumnIndex);
                 denominator = OperandResolver.CoerceValueToDouble(ve);
             }
-            catch (EvaluationException)
+            catch (EvaluationException e)
             {
-                return ErrorEval.VALUE_INVALID;
+                return e.GetErrorEval();
             }
 
             if (denominator == 0)
@@ -52,7 +53,14 @@ namespace NPOI.SS.Formula.Functions
                 return ErrorEval.DIV_ZERO;
             }
 
-            return new NumberEval((int)(enumerator / denominator));
+            double quotient = enumerator / denominator;
+            if (double.IsInfinity(quotient))
+            {
+                return ErrorEval.NUM_ERROR;
+            }
+
+            // Adding zero turns -0.0 into 0.0
+            return new NumberEval(Math.Truncate(quotient) + 0.0);
         }
 
         public ValueEval Evaluate(ValueEval[] args, OperationEvaluationContext ec)
