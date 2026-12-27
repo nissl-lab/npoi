@@ -2954,6 +2954,23 @@ namespace NPOI.XSSF.UserModel
                     }
                 }
             }
+
+            // and any hyperlink that is in that row only
+            if(hyperlinks != null)
+            {
+                foreach(XSSFHyperlink link in new List<XSSFHyperlink>(hyperlinks))
+                {
+                    if(link.CellRef == null)
+                    {
+                        continue;
+                    }
+                    CellRangeAddress range = CellRangeAddress.ValueOf(link.CellRef);
+                    if(range.FirstRow == row.RowNum && range.LastRow == row.RowNum)
+                    {
+                        hyperlinks.Remove(link);
+                    }
+                }
+            }
         }
 
         /// <summary>
