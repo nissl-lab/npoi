@@ -1405,14 +1405,26 @@ namespace NPOI.XWPF.UserModel
             }
             else
             {
-                XWPFRun beginRun = this.runs[ts.BeginRun];
-                int begin = ts.BeginChar;
-                // w:noBreakHyphen is part of Text but not of the w:t that BeginChar refers to
-                if (beginRun.GetCTR().SizeOfNoBreakHyphenArray() > 0)
-                    begin += beginRun.TextOffset(ts.BeginText);
-                beginRun.ReplaceText(beginRun.Text.Substring(begin), newText);
-                this.runs[ts.EndRun].ReplaceText(this.runs[ts.EndRun].Text.Substring(0, ts.EndChar + 1), "");
-                for (int i = ts.EndRun-1; i > ts.BeginRun; i--)
+                // positions in Text, which unlike BeginChar also counts tabs, hyphens, ...
+                string text = string.Concat(runs.GetRange(ts.BeginRun, ts.EndRun - ts.BeginRun + 1).Select(r => r.Text));
+                int begin = text.IndexOf(oldText, StringComparison.Ordinal);
+                if (begin < 0)
+                    return;
+                // the match can start in a later run than the one SearchText reports
+                int first = ts.BeginRun;
+                for (; begin >= runs[first].Text.Length; first++)
+                    begin -= runs[first].Text.Length;
+                int last = first, end = begin + oldText.Length;
+                for (; end > runs[last].Text.Length; last++)
+                    end -= runs[last].Text.Length;
+                if (first == last)
+                {
+                    runs[first].Splice(begin, oldText.Length, newText);
+                    return;
+                }
+                runs[first].Splice(begin, runs[first].Text.Length - begin, newText);
+                runs[last].Splice(0, end, "");
+                for (int i = last - 1; i > first; i--)
                 {
                     RemoveRun(i);
                 }
@@ -1437,13 +1449,22 @@ namespace NPOI.XWPF.UserModel
             {
                 int  textPos = 0, charPos = 0;
                 CT_R ctRun = paragraph.GetRList()[runPos];
-                foreach (object o in ctRun.Items)
+                for (int itemPos = 0; itemPos < ctRun.Items.Count; itemPos++)
                 {
-                    if (o is CT_Text text)
+                    object o = ctRun.Items[itemPos];
+                    RunItemsChoiceType name = ctRun.ItemsElementName[itemPos];
+                    bool hyphen = name == RunItemsChoiceType.noBreakHyphen;
+                    if (name == RunItemsChoiceType.instrText || name == RunItemsChoiceType.delInstrText)
+                    {
+                        // field codes are not part of the visible text
+                        textPos++;
+                    }
+                    else if (o is CT_Text || hyphen)
                     {
                         if (textPos >= startText)
                         {
-                            String candidate = text.Value;
+                            // w:noBreakHyphen reads as U+2011, as in XWPFRun.Text
+                            String candidate = hyphen ? "\u2011" : ((CT_Text) o).Value;
                             if (runPos == startRun)
                                 charPos = startChar;
                             else
@@ -1480,7 +1501,8 @@ namespace NPOI.XWPF.UserModel
                                     candCharPos = 0;
                             }
                         }
-                        textPos++;
+                        if (!hyphen)
+                            textPos++;
                     }
                     else if (o is CT_ProofErr)
                     {

@@ -925,5 +925,47 @@ namespace TestCases.XWPF.UserModel
             ClassicAssert.AreEqual(1, first.GetCTR().SizeOfNoBreakHyphenArray());
             ClassicAssert.AreEqual(1, second.GetCTR().SizeOfNoBreakHyphenArray());
         }
+
+        [Test]
+        public void TestParagraphReplaceTextIgnoresFieldInstructions()
+        {
+            XWPFRun first = p.CreateRun();
+            first.GetCTR().AddNewDelInstrText().Value = "Hel";
+            first.GetCTR().AddNewT().Value = "lo";
+            p.CreateRun().SetText("!");
+
+            p.ReplaceText("Hello!", "X");
+
+            ClassicAssert.AreEqual("lo!", p.Text);
+        }
+
+        [Test]
+        public void TestReplaceTextBesideNoBreakHyphenKeepsTabs()
+        {
+            XWPFRun run = p.CreateRun();
+            run.SetText("A");
+            run.GetCTR().AddNewTab();
+            run.GetCTR().AddNewT().Value = "B";
+            run.GetCTR().AddNewNoBreakHyphen();
+
+            run.ReplaceText("B", "C");
+
+            ClassicAssert.AreEqual("A\tC\u2011", run.Text);
+            XWPFDocument reopened = XWPFTestDataSamples.WriteOutAndReadBack(doc);
+            ClassicAssert.AreEqual("A\tC\u2011", reopened.Paragraphs[0].Runs[0].Text);
+        }
+
+        [Test]
+        public void TestParagraphReplaceTextMatchesNoBreakHyphen()
+        {
+            XWPFRun run = p.CreateRun();
+            run.SetText("a");
+            run.GetCTR().AddNewNoBreakHyphen();
+            run.GetCTR().AddNewT().Value = "b";
+
+            p.ReplaceText("a\u2011b", "x");
+
+            ClassicAssert.AreEqual("x", p.Text);
+        }
     }
 }

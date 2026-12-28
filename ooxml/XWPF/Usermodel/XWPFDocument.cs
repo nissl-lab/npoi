@@ -2002,17 +2002,17 @@ namespace NPOI.XWPF.UserModel
                 processedChars += text.Length;
             }
 
-            var initialFirstText = paragraph.Runs[firstRun].Text;
+            var first = paragraph.Runs[firstRun];
             if(firstRun == lastRun)
             {
-                paragraph.Runs[firstRun].SetReplacedText(initialFirstText.Substring(0, firstIndex) + newValue + initialFirstText.Substring(lastIndex));
+                first.Splice(firstIndex, lastIndex - firstIndex, newValue);
             }
             else
             {
-                paragraph.Runs[firstRun].SetReplacedText(initialFirstText.Substring(0, firstIndex) + newValue);
+                first.Splice(firstIndex, first.Text.Length - firstIndex, newValue);
 
                 if(lastRun != -1)
-                    paragraph.Runs[lastRun].SetReplacedText(paragraph.Runs[lastRun].Text.Substring(lastIndex));
+                    paragraph.Runs[lastRun].Splice(0, lastIndex, "");
             }
 
             int removeTo = lastRun == -1 ? paragraph.Runs.Count : lastRun;

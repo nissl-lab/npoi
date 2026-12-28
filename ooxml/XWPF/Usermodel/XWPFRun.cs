@@ -360,70 +360,109 @@ namespace NPOI.XWPF.UserModel
         }
         public void ReplaceText(string oldText, string newText)
         {
-            string text = this.Text.Replace(oldText, newText);
-            this.SetReplacedText(text);
+            if(string.IsNullOrEmpty(oldText))
+                throw new ArgumentException("oldText should not be null or empty", nameof(oldText));
+            string text = this.Text;
+            var matches = new List<int>();
+            for(int i = text.IndexOf(oldText, StringComparison.Ordinal); i >= 0;
+                i = text.IndexOf(oldText, i + oldText.Length, StringComparison.Ordinal))
+                matches.Add(i);
+            // from the end, so that the earlier positions stay valid
+            for(int i = matches.Count - 1; i >= 0; i--)
+                Splice(matches[i], oldText.Length, newText);
         }
 
+        private static readonly char[] ElementChars = { '\t', '\n', '\u2011' };
+
         /// <summary>
-        /// Writes back a string derived from <see cref="Text"/>, where every w:noBreakHyphen reads
-        /// as U+2011: the elements stay in place and only the text between them is rewritten.
+        /// Replaces length characters of <see cref="Text"/> at start, changing only the elements in
+        /// that range. Tabs, breaks and non-breaking hyphens found in both the old and the new text,
+        /// in the same order, stay as they are.
         /// </summary>
-        internal void SetReplacedText(string value)
+        internal void Splice(int start, int length, string value)
         {
-            int hyphens = run.SizeOfNoBreakHyphenArray();
-            if(hyphens == 0)
+            value = value ?? "";
+            string old = Text.Substring(start, length);
+            string[] oldParts = old.Split(ElementChars);
+            string[] parts = value.Split(ElementChars);
+            if(oldParts.Length > 1 && old.Where(c => ElementChars.Contains(c))
+                .SequenceEqual(value.Where(c => ElementChars.Contains(c))))
             {
-                SetText(value);
-                return;
-            }
-
-            // indexes of the w:t elements before, between and after the hyphens
-            var segments = new List<List<int>> { new List<int>() };
-            int t = 0;
-            foreach(RunItemsChoiceType name in run.ItemsElementName)
-            {
-                if(name == RunItemsChoiceType.t)
-                    segments[segments.Count - 1].Add(t++);
-                else if(name == RunItemsChoiceType.noBreakHyphen)
-                    segments.Add(new List<int>());
-            }
-
-            string[] oldParts = Text.Split('\u2011');
-            string[] parts = value.Split('\u2011');
-            if(oldParts.Length == segments.Count && parts.Length == segments.Count
-                && segments.Select((s, i) => s.Count > 0 || parts[i] == oldParts[i]).All(ok => ok))
-            {
-                for(int i = 0; i < parts.Length; i++)
+                int end = start + length;
+                for(int i = parts.Length - 1; i >= 0; i--)
                 {
-                    if(parts[i] == oldParts[i])
-                        continue;
-                    foreach(int pos in segments[i])
-                        SetText(pos == segments[i][0] ? parts[i] : "", pos);
+                    int partStart = end - oldParts[i].Length;
+                    if(parts[i] != oldParts[i])
+                        SpliceElements(partStart, oldParts[i].Length, parts[i]);
+                    end = partStart - 1;
                 }
                 return;
             }
-
-            // a hyphen was replaced or added, so keep them all as characters of the text only
-            while(hyphens-- > 0)
-                run.RemoveNoBreakHyphen(0);
-            SetText(value);
-            for(int i = 1; i < run.SizeOfTArray(); i++)
-                SetText("", i);
+            SpliceElements(start, length, value);
         }
 
-        /// <summary>
-        /// Position in <see cref="Text"/> of the start of the w:t (or other text element) number textPos
-        /// </summary>
-        internal int TextOffset(int textPos)
+        private void SpliceElements(int start, int length, string value)
         {
-            var text = new StringBuilder();
+            var offsets = new int[run.Items.Count + 1];
+            var buffer = new StringBuilder();
             for(int i = 0; i < run.Items.Count; i++)
             {
-                if(run.Items[i] is CT_Text && textPos-- == 0)
-                    break;
-                _getText(run.Items[i], text, run.ItemsElementName[i], false);
+                if(run.Items[i] is CT_Ruby ruby)
+                    HandleRuby(ruby, buffer, false, false);
+                else
+                    _getText(run.Items[i], buffer, run.ItemsElementName[i], false);
+                offsets[i + 1] = buffer.Length;
             }
-            return text.Length;
+
+            var texts = new List<int>();
+            var elements = new List<int>();
+            for(int i = 0; i < run.Items.Count; i++)
+            {
+                RunItemsChoiceType name = run.ItemsElementName[i];
+                bool isText = run.Items[i] is CT_Text
+                    && name != RunItemsChoiceType.instrText && name != RunItemsChoiceType.delInstrText;
+                bool overlaps = offsets[i] < start + length && offsets[i + 1] > start;
+                if(isText && (length > 0 ? overlaps : offsets[i] <= start && start <= offsets[i + 1]))
+                    texts.Add(i);
+                else if(overlaps)
+                {
+                    if(!(run.Items[i] is CT_Br || run.Items[i] is CT_PTab
+                        || name == RunItemsChoiceType.tab || name == RunItemsChoiceType.cr
+                        || name == RunItemsChoiceType.noBreakHyphen))
+                    {
+                        // ruby, footnote reference, ...: cannot be cut, so write to the first w:t
+                        SetText(buffer.ToString().Remove(start, length).Insert(start, value));
+                        return;
+                    }
+                    elements.Add(i);
+                }
+            }
+
+            foreach(int i in texts)
+            {
+                var t = (CT_Text) run.Items[i];
+                string content = t.Value ?? "";
+                int from = Math.Max(start - offsets[i], 0);
+                int to = Math.Min(start + length - offsets[i], content.Length);
+                t.Value = content.Substring(0, from) + (i == texts[0] ? value : "") + content.Substring(to);
+                preserveSpaces(t);
+            }
+
+            for(int k = elements.Count - 1; k >= 0; k--)
+            {
+                run.Items.RemoveAt(elements[k]);
+                run.ItemsElementName.RemoveAt(elements[k]);
+            }
+
+            if(texts.Count == 0 && value.Length > 0)
+            {
+                // no w:t in the range, so add one where the range began
+                int at = elements.Count > 0 ? elements[0] : Array.FindIndex(offsets, o => o >= start);
+                var t = new CT_Text { Value = value };
+                preserveSpaces(t);
+                run.Items.Insert(at, t);
+                run.ItemsElementName.Insert(at, RunItemsChoiceType.t);
+            }
         }
         /// <summary>
         ///Sets the text of this text run
