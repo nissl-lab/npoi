@@ -18,6 +18,7 @@
 namespace TestCases.SS.Formula.Functions
 {
     using System;
+    using NPOI.HSSF.UserModel;
     using NPOI.SS.Formula.Eval;
     using NUnit.Framework;using NUnit.Framework.Legacy;
     using NPOI.SS.Formula.Functions;
@@ -67,6 +68,28 @@ namespace TestCases.SS.Formula.Functions
             ConfirmValueError("not a valid octal number", "ABCDEFGH", ErrorEval.NUM_ERROR);
             ConfirmValueError("not a valid octal number", "99999999", ErrorEval.NUM_ERROR);
             ConfirmValueError("not a valid octal number", "3.14159", ErrorEval.NUM_ERROR);
+        }
+
+        [Test]
+        public void TestCellArguments()
+        {
+            HSSFWorkbook wb = new HSSFWorkbook();
+            NPOI.SS.UserModel.IRow row = wb.CreateSheet().CreateRow(0);
+            row.CreateCell(0).SetCellValue("54");
+            row.CreateCell(1).SetCellFormula("NA()");
+            HSSFFormulaEvaluator evaluator = new HSSFFormulaEvaluator(wb);
+
+            NPOI.SS.UserModel.ICell cell = row.CreateCell(2);
+            cell.SetCellFormula("OCT2DEC(A1)");
+            ClassicAssert.AreEqual(44, evaluator.Evaluate(cell).NumberValue);
+
+            cell = row.CreateCell(3);
+            cell.SetCellFormula("OCT2DEC(A1:A1)");
+            ClassicAssert.AreEqual(44, evaluator.Evaluate(cell).NumberValue);
+
+            cell = row.CreateCell(4);
+            cell.SetCellFormula("OCT2DEC(B1)");
+            ClassicAssert.AreEqual(ErrorEval.NA.ErrorCode, evaluator.Evaluate(cell).ErrorValue);
         }
     }
 
