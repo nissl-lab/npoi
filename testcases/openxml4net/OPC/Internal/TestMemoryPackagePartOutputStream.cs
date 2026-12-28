@@ -236,5 +236,49 @@ namespace TestCases.OPC.Internal
 
             CollectionAssert.AreEqual(new byte[] { 1, 2, 3 }, ReadPartBytes(_part));
         }
+
+        [Test]
+        public void TestFailedFirstWriteKeepsContent()
+        {
+            SetContent(1, 2, 3);
+
+            Assert.Catch<Exception>(() =>
+            {
+                using MemoryPackagePartOutputStream os = new MemoryPackagePartOutputStream(_part);
+                os.Position = int.MaxValue;
+                os.Write([9], 0, 1);
+            });
+
+            CollectionAssert.AreEqual(new byte[] { 1, 2, 3 }, ReadPartBytes(_part));
+        }
+
+        [Test]
+        public void TestFailedFirstSingleByteWriteKeepsContent()
+        {
+            SetContent(1, 2, 3);
+
+            Assert.Catch<Exception>(() =>
+            {
+                using MemoryPackagePartOutputStream os = new MemoryPackagePartOutputStream(_part);
+                os.Position = int.MaxValue;
+                os.Write(9);
+            });
+
+            CollectionAssert.AreEqual(new byte[] { 1, 2, 3 }, ReadPartBytes(_part));
+        }
+
+        [Test]
+        public void TestFailedSetLengthKeepsContent()
+        {
+            SetContent(1, 2, 3);
+
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+            {
+                using MemoryPackagePartOutputStream os = new MemoryPackagePartOutputStream(_part);
+                os.SetLength(-1);
+            });
+
+            CollectionAssert.AreEqual(new byte[] { 1, 2, 3 }, ReadPartBytes(_part));
+        }
     }
 }

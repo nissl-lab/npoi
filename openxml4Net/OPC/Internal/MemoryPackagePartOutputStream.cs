@@ -53,8 +53,8 @@ namespace NPOI.OpenXml4Net.OPC.Internal
 
         public void Write(int b)
         {
-            Publish();
             _buff.WriteByte((byte) b);
+            Publish();
         }
         public override void SetLength(long value)
         {
@@ -106,8 +106,8 @@ namespace NPOI.OpenXml4Net.OPC.Internal
             if(b.Length - off < len) throw new ArgumentException("offset and length exceed the array");
             if(len == 0) return; // zero-length write is a no-op
 
-            Publish();
             _buff.Write(b, off, len);
+            Publish();
         }
 
 
