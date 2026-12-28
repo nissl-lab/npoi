@@ -3447,11 +3447,18 @@ namespace TestCases.XSSF.UserModel
             XSSFHyperlink unplaced = new XSSFHyperlink(HyperlinkType.Url) { Address = "https://example.org/unplaced" };
             sheet.AddHyperlink(unplaced);
 
+            // with an invalid reference
+            XSSFHyperlink invalid = new XSSFHyperlink(HyperlinkType.Url) { Address = "https://example.org/invalid" };
+            invalid.SetCellReference("#REF!");
+            sheet.AddHyperlink(invalid);
+
             sheet.RemoveRow(sheet.GetRow(1));
 
             CollectionAssert.Contains(sheet.GetHyperlinkList(), unplaced);
             unplaced.SetCellReference("D4");
-            string[] expected = new string[] { "A1", "A3", "A4", "C1:C3", "D4" };
+            CollectionAssert.Contains(sheet.GetHyperlinkList(), invalid);
+            invalid.SetCellReference("E4");
+            string[] expected = new string[] { "A1", "A3", "A4", "C1:C3", "D4", "E4" };
             CollectionAssert.AreEqual(expected, sheet.GetHyperlinkList().Select(link => ((XSSFHyperlink) link).CellRef));
 
             using XSSFWorkbook wb2 = XSSFTestDataSamples.WriteOutAndReadBack(wb);

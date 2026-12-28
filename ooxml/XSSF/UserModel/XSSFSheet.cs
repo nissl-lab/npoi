@@ -2956,20 +2956,26 @@ namespace NPOI.XSSF.UserModel
             }
 
             // and any hyperlink that is in that row only
-            if(hyperlinks != null)
+            hyperlinks?.RemoveAll(link => IsOnlyInRow(link, row.RowNum));
+        }
+
+        private static bool IsOnlyInRow(XSSFHyperlink link, int rowNum)
+        {
+            // not placed on a cell yet
+            if(link.CellRef == null)
             {
-                foreach(XSSFHyperlink link in new List<XSSFHyperlink>(hyperlinks))
-                {
-                    if(link.CellRef == null)
-                    {
-                        continue;
-                    }
-                    CellRangeAddress range = CellRangeAddress.ValueOf(link.CellRef);
-                    if(range.FirstRow == row.RowNum && range.LastRow == row.RowNum)
-                    {
-                        hyperlinks.Remove(link);
-                    }
-                }
+                return false;
+            }
+
+            try
+            {
+                CellRangeAddress range = CellRangeAddress.ValueOf(link.CellRef);
+                return range.FirstRow == rowNum && range.LastRow == rowNum;
+            }
+            catch(ArgumentException)
+            {
+                // an invalid reference like #REF! is not in any row
+                return false;
             }
         }
 
