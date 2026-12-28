@@ -1431,6 +1431,20 @@ namespace NPOI.XWPF.UserModel
             }
         }
         /// <summary>
+        /// TextSegment character position of a w:noBreakHyphen: negative, counted back from the w:t
+        /// that follows, so -1 is the hyphen right before it
+        /// </summary>
+        private static int HyphenChar(CT_R run, int itemPos)
+        {
+            int position = -1;
+            while (++itemPos < run.Items.Count && !(run.Items[itemPos] is CT_Text))
+            {
+                if (run.ItemsElementName[itemPos] == RunItemsChoiceType.noBreakHyphen)
+                    position--;
+            }
+            return position;
+        }
+        /// <summary>
         /// this methods parse the paragraph and search for the string searched. 
         /// If it finds the string, it will return true and the position of the String will be saved in the parameter startPos.
         /// </summary>
@@ -1475,7 +1489,7 @@ namespace NPOI.XWPF.UserModel
                                 if ((candidate[charPos] == searched[0]) && (candCharPos == 0))
                                 {
                                     beginTextPos = textPos;
-                                    beginCharPos = charPos;
+                                    beginCharPos = hyphen ? HyphenChar(ctRun, itemPos) : charPos;
                                     beginRunPos = runPos;
                                     newList = true;
                                 }
@@ -1493,7 +1507,7 @@ namespace NPOI.XWPF.UserModel
                                         segement.BeginChar = (beginCharPos);
                                         segement.EndRun = (runPos);
                                         segement.EndText = (textPos);
-                                        segement.EndChar = (charPos);
+                                        segement.EndChar = (hyphen ? HyphenChar(ctRun, itemPos) : charPos);
                                         return segement;
                                     }
                                 }
@@ -1613,23 +1627,31 @@ namespace NPOI.XWPF.UserModel
             using var text = ZString.CreateStringBuilder();
             for (int i = RunBegin; i <= RunEnd; i++)
             {
-                int startText = 0, endText = paragraph.GetRList()[i].GetTList().Count - 1;
-                if (i == RunBegin)
-                    startText = textBegin;
-                if (i == RunEnd)
-                    endText = textEnd;
-                for (int j = startText; j <= endText; j++)
+                CT_R ctRun = paragraph.GetRList()[i];
+                int textPos = 0;
+                for (int k = 0; k < ctRun.Items.Count; k++)
                 {
-                    String tmpText = paragraph.GetRList()[i].GetTArray(j).Value;
-                    int startChar = 0, endChar = tmpText.Length - 1;
-                    if ((j == textBegin) && (i == RunBegin))
-                        startChar = charBegin;
-                    if ((j == textEnd) && (i == RunEnd))
-                    {
-                        endChar = charEnd;
-                    }
-                    text.Append(tmpText.Substring(startChar, endChar - startChar + 1));
-
+                    object o = ctRun.Items[k];
+                    RunItemsChoiceType name = ctRun.ItemsElementName[k];
+                    bool hyphen = name == RunItemsChoiceType.noBreakHyphen;
+                    if (!(o is CT_Text) && !hyphen)
+                        continue;
+                    // counted like SearchText does
+                    int j = hyphen ? textPos : textPos++;
+                    if (name == RunItemsChoiceType.instrText || name == RunItemsChoiceType.delInstrText)
+                        continue;
+                    String tmpText = hyphen ? "\u2011" : ((CT_Text) o).Value;
+                    int offset = hyphen ? HyphenChar(ctRun, k) : 0;
+                    int startChar = offset, endChar = offset + tmpText.Length - 1;
+                    if (i == RunBegin && (j < textBegin || (j == textBegin && endChar < charBegin)))
+                        continue;
+                    if (i == RunEnd && (j > textEnd || (j == textEnd && startChar > charEnd)))
+                        break;
+                    if (i == RunBegin && j == textBegin)
+                        startChar = Math.Max(startChar, charBegin);
+                    if (i == RunEnd && j == textEnd)
+                        endChar = Math.Min(endChar, charEnd);
+                    text.Append(tmpText.Substring(startChar - offset, endChar - startChar + 1));
                 }
             }
             return text.ToString();

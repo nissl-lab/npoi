@@ -963,6 +963,9 @@ namespace TestCases.XWPF.UserModel
             run.GetCTR().AddNewNoBreakHyphen();
             run.GetCTR().AddNewT().Value = "b";
 
+            foreach(string searched in new[] { "a\u2011b", "a\u2011", "\u2011b", "\u2011", "b" })
+                ClassicAssert.AreEqual(searched, p.GetText(p.SearchText(searched, new PositionInParagraph())));
+
             p.ReplaceText("a\u2011b", "x");
 
             ClassicAssert.AreEqual("x", p.Text);
