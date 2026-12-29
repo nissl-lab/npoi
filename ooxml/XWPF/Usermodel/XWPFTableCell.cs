@@ -16,12 +16,15 @@
 ==================================================================== */
 namespace NPOI.XWPF.UserModel
 {
-    using System;
-    using NPOI.OpenXmlFormats.Wordprocessing;
-    using System.Collections.Generic;
-    using System.Text; 
 using Cysharp.Text;
+    using NPOI.OpenXmlFormats.Wordprocessing;
+    using NPOI.XWPF.Model;
+    using System;
+    using System.Collections.Generic;
+    using System.Linq;
+    using System.Text; 
     using System.Xml;
+
     /**
      * Represents a Cell within a {@link XWPFTable}. The
      *  Cell is the thing that holds the actual content (paragraphs etc)
@@ -622,6 +625,30 @@ using Cysharp.Text;
                 return null;
             }
             return tr.GetTableCell(cell);
+        }
+
+        /// <summary>
+        /// Gets all dropdowns in this table cell.
+        /// </summary>
+        public IList<XWPFDropDownInfo> GetDropDowns()
+        {
+            List<XWPFDropDownInfo> results = [];
+            // 1. Block-level SDT inside cell (<w:tc><w:sdt>...)
+            foreach(CT_SdtBlock sdtBlock in ctTc.Items?.OfType<CT_SdtBlock>() ?? [])
+            {
+                if(XWPFParagraph.TryCreateSdtDropDownInfo(sdtBlock.sdtPr, sdtBlock.sdtContent, out XWPFDropDownInfo val))
+                {
+                    results.Add(val);
+                }
+            }
+
+            // 2. Paragraph-level dropdowns (<w:tc><w:p><w:sdt> or legacy <w:ddList>)
+            foreach(XWPFParagraph p in paragraphs ?? [])
+            {
+                results.AddRange(p.GetDropDowns());
+            }
+
+            return results;
         }
 
         public XWPFDocument GetXWPFDocument()
