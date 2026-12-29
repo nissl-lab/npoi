@@ -1422,21 +1422,47 @@ namespace NPOI.XWPF.UserModel
                     runs[first].Splice(begin, oldText.Length, newText);
                     return;
                 }
-                runs[first].Splice(begin, runs[first].Text.Length - begin, newText);
-                runs[last].Splice(0, end, "");
+                int target = SpliceRuns(first, begin, last, end, newText);
                 for (int i = last - 1; i > first; i--)
                 {
-                    RemoveRun(i);
+                    if (i != target)
+                        RemoveRun(i);
                 }
             }
         }
         /// <summary>
-        /// TextSegment character position of a w:noBreakHyphen: negative, counted back from the w:t
-        /// that follows, so -1 is the hyphen right before it
+        /// Replaces the text from position begin of run first to position end of run last, and
+        /// returns the run that got the new text: the first one with a w:t in the range.
+        /// </summary>
+        internal int SpliceRuns(int first, int begin, int last, int end, string newText)
+        {
+            int target = first;
+            for (int i = first; i <= last; i++)
+            {
+                int from = i == first ? begin : 0;
+                if (runs[i].HasTextElement(from, (i == last ? end : runs[i].Text.Length) - from))
+                {
+                    target = i;
+                    break;
+                }
+            }
+            for (int i = first; i <= last; i++)
+            {
+                int from = i == first ? begin : 0;
+                int to = i == last ? end : runs[i].Text.Length;
+                // the runs in between are removed by the caller
+                if (i == first || i == last || i == target)
+                    runs[i].Splice(from, to - from, i == target ? newText : "");
+            }
+            return target;
+        }
+        /// <summary>
+        /// TextSegment character position of a w:noBreakHyphen, see <see cref="TextSegment"/>
         /// </summary>
         private static int HyphenChar(CT_R run, int itemPos)
         {
-            int position = -1;
+            // from -2, so that "end character + 1" of the last hyphen is -1, not the 0 of a new search
+            int position = -2;
             while (++itemPos < run.Items.Count && !(run.Items[itemPos] is CT_Text))
             {
                 if (run.ItemsElementName[itemPos] == RunItemsChoiceType.noBreakHyphen)
@@ -1459,6 +1485,8 @@ namespace NPOI.XWPF.UserModel
                 startChar = startPos.Char;
             int beginRunPos = 0, beginTextPos = 0, beginCharPos = 0,candCharPos = 0;
             bool newList = false;
+            // (0, 0) is the whole run, including hyphens before its first w:t
+            bool fromRunStart = startText == 0 && startChar == 0;
             for (int runPos = startRun; runPos < paragraph.GetRList().Count; runPos++)
             {
                 int  textPos = 0, charPos = 0;
@@ -1475,21 +1503,21 @@ namespace NPOI.XWPF.UserModel
                     }
                     else if (o is CT_Text || hyphen)
                     {
-                        if (textPos >= startText)
+                        if (textPos >= startText || hyphen)
                         {
                             // w:noBreakHyphen reads as U+2011, as in XWPFRun.Text
                             String candidate = hyphen ? "\u2011" : ((CT_Text) o).Value;
-                            if (runPos == startRun)
-                                charPos = startChar;
-                            else
-                                charPos = 0;
-
-                            for (; charPos < candidate.Length; charPos++)
+                            for (charPos = 0; charPos < candidate.Length; charPos++)
                             {
+                                int position = hyphen ? HyphenChar(ctRun, itemPos) : charPos;
+                                if (runPos == startRun && !fromRunStart
+                                    && (textPos < startText || (textPos == startText && position < startChar)))
+                                    continue;
+
                                 if ((candidate[charPos] == searched[0]) && (candCharPos == 0))
                                 {
                                     beginTextPos = textPos;
-                                    beginCharPos = hyphen ? HyphenChar(ctRun, itemPos) : charPos;
+                                    beginCharPos = position;
                                     beginRunPos = runPos;
                                     newList = true;
                                 }
@@ -1507,7 +1535,7 @@ namespace NPOI.XWPF.UserModel
                                         segement.BeginChar = (beginCharPos);
                                         segement.EndRun = (runPos);
                                         segement.EndText = (textPos);
-                                        segement.EndChar = (hyphen ? HyphenChar(ctRun, itemPos) : charPos);
+                                        segement.EndChar = (position);
                                         return segement;
                                     }
                                 }

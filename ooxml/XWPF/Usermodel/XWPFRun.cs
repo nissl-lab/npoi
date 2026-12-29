@@ -401,10 +401,12 @@ namespace NPOI.XWPF.UserModel
             SpliceElements(start, length, value);
         }
 
-        private void SpliceElements(int start, int length, string value)
+        /// <summary>
+        /// Position in <see cref="Text"/> where each element starts, followed by the length of the text
+        /// </summary>
+        private int[] ElementOffsets(StringBuilder buffer)
         {
             var offsets = new int[run.Items.Count + 1];
-            var buffer = new StringBuilder();
             for(int i = 0; i < run.Items.Count; i++)
             {
                 if(run.Items[i] is CT_Ruby ruby)
@@ -413,6 +415,23 @@ namespace NPOI.XWPF.UserModel
                     _getText(run.Items[i], buffer, run.ItemsElementName[i], false);
                 offsets[i + 1] = buffer.Length;
             }
+            return offsets;
+        }
+
+        /// <summary>
+        /// Whether that range of <see cref="Text"/> has characters of a w:t, not only of w:delText etc.
+        /// </summary>
+        internal bool HasTextElement(int start, int length)
+        {
+            int[] offsets = ElementOffsets(new StringBuilder());
+            return Enumerable.Range(0, run.Items.Count).Any(i => run.ItemsElementName[i] == RunItemsChoiceType.t
+                && offsets[i + 1] > offsets[i] && offsets[i] < start + length && offsets[i + 1] > start);
+        }
+
+        private void SpliceElements(int start, int length, string value)
+        {
+            var buffer = new StringBuilder();
+            int[] offsets = ElementOffsets(buffer);
 
             var texts = new List<int>();
             var elements = new List<int>();
@@ -421,7 +440,9 @@ namespace NPOI.XWPF.UserModel
                 RunItemsChoiceType name = run.ItemsElementName[i];
                 bool isText = run.Items[i] is CT_Text
                     && name != RunItemsChoiceType.instrText && name != RunItemsChoiceType.delInstrText;
-                bool overlaps = offsets[i] < start + length && offsets[i + 1] > start;
+                // an element without text (field code, soft hyphen, ...) is never part of the range
+                bool overlaps = offsets[i + 1] > offsets[i]
+                    && offsets[i] < start + length && offsets[i + 1] > start;
                 if(isText && (length > 0 ? overlaps : offsets[i] <= start && start <= offsets[i + 1]))
                     texts.Add(i);
                 else if(overlaps)
@@ -438,13 +459,16 @@ namespace NPOI.XWPF.UserModel
                 }
             }
 
+            // new text goes to a w:t if the range has one, rather than to deleted text
+            int target = texts.Count == 0 ? -1
+                : texts.Where(i => run.ItemsElementName[i] == RunItemsChoiceType.t).DefaultIfEmpty(texts[0]).First();
             foreach(int i in texts)
             {
                 var t = (CT_Text) run.Items[i];
                 string content = t.Value ?? "";
                 int from = Math.Max(start - offsets[i], 0);
                 int to = Math.Min(start + length - offsets[i], content.Length);
-                t.Value = content.Substring(0, from) + (i == texts[0] ? value : "") + content.Substring(to);
+                t.Value = content.Substring(0, from) + (i == target ? value : "") + content.Substring(to);
                 preserveSpaces(t);
             }
 

@@ -2002,22 +2002,25 @@ namespace NPOI.XWPF.UserModel
                 processedChars += text.Length;
             }
 
-            var first = paragraph.Runs[firstRun];
+            int removeTo = lastRun == -1 ? paragraph.Runs.Count : lastRun;
+            int target = firstRun;
             if(firstRun == lastRun)
             {
-                first.Splice(firstIndex, lastIndex - firstIndex, newValue);
+                paragraph.Runs[firstRun].Splice(firstIndex, lastIndex - firstIndex, newValue);
             }
             else
             {
-                first.Splice(firstIndex, first.Text.Length - firstIndex, newValue);
-
-                if(lastRun != -1)
-                    paragraph.Runs[lastRun].Splice(0, lastIndex, "");
+                // without a lastRun the match ends with the paragraph
+                int last = lastRun == -1 ? paragraph.Runs.Count - 1 : lastRun;
+                int end = lastRun == -1 ? paragraph.Runs[last].Text.Length : lastIndex;
+                target = paragraph.SpliceRuns(firstRun, firstIndex, last, end, newValue);
             }
 
-            int removeTo = lastRun == -1 ? paragraph.Runs.Count : lastRun;
-            for(int i = firstRun + 1; i < removeTo; i++)
-                paragraph.RemoveRun(firstRun + 1);
+            for(int i = removeTo - 1; i > firstRun; i--)
+            {
+                if(i != target)
+                    paragraph.RemoveRun(i);
+            }
 
             FindAndReplaceTextInParagraph(paragraph, oldValue, newValue, startIndex + newValue.Length);
         }
