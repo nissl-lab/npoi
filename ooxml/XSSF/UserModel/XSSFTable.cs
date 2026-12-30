@@ -516,7 +516,7 @@ namespace NPOI.XSSF.UserModel
         public int TotalsRowCount
         {
             get { 
-                return (int)ctTable.totalsRowCount;
+                return checked((int)ctTable.totalsRowCount);
             }
         }
         /// <summary>
@@ -527,7 +527,7 @@ namespace NPOI.XSSF.UserModel
         {
             get 
             {
-                return (int)ctTable.headerRowCount;
+                return checked((int)ctTable.headerRowCount);
             }
         }
         /**

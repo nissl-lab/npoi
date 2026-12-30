@@ -509,5 +509,30 @@ namespace TestCases.XSSF.UserModel
             ClassicAssert.AreEqual(0, sheet.GetTables().Count);
             ClassicAssert.IsNull(sheet.GetCTWorksheet().tableParts);
         }
+
+        // POI Github PR 1067
+        [Test]
+        public void OversizedTableCountsAreRejected()
+        {
+            uint oversized = (uint)int.MaxValue + 1;
+            XSSFTable table = new XSSFTable();
+
+            table.GetCTTable().headerRowCount = oversized;
+            Assert.Throws<OverflowException>(() => { int count = table.HeaderRowCount; });
+
+            table.GetCTTable().totalsRowCount = oversized;
+            Assert.Throws<OverflowException>(() => { int count = table.TotalsRowCount; });
+        }
+
+        [Test]
+        public void LargestTableCountsAreAccepted()
+        {
+            XSSFTable table = new XSSFTable();
+            table.GetCTTable().headerRowCount = int.MaxValue;
+            table.GetCTTable().totalsRowCount = int.MaxValue;
+
+            ClassicAssert.AreEqual(int.MaxValue, table.HeaderRowCount);
+            ClassicAssert.AreEqual(int.MaxValue, table.TotalsRowCount);
+        }
     }
 }
