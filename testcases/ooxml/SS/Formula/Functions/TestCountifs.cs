@@ -247,9 +247,45 @@ namespace TestCases.SS.Formula.Functions
         }
 
         /// <summary>
-        /// A column and a row of criteria give more results than an array can hold. As an int the number of
-        /// results is negative in the first case and 65536 in the second one.
+        /// The first two arrays are both a row, so the third result has no criterion for A1:F1
         /// </summary>
+        [Test]
+        public void TestArrayCriteriaOfDifferentLength()
+        {
+            ISheet sheet = CreateSheetForArrayCriteria();
+            string formula = "COUNTIFS(A1:F1,{\"foo\",\"bar\"},A2:F2,{1,\">3\",3})";
+            ICell[] cells = sheet.SetArrayFormula(formula, CellRangeAddress.ValueOf("H4:J4")).FlattenedCells;
+
+            AssertNumeric(cells[0], formula, 1);
+            AssertNumeric(cells[1], formula, 1);
+            AssertNotAvailable(cells[2]);
+
+            // the first array is a single row, which is used for both rows, but it still has no third column
+            formula = "COUNTIFS(A1:F1,{\"foo\",\"bar\"},A2:F2,{1,2,3;\">1\",\">3\",4})";
+            cells = sheet.SetArrayFormula(formula, CellRangeAddress.ValueOf("H6:J7")).FlattenedCells;
+
+            AssertNumeric(cells[0], formula, 1);
+            AssertNumeric(cells[1], formula, 0);
+            AssertNotAvailable(cells[2]);
+            AssertNumeric(cells[3], formula, 1);
+            AssertNumeric(cells[4], formula, 1);
+            AssertNotAvailable(cells[5]);
+        }
+
+        private void AssertNotAvailable(ICell cell)
+        {
+            CellValue value = workbook.GetCreationHelper().CreateFormulaEvaluator().Evaluate(cell);
+            Assert.That(value.CellType, Is.EqualTo(CellType.Error), cell.Address.ToString());
+            Assert.That(value.ErrorValue, Is.EqualTo(FormulaError.NA.Code), cell.Address.ToString());
+        }
+
+        /// <summary>
+        /// A small column and a small row of criteria can give a huge number of results. The limit is 1048576,
+        /// the number of rows in a sheet. As an int the number of results is negative in the last case but one
+        /// and 65536 in the last one.
+        /// </summary>
+        [TestCase(1025, 1024)]
+        [TestCase(10000, 10000)]
         [TestCase(65536, 32768)]
         [TestCase(65536, 65537)]
         public void TestTooManyResultsOfArrayCriteria(int height, int width)
