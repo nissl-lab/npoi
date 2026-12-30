@@ -1,6 +1,7 @@
 ﻿using NPOI.SS.Formula.Eval;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text;
 using System.Threading;
 
@@ -81,7 +82,7 @@ namespace NPOI.SS.Formula.Functions
 
             try
             {
-                result = Double.Parse(text);
+                result = Double.Parse(text, CultureInfo.InvariantCulture);
                 result = result / Math.Pow(100, countPercent); //If the Text argument ends in one or more percent signs (%), they are used in the calculation of the result.
                 checkValue(result);
             }

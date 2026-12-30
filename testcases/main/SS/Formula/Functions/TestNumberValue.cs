@@ -32,5 +32,16 @@ namespace TestCases.SS.Formula.Functions
             var cell = row.CreateCell(0);
             SS.Util.Utils.AssertDouble(fe, cell, "NUMBERVALUE(\"3.5%\")", 0.035, 0.000000000001);
         }
+
+        [Test]
+        [SetCulture("de-DE")]
+        public void TestCultureWithCommaAsDecimalSeparator()
+        {
+            HSSFWorkbook wb = new HSSFWorkbook();
+            var cell = wb.CreateSheet().CreateRow(0).CreateCell(0);
+            HSSFFormulaEvaluator fe = new HSSFFormulaEvaluator(wb);
+            SS.Util.Utils.AssertDouble(fe, cell, "NUMBERVALUE(\"2.500,27\")", 2500.27, 0.000000000001);
+            SS.Util.Utils.AssertDouble(fe, cell, "NUMBERVALUE(\"2,500.27\",\".\",\",\")", 2500.27, 0.000000000001);
+        }
     }
 }
