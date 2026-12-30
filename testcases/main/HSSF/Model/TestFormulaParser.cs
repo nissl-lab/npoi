@@ -100,6 +100,23 @@ namespace TestCases.HSSF.Model
             }
         }
         [Test]
+        public void TestLowerCaseDivisionErrorLiteralWithTurkishCulture()
+        {
+            // In tr-TR, "div".ToUpper() is "DİV", so "#div/0!" must be read with the invariant culture
+            CultureInfo originalCulture = System.Threading.Thread.CurrentThread.CurrentCulture;
+            try
+            {
+                System.Threading.Thread.CurrentThread.CurrentCulture = CultureInfo.CreateSpecificCulture("tr-TR");
+
+                Ptg[] ptgs = ParseFormula("#div/0!");
+                ClassicAssert.AreEqual("#DIV/0!", ((ErrPtg)ptgs[0]).ToFormulaString());
+            }
+            finally
+            {
+                System.Threading.Thread.CurrentThread.CurrentCulture = originalCulture;
+            }
+        }
+        [Test]
         public void TestSimpleFormula()
         {
             Ptg[] ptgs = ParseFormula("2+2");
