@@ -66,7 +66,9 @@ namespace NPOI.SS.Formula.Atp
                 }
                 else
                 {
-                    if (number * multiple < 0)
+                    // Compare signs directly instead of (number * multiple < 0).
+                    // e.g., 1e-307 * -1e-307: the product underflows to -0.0, and (-0.0 < 0) evaluates to false.
+                    if((number > 0 && multiple < 0) || (number < 0 && multiple > 0))
                     {
                         // Returns #NUM! because the number and the multiple have different signs
                         throw new EvaluationException(ErrorEval.NUM_ERROR);
@@ -100,6 +102,10 @@ namespace NPOI.SS.Formula.Atp
             // both are scaled by the same power of ten to stay within the range of decimal
             int shift = -(int)Math.Floor(Math.Log10(Math.Abs(multiple)));
             decimal decMultiple = ToDecimal(multiple, shift);
+            if(decMultiple == 0m)
+            {
+                return 0.0;
+            }
             decimal rounded = decMultiple * Math.Round(ToDecimal(number, shift) / decMultiple, MidpointRounding.AwayFromZero);
             return ToDouble(rounded.ToString(CultureInfo.InvariantCulture) + "E" + (-shift).ToString(CultureInfo.InvariantCulture));
         }
