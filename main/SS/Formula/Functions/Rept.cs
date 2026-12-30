@@ -49,16 +49,18 @@ namespace NPOI.SS.Formula.Functions
                 return ErrorEval.VALUE_INVALID;
             }
 
-            int numberOfTimeInt = (int)numberOfTime;
+            double times = Math.Truncate(numberOfTime);
+            // check before the allocation: a cell holds at most 32767 characters
+            if (times < 0 || strText1.Length * times > 32767)
+            {
+                return ErrorEval.VALUE_INVALID;
+            }
+
+            int numberOfTimeInt = (int)times;
             StringBuilder strb = new StringBuilder(strText1.Length * numberOfTimeInt);
             for (int i = 0; i < numberOfTimeInt; i++)
             {
                 strb.Append(strText1);
-            }
-
-            if (strb.ToString().Length > 32767)
-            {
-                return ErrorEval.VALUE_INVALID;
             }
 
             return new StringEval(strb.ToString());

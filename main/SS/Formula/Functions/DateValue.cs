@@ -81,6 +81,11 @@ namespace NPOI.SS.Formula.Functions
             {
                 return ErrorEval.VALUE_INVALID;
             }
+            catch (ArgumentOutOfRangeException)
+            {
+                // a date that does not exist, such as 2023-02-29
+                return ErrorEval.VALUE_INVALID;
+            }
             catch (EvaluationException e)
             {
                 return e.GetErrorEval();
