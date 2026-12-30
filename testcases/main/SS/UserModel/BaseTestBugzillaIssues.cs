@@ -638,6 +638,7 @@ namespace TestCases.SS.UserModel
 
 
             c.SetCellFormula("HLOOKUP(\"v A1\", A1:B2, 1)");
+            eval.NotifySetFormula(c);
             ClassicAssert.AreEqual("v A1", eval.Evaluate(c).StringValue);
 
             c.SetCellFormula("HLOOKUP(\"v A1\", A1:B2, 1, 1)");
