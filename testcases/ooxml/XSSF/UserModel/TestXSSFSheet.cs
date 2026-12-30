@@ -3468,6 +3468,28 @@ namespace TestCases.XSSF.UserModel
             ClassicAssert.IsNull(sheet2.CreateRow(1).CreateCell(0).Hyperlink);
         }
 
+        [Test]
+        public void TestUngroupRowKeepsHyperlinks()
+        {
+            using XSSFWorkbook wb = new XSSFWorkbook();
+            XSSFSheet sheet = (XSSFSheet) wb.CreateSheet();
+            // for a cell that does not exist
+            XSSFHyperlink link = new XSSFHyperlink(HyperlinkType.Url) { Address = "https://example.org/" };
+            link.SetCellReference("E2");
+            sheet.AddHyperlink(link);
+
+            sheet.GroupRow(1, 1);
+            sheet.UngroupRow(1, 1);
+
+            // the empty row that GroupRow created is removed again
+            ClassicAssert.IsNull(sheet.GetRow(1));
+            CollectionAssert.AreEqual(new XSSFHyperlink[] { link }, sheet.GetHyperlinkList());
+
+            using XSSFWorkbook wb2 = XSSFTestDataSamples.WriteOutAndReadBack(wb);
+            XSSFSheet sheet2 = (XSSFSheet) wb2.GetSheetAt(0);
+            ClassicAssert.AreEqual("https://example.org/", sheet2.GetHyperlink(1, 4).Address);
+        }
+
         /**
          * Writes the workbook to memory and returns one part's XML exactly as it was persisted.
          */
