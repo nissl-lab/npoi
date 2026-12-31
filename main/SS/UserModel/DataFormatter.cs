@@ -560,16 +560,8 @@ namespace NPOI.SS.UserModel
 
         private FormatBase CreateDateFormat(string pformatStr, double cellValue)
         {
-            string formatStr = AdjustTo4DigitYearsIfConfigured(pformatStr);
-            formatStr = formatStr.Replace("\\-", "-");
-            formatStr = formatStr.Replace("\\,", ",");
-            formatStr = formatStr.Replace("\\.", ".");
-            formatStr = formatStr.Replace("\\ ", " ");
-            formatStr = formatStr.Replace("\\/", "/");
-            formatStr = formatStr.Replace(";@", "");
-            formatStr = formatStr.Replace("\"/\"", "/"); // "/" is escaped for no reason in: mm"/"dd"/"yyyy
+            string formatStr = pformatStr.Replace("\"/\"", "/"); // "/" is escaped for no reason in: mm"/"dd"/"yyyy
             formatStr = formatStr.Replace("\"\"", "'");	// replace Excel quoting with Java style quoting
-            formatStr = formatStr.Replace("\\\\T", "'T'"); // Quote the T is iso8601 style dates
 
             // Take the quoted text out, as its letters are not format codes, e.g. d" de "mmmm" de "yyyy
             List<string> literals = new List<string>();
@@ -580,6 +572,15 @@ namespace NPOI.SS.UserModel
                 literals.Add(m.Groups[1].Value);
                 return LITERAL_PLACEHOLDER.ToString();
             });
+
+            formatStr = AdjustTo4DigitYearsIfConfigured(formatStr);
+            formatStr = formatStr.Replace("\\-", "-");
+            formatStr = formatStr.Replace("\\,", ",");
+            formatStr = formatStr.Replace("\\.", ".");
+            formatStr = formatStr.Replace("\\ ", " ");
+            formatStr = formatStr.Replace("\\/", "/");
+            formatStr = formatStr.Replace(";@", "");
+            formatStr = formatStr.Replace("\\\\T", "'T'"); // Quote the T is iso8601 style dates
 
             bool hasAmPm = Regex.IsMatch(formatStr, amPmPattern);
             if (hasAmPm)

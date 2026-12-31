@@ -676,6 +676,34 @@ namespace TestCases.SS.UserModel
             ClassicAssert.AreEqual("it's a\\b 18", formatter.FormatRawCellContents(date, -1, "\"it's a\\b \"d"));
         }
 
+        [Test]
+        public void TestQuotedTextIsNotConvertedInDateFormat()
+        {
+            const double date = 45369.604166666664; // 2024-03-18 14:30
+            DataFormatter formatter = new DataFormatter(CultureInfo.GetCultureInfo("en-US"));
+            // these are codes only outside of quoted text
+            ClassicAssert.AreEqual("2024 s.000", formatter.FormatRawCellContents(date, -1, "yyyy\" s.000\""));
+            ClassicAssert.AreEqual("2024 s.00", formatter.FormatRawCellContents(date, -1, "yyyy\" s.00\""));
+            ClassicAssert.AreEqual("2024 s.0", formatter.FormatRawCellContents(date, -1, "yyyy\" s.0\""));
+            ClassicAssert.AreEqual("2024 [h]", formatter.FormatRawCellContents(date, -1, "yyyy\" [h]\""));
+            ClassicAssert.AreEqual("2024 [mm]", formatter.FormatRawCellContents(date, -1, "yyyy\" [mm]\""));
+            ClassicAssert.AreEqual("2024 MMMMM", formatter.FormatRawCellContents(date, -1, "yyyy\" MMMMM\""));
+            ClassicAssert.AreEqual("M 2024 M", formatter.FormatRawCellContents(date, -1, "mmmmm\" \"yyyy\" M\""));
+            // a backslash in quoted text is a backslash
+            ClassicAssert.AreEqual("2024 a\\.b", formatter.FormatRawCellContents(date, -1, "yyyy\" a\\.b\""));
+            ClassicAssert.AreEqual("2024 a\\-b\\ c", formatter.FormatRawCellContents(date, -1, "yyyy\" a\\-b\\ c\""));
+            ClassicAssert.AreEqual("2024.03", formatter.FormatRawCellContents(date, -1, "yyyy\\.mm"));
+
+            // the seconds are rounded because of the codes, not because of the letters in quoted text
+            const double almostNextMinute = 45369.604162; // 2024-03-18 14:29:59.597
+            ClassicAssert.AreEqual("14:29 s", formatter.FormatRawCellContents(almostNextMinute, -1, "hh:mm\" s\""));
+            ClassicAssert.AreEqual("14:30:00 of", formatter.FormatRawCellContents(almostNextMinute, -1, "hh:mm:ss\" of\""));
+
+            DataFormatter fourDigitYears = new DataFormatter(CultureInfo.GetCultureInfo("en-US"));
+            fourDigitYears.Use4DigitYearsInAllDateFormats = true;
+            ClassicAssert.AreEqual("yy 2024", fourDigitYears.FormatRawCellContents(date, -1, "\"yy \"yy"));
+        }
+
         //TODO Fix these so that they work
         [Test]
         [Ignore("Fix these so that they work")]

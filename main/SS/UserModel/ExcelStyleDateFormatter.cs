@@ -45,6 +45,9 @@ namespace NPOI.SS.UserModel
         public const char LL_BRACKET_SYMBOL = '\ue017';
         public const char QUOTE_SYMBOL = '\ue009'; //add for C# DateTime format
 
+        /** Quoted text in a .NET pattern, its letters are not format codes */
+        private static readonly Regex quotedTextPattern = new Regex(@"'(?:\\.|[^'\\])*'", RegexOptions.Compiled);
+
         private static DecimalFormat format1digit = new DecimalFormat("0");
         private static DecimalFormat format2digits = new DecimalFormat("00");
 
@@ -95,6 +98,20 @@ namespace NPOI.SS.UserModel
          */
         private static String ProcessFormatPattern(String f)
         {
+            StringBuilder sb = new StringBuilder();
+            int start = 0;
+            foreach (Match literal in quotedTextPattern.Matches(f))
+            {
+                sb.Append(ProcessUnquotedText(f.Substring(start, literal.Index - start)));
+                sb.Append(literal.Value);
+                start = literal.Index + literal.Length;
+            }
+            sb.Append(ProcessUnquotedText(f.Substring(start)));
+            return sb.ToString();
+        }
+
+        private static String ProcessUnquotedText(String f)
+        {
             String t = f.Replace("MMMMM", MMMMM_START_SYMBOL + "MMM" + MMMMM_TRUNCATE_SYMBOL);
             t = Regex.Replace(t, "\\[H]", (H_BRACKET_SYMBOL).ToString(), RegexOptions.IgnoreCase);
             t = Regex.Replace(t, "\\[HH]", (HH_BRACKET_SYMBOL).ToString(), RegexOptions.IgnoreCase);
@@ -108,8 +125,7 @@ namespace NPOI.SS.UserModel
             t = t.Replace("\"", QUOTE_SYMBOL.ToString());
             //only one char 'M'
             //see http://msdn.microsoft.com/en-us/library/8kb3ddd4.aspx#UsingSingleSpecifiers
-            //an 'M' in quoted text is left alone
-            t = Regex.Replace(t, @"'(?:\\.|[^'\\])*'|(?<![M%])M(?!M)", m => m.Value == "M" ? "%M" : m.Value);
+            t = Regex.Replace(t, "(?<![M%])M(?!M)", "%M");
             return t;
         }
 
@@ -132,8 +148,9 @@ namespace NPOI.SS.UserModel
         {
             // Excel rounds the value to the nearest second when the format
             // displays seconds but no fractional seconds, e.g. "hh:mm:ss"
-            if (Pattern.Contains('s') &&
-                Pattern.IndexOfAny(new[] { 'f', 'F', L_BRACKET_SYMBOL, LL_BRACKET_SYMBOL }) < 0)
+            string codes = quotedTextPattern.Replace(Pattern, "");
+            if (codes.Contains('s') &&
+                codes.IndexOfAny(new[] { 'f', 'F', L_BRACKET_SYMBOL, LL_BRACKET_SYMBOL }) < 0)
             {
                 date = date.AddMilliseconds(500);
                 date = date.AddMilliseconds(-date.Millisecond);
