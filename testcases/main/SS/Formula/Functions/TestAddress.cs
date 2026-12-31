@@ -68,6 +68,35 @@ namespace TestCases.SS.Formula.Functions
             ConfirmResult(fe, cell, formulaText, "'[Book1]Sheet1'!$C2");
         }
 
+        [Test]
+        public void TestR1C1Style()
+        {
+            HSSFWorkbook wb = new HSSFWorkbook();
+            ICell cell = wb.CreateSheet().CreateRow(0).CreateCell(0);
+            HSSFFormulaEvaluator fe = new HSSFFormulaEvaluator(wb);
+
+            // examples from the Excel documentation of ADDRESS
+            ConfirmResult(fe, cell, "ADDRESS(2,3,1,FALSE)", "R2C3");
+            ConfirmResult(fe, cell, "ADDRESS(2,3,2,FALSE)", "R2C[3]");
+            ConfirmResult(fe, cell, "ADDRESS(2,3,3,FALSE)", "R[2]C3");
+            ConfirmResult(fe, cell, "ADDRESS(2,3,4,FALSE)", "R[2]C[3]");
+            ConfirmResult(fe, cell, "ADDRESS(2,3,1,FALSE,\"[Book1]Sheet1\")", "'[Book1]Sheet1'!R2C3");
+            ConfirmResult(fe, cell, "ADDRESS(2,3,1,FALSE,\"EXCEL SHEET\")", "'EXCEL SHEET'!R2C3");
+
+            ConfirmResult(fe, cell, "ADDRESS(22,44,,FALSE)", "R22C44");
+            ConfirmResult(fe, cell, "ADDRESS(22,44,1,0)", "R22C44");
+            ConfirmResult(fe, cell, "ADDRESS(22,44,1,1)", "$AR$22");
+            ConfirmResult(fe, cell, "ADDRESS(22,44,1,TRUE)", "$AR$22");
+            ConfirmResult(fe, cell, "ADDRESS(22,44,1,)", "$AR$22");
+            ConfirmResult(fe, cell, "ADDRESS(22,44,4,,\"Sheet1\")", "Sheet1!AR22");
+            // a reference to a blank cell counts as FALSE, unlike an empty argument
+            ConfirmResult(fe, cell, "ADDRESS(22,44,1,Z50)", "R22C44");
+
+            cell.CellFormula = "ADDRESS(22,44,1,\"abc\")";
+            fe.NotifyUpdateCell(cell);
+            ClassicAssert.AreEqual(FormulaError.VALUE.Code, fe.Evaluate(cell).ErrorValue);
+        }
+
         private static void ConfirmResult(HSSFFormulaEvaluator fe, ICell cell, String formulaText,
                                           String expectedResult)
         {

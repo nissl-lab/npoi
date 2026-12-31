@@ -78,16 +78,15 @@ namespace NPOI.SS.Formula.Functions
                         throw new EvaluationException(ErrorEval.VALUE_INVALID);
                 }
 
-                bool a1;
+                bool a1 = true;
                 if (args.Length > 3)
                 {
                     ValueEval ve = OperandResolver.GetSingleValue(args[3], srcRowIndex, srcColumnIndex);
-                    // TODO R1C1 style is not yet supported
-                    a1 = ve == MissingArgEval.instance ? true : OperandResolver.CoerceValueToBoolean(ve, false).Value;
-                }
-                else
-                {
-                    a1 = true;
+                    if (ve != MissingArgEval.instance)
+                    {
+                        // a1 is FALSE for R1C1 style references; a blank argument counts as FALSE
+                        a1 = OperandResolver.CoerceValueToBoolean(ve, false) ?? false;
+                    }
                 }
 
                 String sheetName;
@@ -101,14 +100,23 @@ namespace NPOI.SS.Formula.Functions
                     sheetName = null;
                 }
 
-                CellReference ref1 = new CellReference(row - 1, col - 1, pAbsRow, pAbsCol);
                 StringBuilder sb = new StringBuilder(32);
                 if (sheetName != null)
                 {
                     SheetNameFormatter.AppendFormat(sb, sheetName);
                     sb.Append('!');
                 }
-                sb.Append(ref1.FormatAsString());
+                if (a1)
+                {
+                    sb.Append(new CellReference(row - 1, col - 1, pAbsRow, pAbsCol).FormatAsString());
+                }
+                else
+                {
+                    // R1C1 style: Excel puts the row and column numbers themselves in brackets for
+                    // the relative parts, e.g. ADDRESS(2,3,4,FALSE) is R[2]C[3]
+                    AppendR1C1Part(sb, 'R', row, pAbsRow);
+                    AppendR1C1Part(sb, 'C', col, pAbsCol);
+                }
 
                 return new StringEval(sb.ToString());
 
@@ -116,6 +124,19 @@ namespace NPOI.SS.Formula.Functions
             catch (EvaluationException e)
             {
                 return e.GetErrorEval();
+            }
+        }
+
+        private static void AppendR1C1Part(StringBuilder sb, char prefix, int value, bool absolute)
+        {
+            sb.Append(prefix);
+            if (absolute)
+            {
+                sb.Append(value);
+            }
+            else
+            {
+                sb.Append('[').Append(value).Append(']');
             }
         }
     }
