@@ -316,7 +316,9 @@ namespace TestCases.HSSF.UserModel
                 "mm/dd HH:MM PM", "mm/dd HH:MM pm",
                 "[h] \"hours\"", "[m] \"minutes\"", "[s] \"seconds\"",
                 "[h] \"x\"", "[hh]:mm \"h\"", "[Red][h] \"hours\"",
-                "[Hh] \"x\"", "[>=100][Mm] \"x\"", "[$-409][SS] \"x\""
+                "[Hh] \"x\"", "[>=100][Mm] \"x\"", "[$-409][SS] \"x\"",
+                // only the unquoted semicolon ends the first section
+                "yyyy;\"x\"", "\"a;b\" yyyy", "\"a;b\" yyyy;0"
                 //"m/d/yy h:mm AM/PM"
         };
             for (int i = 0; i < formats.Length; i++)
@@ -336,6 +338,7 @@ namespace TestCases.HSSF.UserModel
                 // a letter in quoted text is not a date letter
                 "\"USD\" 0", "\"Days\" 0", "\"ID-\"0000", "\"h \"00", "\"d\" 0",
                 "[Red]\"Days\" 0", "\"USD\" 0;\"USD\" -0", "\"s\".000", "\"s\",0",
+                "\"d;units\" 0", "\"d;units\" 0;yyyy", "0\" d;\"",
                 "", null
         };
             for (int i = 0; i < formats.Length; i++)

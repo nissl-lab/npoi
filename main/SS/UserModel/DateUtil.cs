@@ -51,6 +51,7 @@ namespace NPOI.SS.UserModel
         private static Regex date_ptrn1 = new Regex("^\\[\\$\\-.*?\\]", RegexOptions.Compiled);
         private static Regex date_ptrn2 = new Regex(
             @"^(?:\[(?!(?i:hh?|mm?|ss?)\])(?:[a-zA-Z]+|[<>=][^\]]+)\])+", RegexOptions.Compiled);
+        private static readonly Regex quoted_text_ptrn = new Regex(@"""[^""\\]*(?:\\.[^""\\]*)*""", RegexOptions.Compiled);
         private static Regex date_ptrn3a = new Regex("[yYmMdDhHsS]", RegexOptions.Compiled);
         // add "\u5e74 \u6708 \u65e5"（年月日） for Chinese/Japanese date format:2017年2月7日
         private static Regex date_ptrn3b = new Regex("^[\\[\\]yYmMdDhHsS\\-T/\u5e74\u6708\u65e5,. :\"\\\\]+0*[ampAMP/]*$", RegexOptions.Compiled);
@@ -715,13 +716,14 @@ namespace NPOI.SS.UserModel
                 // You're allowed something like dd/mm/yy;[red]dd/mm/yy
                 //  which would place dates before 1900/1904 in red
                 // For now, only consider the first one
-                int separatorIndex = fs.IndexOf(';');
+                // A semicolon in quoted text is not a separator, so blank the text out for the search
+                int separatorIndex = quoted_text_ptrn.Replace(fs, m => new string('_', m.Length)).IndexOf(';');
                 if (separatorIndex > 0 && separatorIndex < fs.Length - 1)
                 {
                     fs = fs.Substring(0, separatorIndex);
                 }
                 // Delete any string literals: a letter in quoted text is not a date letter
-                fs = Regex.Replace(fs, @"""[^""\\]*(?:\\.[^""\\]*)*""", "");
+                fs = quoted_text_ptrn.Replace(fs, "");
 
                 // Ensure it has some date letters in it
                 // (Avoids false positives on the rest of pattern 3)
