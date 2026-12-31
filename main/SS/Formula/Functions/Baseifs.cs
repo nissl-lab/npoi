@@ -33,6 +33,15 @@ namespace NPOI.SS.Formula.Functions
     public abstract class Baseifs : FreeRefFunction
     {
         /// <summary>
+        /// The most results that arrays of criteria may give: as many as a sheet has rows. It keeps a column and
+        /// a row of criteria, which are small themselves, from filling the memory with their combinations.
+        /// </summary>
+        private static readonly int MaxResultCount = SpreadsheetVersion.EXCEL2007.MaxRows;
+
+        // the predicate for results that a shorter array of criteria has no element for
+        private static readonly IMatchPredicate MissingElement = new Countif.ErrorMatcher(ErrorEval.NA.ErrorCode, Countif.CmpOp.OP_NONE);
+
+        /// <summary>
         /// Implementations must be stateless.
         /// return true if there should be a range argument before the criteria pairs
         /// </summary>
@@ -66,18 +75,120 @@ namespace NPOI.SS.Formula.Functions
 
                 // collect pairs of ranges and criteria
                 AreaEval[] ae = new AreaEval[(args.Length - firstCriteria) / 2];
-                IMatchPredicate[] mp = new IMatchPredicate[ae.Length];
+                ValueEval[] criteria = new ValueEval[ae.Length];
                 for(int i = firstCriteria, k = 0; i < (args.Length - 1); i += 2, k++)
                 {
                     ae[k] = ConvertRangeArg(args[i]);
-
-                    mp[k] = Countif.CreateCriteriaPredicate(args[i + 1], ec.RowIndex, ec.ColumnIndex);
+                    criteria[k] = args[i + 1];
                 }
 
                 ValidateCriteriaRanges(sumRange, ae);
+
+                // an array gives one result for each element, a cell range is reduced to a single cell
+                int height = 1;
+                int width = 1;
+                foreach(ValueEval criterion in criteria)
+                {
+                    if(criterion is CacheAreaEval array)
+                    {
+                        height = Math.Max(height, array.Height);
+                        width = Math.Max(width, array.Width);
+                    }
+                }
+
+                // a column and a row of criteria are small, but give height * width results
+                if((long)height * width > MaxResultCount)
+                {
+                    return ErrorEval.VALUE_INVALID;
+                }
+
+                IMatchPredicate[][] predicates = new IMatchPredicate[criteria.Length][];
+                for(int k = 0; k < criteria.Length; k++)
+                {
+                    predicates[k] = CreatePredicates(criteria[k], ec);
+                }
+
+                if(height == 1 && width == 1)
+                {
+                    return EvaluateElement(sumRange, ae, criteria, predicates, 0, 0);
+                }
+
+                ValueEval[] results = new ValueEval[height * width];
+                for(int r = 0; r < height; r++)
+                {
+                    for(int c = 0; c < width; c++)
+                    {
+                        results[r * width + c] = EvaluateElement(sumRange, ae, criteria, predicates, r, c);
+                    }
+                }
+
+                return new CacheAreaEval(ec.RowIndex, ec.ColumnIndex, ec.RowIndex + height - 1, ec.ColumnIndex + width - 1, results);
+            }
+            catch(EvaluationException e)
+            {
+                return e.GetErrorEval();
+            }
+        }
+
+        /// <summary>
+        /// Create the predicates of one criteria argument: one for each element of an array, otherwise a single one
+        /// </summary>
+        private static IMatchPredicate[] CreatePredicates(ValueEval criterion, OperationEvaluationContext ec)
+        {
+            if(criterion is not CacheAreaEval array)
+            {
+                return [Countif.CreateCriteriaPredicate(criterion, ec.RowIndex, ec.ColumnIndex)];
+            }
+
+            IMatchPredicate[] predicates = new IMatchPredicate[array.Height * array.Width];
+            for(int i = 0; i < predicates.Length; i++)
+            {
+                predicates[i] = Countif.CreateCriteriaPredicate(array,
+                    array.FirstRow + i / array.Width, array.FirstColumn + i % array.Width);
+            }
+            return predicates;
+        }
+
+        /// <summary>
+        /// Get the predicate of one criteria argument for one result. A single value, row or column is used for all
+        /// results in that direction. Other results outside the array have no criterion, they are #N/A.
+        /// </summary>
+        private static IMatchPredicate GetPredicate(ValueEval criterion, IMatchPredicate[] predicates, int row, int column)
+        {
+            if(criterion is not CacheAreaEval array)
+            {
+                return predicates[0];
+            }
+
+            int r = array.Height == 1 ? 0 : row;
+            int c = array.Width == 1 ? 0 : column;
+            return r < array.Height && c < array.Width ? predicates[r * array.Width + c] : MissingElement;
+        }
+
+        /// <summary>
+        /// Evaluate the function for one element of the criteria arrays
+        /// </summary>
+        /// <param name="sumRange">the range to aggregate, if used</param>
+        /// <param name="ranges">criteria ranges</param>
+        /// <param name="criteria">criteria arguments, one for each range</param>
+        /// <param name="predicates">predicates of the criteria arguments, see <see cref="CreatePredicates"/></param>
+        /// <param name="row">relative row of the element</param>
+        /// <param name="column">relative column of the element</param>
+        /// <returns>the computed value or an <see cref="ErrorEval"/></returns>
+        private ValueEval EvaluateElement(AreaEval sumRange, AreaEval[] ranges, ValueEval[] criteria,
+            IMatchPredicate[][] predicates, int row, int column)
+        {
+            try
+            {
+                IMatchPredicate[] mp = new IMatchPredicate[criteria.Length];
+                for(int k = 0; k < criteria.Length; k++)
+                {
+                    mp[k] = GetPredicate(criteria[k], predicates[k], row, column);
+                }
+
                 ValidateCriteria(mp);
 
-                return AggregateMatchingCells(CreateAggregator(), sumRange, ae, mp);
+                return AggregateMatchingCells(CreateAggregator(), sumRange, ranges, mp);
             }
             catch(EvaluationException e)
             {
