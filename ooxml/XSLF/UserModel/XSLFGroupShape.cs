@@ -46,6 +46,18 @@ namespace NPOI.XSLF.UserModel
         }
 
         /// <inheritdoc/>
+        public XSLFTable CreateTable(int rows, int columns)
+        {
+            return XSLFTable.Create(GetSheet(), this, GetXmlObject(), rows, columns);
+        }
+
+        /// <inheritdoc/>
+        public XSLFChartShape CreateChart(XSLFChart chart)
+        {
+            return XSLFChartShape.Create(GetSheet(), this, GetXmlObject(), chart);
+        }
+
+        /// <inheritdoc/>
         public override SKRect GetAnchor()
         {
             return XSLFShapeHelper.ReadAnchor(Properties, false);
