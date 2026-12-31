@@ -3424,6 +3424,72 @@ namespace TestCases.XSSF.UserModel
             });
         }
 
+        [Test]
+        public void TestRemoveRowRemovesItsHyperlinks()
+        {
+            using XSSFWorkbook wb = new XSSFWorkbook();
+            XSSFSheet sheet = (XSSFSheet) wb.CreateSheet();
+            for(int r = 0; r < 4; r++)
+            {
+                ICell cell = sheet.CreateRow(r).CreateCell(0);
+                cell.SetCellValue("row" + r);
+                cell.Hyperlink = new XSSFHyperlink(HyperlinkType.Url) { Address = "https://example.org/" + r };
+            }
+            // one for a cell that does not exist, one for several cells of the row, and one for several rows
+            foreach(string reference in new string[] { "E2", "G2:H2", "C1:C3" })
+            {
+                XSSFHyperlink link = new XSSFHyperlink(HyperlinkType.Url) { Address = "https://example.org/" + reference };
+                link.GetCTHyperlink().@ref = reference;
+                sheet.AddHyperlink(link);
+            }
+
+            // not placed on a cell yet
+            XSSFHyperlink unplaced = new XSSFHyperlink(HyperlinkType.Url) { Address = "https://example.org/unplaced" };
+            sheet.AddHyperlink(unplaced);
+
+            // with an invalid reference
+            XSSFHyperlink invalid = new XSSFHyperlink(HyperlinkType.Url) { Address = "https://example.org/invalid" };
+            invalid.SetCellReference("#REF!");
+            sheet.AddHyperlink(invalid);
+
+            sheet.RemoveRow(sheet.GetRow(1));
+
+            CollectionAssert.Contains(sheet.GetHyperlinkList(), unplaced);
+            unplaced.SetCellReference("D4");
+            CollectionAssert.Contains(sheet.GetHyperlinkList(), invalid);
+            invalid.SetCellReference("E4");
+            string[] expected = new string[] { "A1", "A3", "A4", "C1:C3", "D4", "E4" };
+            CollectionAssert.AreEqual(expected, sheet.GetHyperlinkList().Select(link => ((XSSFHyperlink) link).CellRef));
+
+            using XSSFWorkbook wb2 = XSSFTestDataSamples.WriteOutAndReadBack(wb);
+            XSSFSheet sheet2 = (XSSFSheet) wb2.GetSheetAt(0);
+            CollectionAssert.AreEqual(expected, sheet2.GetHyperlinkList().Select(link => ((XSSFHyperlink) link).CellRef));
+            // a new row in its place has no hyperlink
+            ClassicAssert.IsNull(sheet2.CreateRow(1).CreateCell(0).Hyperlink);
+        }
+
+        [Test]
+        public void TestUngroupRowKeepsHyperlinks()
+        {
+            using XSSFWorkbook wb = new XSSFWorkbook();
+            XSSFSheet sheet = (XSSFSheet) wb.CreateSheet();
+            // for a cell that does not exist
+            XSSFHyperlink link = new XSSFHyperlink(HyperlinkType.Url) { Address = "https://example.org/" };
+            link.SetCellReference("E2");
+            sheet.AddHyperlink(link);
+
+            sheet.GroupRow(1, 1);
+            sheet.UngroupRow(1, 1);
+
+            // the empty row that GroupRow created is removed again
+            ClassicAssert.IsNull(sheet.GetRow(1));
+            CollectionAssert.AreEqual(new XSSFHyperlink[] { link }, sheet.GetHyperlinkList());
+
+            using XSSFWorkbook wb2 = XSSFTestDataSamples.WriteOutAndReadBack(wb);
+            XSSFSheet sheet2 = (XSSFSheet) wb2.GetSheetAt(0);
+            ClassicAssert.AreEqual("https://example.org/", sheet2.GetHyperlink(1, 4).Address);
+        }
+
         /**
          * Writes the workbook to memory and returns one part's XML exactly as it was persisted.
          */
