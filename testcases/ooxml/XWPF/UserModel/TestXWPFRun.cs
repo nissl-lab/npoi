@@ -16,6 +16,7 @@
 ==================================================================== */
 using NUnit.Framework;
 using System;
+using NPOI.OpenXml4Net.OPC;
 using NPOI.OpenXmlFormats.Wordprocessing;
 using NPOI.Util;
 using NPOI.WP.UserModel;
@@ -25,6 +26,8 @@ using NPOI.XWPF.UserModel;
 using NUnit.Framework.Legacy;
 using System.Collections.Generic;
 using System.IO;
+using System.Xml;
+using NPOI;
 
 namespace TestCases.XWPF.UserModel
 {
@@ -758,6 +761,96 @@ namespace TestCases.XWPF.UserModel
 
             XWPFRun run3 = p.CreateRun();
             ClassicAssert.AreEqual(0, run3.GetEmbeddedCharts().Count);
+        }
+
+        // a14 is not among the namespaces that NPOI always declares on w:document
+        [TestCase("xmlns:a14='http://schemas.microsoft.com/office/drawing/2010/main'", "")]
+        [TestCase("", "xmlns:a14='http://schemas.microsoft.com/office/drawing/2010/main'")]
+        public void TestAlternateContentKeepsRequiredNamespaces(string rootNamespaces, string alternateContentNamespaces)
+        {
+            XmlElement alternateContent = RoundTripAlternateContent(rootNamespaces, alternateContentNamespaces,
+                "<mc:Choice Requires='a14'><w:t>new</w:t></mc:Choice><mc:Fallback><w:t>old</w:t></mc:Fallback>");
+
+            XmlElement choice = (XmlElement) alternateContent.FirstChild;
+            ClassicAssert.AreEqual("mc:Choice", choice.Name);
+            ClassicAssert.AreEqual("a14", choice.GetAttribute("Requires"));
+            ClassicAssert.AreEqual("http://schemas.microsoft.com/office/drawing/2010/main", choice.GetNamespaceOfPrefix("a14"));
+        }
+
+        [Test]
+        public void TestAlternateContentIgnoresUnrelatedChoice()
+        {
+            XmlElement alternateContent = RoundTripAlternateContent("xmlns:a14='http://schemas.microsoft.com/office/drawing/2010/main' xmlns:other='urn:other'", "",
+                "<mc:Choice Requires='a14'><x:Choice xmlns:x='urn:x' Requires='other'/></mc:Choice>");
+
+            ClassicAssert.IsTrue(alternateContent.HasAttribute("xmlns:a14"));
+            ClassicAssert.IsFalse(alternateContent.HasAttribute("xmlns:other"));
+        }
+
+        private static XmlElement RoundTripAlternateContent(string rootNamespaces, string alternateContentNamespaces, string content)
+        {
+            MemoryStream empty = new MemoryStream();
+            using(XWPFDocument doc = new XWPFDocument())
+            {
+                doc.Write(empty);
+            }
+            OPCPackage pkg = OPCPackage.Open(new MemoryStream(empty.ToArray()));
+            using(StreamWriter writer = new StreamWriter(pkg.GetPart(PackagingUriHelper.CreatePartName("/word/document.xml")).GetOutputStream()))
+            {
+                writer.Write($"<w:document xmlns:w='http://schemas.openxmlformats.org/wordprocessingml/2006/main' xmlns:mc='http://schemas.openxmlformats.org/markup-compatibility/2006' {rootNamespaces}>" +
+                    $"<w:body><w:p><w:r><mc:AlternateContent {alternateContentNamespaces}>{content}</mc:AlternateContent></w:r></w:p></w:body></w:document>");
+            }
+
+            using XWPFDocument doc1 = new XWPFDocument(pkg);
+            using XWPFDocument doc2 = XWPFTestDataSamples.WriteOutAndReadBack(doc1);
+            XmlDocument saved = new XmlDocument();
+            using(Stream stream = doc2.GetPackagePart().GetInputStream())
+            {
+                saved.Load(stream);
+            }
+            return (XmlElement) saved.GetElementsByTagName("mc:AlternateContent")[0];
+        }
+
+        [Test]
+        public void TestExplicitOnOffValuesSurviveRoundTrip()
+        {
+            XmlDocument xml = new XmlDocument();
+            xml.LoadXml("<w:rPr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">"
+                + "<w:b w:val=\"false\"/><w:i w:val=\"0\"/><w:caps/></w:rPr>");
+            XWPFRun run = p.CreateRun();
+            run.SetText("text");
+            run.GetCTR().rPr = CT_RPr.Parse(xml.DocumentElement, POIXMLDocumentPart.NamespaceManager);
+            AssertOnlyCapsIsOn(run);
+
+            using XWPFDocument reopened = XWPFTestDataSamples.WriteOutAndReadBack(doc);
+            AssertOnlyCapsIsOn(reopened.Paragraphs[0].Runs[0]);
+        }
+
+        private static void AssertOnlyCapsIsOn(XWPFRun run)
+        {
+            CT_RPr properties = run.GetCTR().rPr;
+            ClassicAssert.IsTrue(properties.IsSetB());
+            ClassicAssert.IsTrue(properties.IsSetI());
+            ClassicAssert.IsFalse(run.IsBold);
+            ClassicAssert.IsFalse(run.IsItalic);
+            ClassicAssert.IsTrue(run.IsCapitalized);
+        }
+
+        [Test]
+        public void TestReplaceTextKeepsStoredCaseOfCapsRun()
+        {
+            XWPFRun run = p.CreateRun();
+            run.SetText("Hello old World");
+            run.IsCapitalized = true;
+
+            ClassicAssert.AreEqual("HELLO OLD WORLD", run.ToString());
+            ClassicAssert.AreEqual("Hello old World", run.Text);
+
+            run.ReplaceText("old", "new");
+            ClassicAssert.AreEqual("Hello new World", run.GetText(0));
+
+            doc.FindAndReplaceText("new", "Big");
+            ClassicAssert.AreEqual("Hello Big World", run.GetText(0));
         }
     }
 }

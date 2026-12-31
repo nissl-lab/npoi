@@ -18,7 +18,6 @@ namespace NPOI.SS.Format
 {
     using System;
 
-    using NPOI.HSSF.Util;
     using System.Collections.Generic;
     using System.Collections;
     using System.Text.RegularExpressions;
@@ -75,28 +74,28 @@ namespace NPOI.SS.Format
         }
         static CellFormatPart()
         {
-            NAMED_COLORS = new Dictionary<String, SKColor>(CASE_INSENSITIVE_ORDER);
+            // The first eight indexed colors are the ones that also have a name
+            uint[] indexedColors =
+            [
+                0x000000, 0xFFFFFF, 0xFF0000, 0x00FF00, 0x0000FF, 0xFFFF00, 0xFF00FF, 0x00FFFF,
+                0x800000, 0x008000, 0x000080, 0x808000, 0x800080, 0x008080, 0xC0C0C0, 0x808080,
+                0x9999FF, 0x993366, 0xFFFFCC, 0xCCFFFF, 0x660066, 0xFF8080, 0x0066CC, 0xCCCCFF,
+                0x000080, 0xFF00FF, 0xFFFF00, 0x00FFFF, 0x800080, 0x800000, 0x008080, 0x0000FF,
+                0x00CCFF, 0xCCFFFF, 0xCCFFCC, 0xFFFF99, 0x99CCFF, 0xFF99CC, 0xCC99FF, 0xFFCC99,
+                0x3366FF, 0x33CCCC, 0x99CC00, 0xFFCC00, 0xFF9900, 0xFF6600, 0x666699, 0x969696,
+                0x003366, 0x339966, 0x003300, 0x333300, 0x993300, 0x993366, 0x333399, 0x333333
+            ];
+            string[] colorNames = ["black", "white", "red", "green", "blue", "yellow", "magenta", "cyan"];
 
-            var colors = HSSFColor.GetIndexHash();
-            foreach (HSSFColor hc in colors.Values)
+            NAMED_COLORS = new Dictionary<String, SKColor>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < indexedColors.Length; i++)
             {
-                Type type = hc.GetType();
-                String name = type.Name;
-                if (name.Equals(name.ToUpper()))
-                {
-                    byte[] rgb = hc.RGB;
-                    SKColor c = new SKColor(rgb[0], rgb[1], rgb[2]);
-                    NAMED_COLORS.TryAdd(name, c);
-                    if (name.IndexOf('_') > 0)
-                    {
-                        NAMED_COLORS.TryAdd(name.Replace('_', ' '), c);
-                    }
-                    if (name.IndexOf("_PERCENT", StringComparison.Ordinal) > 0)
-                    {
-                        NAMED_COLORS.TryAdd(name.Replace("_PERCENT", "%").Replace('_', ' '), c);
-                    }
-                }
+                SKColor c = new SKColor(0xFF000000 | indexedColors[i]);
+                NAMED_COLORS.Add("color" + (i + 1), c);
+                if (i < colorNames.Length)
+                    NAMED_COLORS.Add(colorNames[i], c);
             }
+
             // A condition specification
             String condition = "([<>=]=?|!=|<>)    # The operator\n" +
                     "  \\s*([0-9]+(?:\\.[0-9]*)?)\\s*  # The constant to test against\n";
@@ -105,7 +104,7 @@ namespace NPOI.SS.Format
             String currency = "(\\[\\$.{0,3}-[0-9a-f]{3}\\])";
 
             String color =
-                    "\\[(black|blue|cyan|green|magenta|red|white|yellow|color [0-9]+)\\]";
+                    "\\[(black|blue|cyan|green|magenta|red|white|yellow|color\\s*[0-9]+)\\]";
 
             // A number specification
             // Note: careful that in something like ##, that the trailing comma is not caught up in the integer part
@@ -137,7 +136,7 @@ namespace NPOI.SS.Format
                     "(?:\\[\\$-[0-9a-fA-F]+\\])?                # Optional locale id, ignored currently\n" +
                     "((?:" + part + ")+)                        # Format spec\n";
 
-            RegexOptions flags = RegexOptions.IgnoreCase | RegexOptions.IgnorePatternWhitespace | RegexOptions.Compiled;
+            RegexOptions flags = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.IgnorePatternWhitespace | RegexOptions.Compiled;
             COLOR_PAT = new Regex(color, flags);
             CONDITION_PAT = new Regex(condition, flags);
             SPECIFICATION_PAT = new Regex(part, flags);
@@ -282,8 +281,9 @@ namespace NPOI.SS.Format
          */
         private static SKColor GetColor(Match m)
         {
-            String cdesc = m.Groups[(COLOR_GROUP)].Value.ToUpper();
-            if (cdesc == null || cdesc.Length == 0)
+            // Both "Color3" and "Color 3" are valid
+            String cdesc = Regex.Replace(m.Groups[(COLOR_GROUP)].Value, "\\s", "");
+            if (cdesc.Length == 0)
                 return POIUtils.Color_Empty;
             SKColor c = POIUtils.Color_Empty;
             if (NAMED_COLORS.TryGetValue(cdesc, out SKColor value))

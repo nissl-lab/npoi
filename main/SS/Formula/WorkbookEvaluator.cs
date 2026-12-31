@@ -926,7 +926,12 @@ namespace NPOI.SS.Formula
             }
             if (ptg is NumberPtg numberPtg)
             {
-                return new NumberEval(numberPtg.Value);
+                double value = numberPtg.Value;
+                if (Double.IsNaN(value) || Double.IsInfinity(value))
+                {
+                    return ErrorEval.NUM_ERROR;
+                }
+                return new NumberEval(value);
             }
             if (ptg is StringPtg stringPtg)
             {

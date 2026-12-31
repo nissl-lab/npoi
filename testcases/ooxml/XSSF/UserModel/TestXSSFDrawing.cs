@@ -24,6 +24,7 @@ using NPOI.OpenXmlFormats.Dml;
 using NPOI.Util;
 using NPOI.OpenXmlFormats.Dml.Spreadsheet;
 using System.Text;
+using System.Xml;
 using NPOI.XSSF;
 using NPOI.XSSF.UserModel;
 using NPOI;
@@ -911,6 +912,40 @@ namespace TestCases.XSSF.UserModel
             ClassicAssert.IsTrue(shapes[0] is XSSFSimpleShape);
 
             wb2.Close();
+        }
+
+        // a slicer, as written by Excel; the prefix in Requires is not used in any element or attribute name
+        [TestCase("", "xmlns:a14='http://schemas.microsoft.com/office/drawing/2010/main'", "a14")]
+        [TestCase("xmlns:a14='http://schemas.microsoft.com/office/drawing/2010/main'", "", "a14")]
+        [TestCase("xmlns:a14='http://schemas.microsoft.com/office/drawing/2010/main'", "xmlns:sle15='http://schemas.microsoft.com/office/drawing/2012/slicer'", "a14 sle15")]
+        public void TestAlternateContentKeepsRequiredNamespaces(string rootNamespaces, string alternateContentNamespaces, string requires)
+        {
+            XmlDocument xml = new XmlDocument();
+            xml.LoadXml($@"<xdr:wsDr xmlns:xdr='http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing' xmlns:a='http://schemas.openxmlformats.org/drawingml/2006/main' {rootNamespaces}>
+<xdr:twoCellAnchor><xdr:from><xdr:col>1</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>1</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>3</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>9</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>
+<mc:AlternateContent xmlns:mc='http://schemas.openxmlformats.org/markup-compatibility/2006' {alternateContentNamespaces}><mc:Choice Requires='{requires}'><xdr:graphicFrame macro=''><xdr:nvGraphicFramePr><xdr:cNvPr id='2' name='Region'/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x='0' y='0'/><a:ext cx='0' cy='0'/></xdr:xfrm><a:graphic><a:graphicData uri='http://schemas.microsoft.com/office/drawing/2010/slicer'><sle:slicer xmlns:sle='http://schemas.microsoft.com/office/drawing/2010/slicer' name='Region'/></a:graphicData></a:graphic></xdr:graphicFrame></mc:Choice><mc:Fallback/></mc:AlternateContent>
+<xdr:clientData/></xdr:twoCellAnchor></xdr:wsDr>");
+            XSSFWorkbook wb1 = new XSSFWorkbook();
+            XSSFDrawing drawing = (XSSFDrawing)wb1.CreateSheet().CreateDrawingPatriarch();
+            drawing.GetCTDrawing().Set(CT_Drawing.Parse(xml, POIXMLDocumentPart.NamespaceManager));
+
+            XSSFWorkbook wb2 = XSSFTestDataSamples.WriteOutAndReadBack(wb1);
+            wb1.Close();
+            XSSFDrawing drawing2 = (XSSFDrawing)wb2.GetSheetAt(0).DrawingPatriarch;
+            XmlDocument saved = new XmlDocument();
+            using(Stream stream = drawing2.GetPackagePart().GetInputStream())
+            {
+                saved.Load(stream);
+            }
+            wb2.Close();
+
+            XmlElement choice = (XmlElement)saved.GetElementsByTagName("mc:Choice")[0];
+            ClassicAssert.AreEqual(requires, choice.GetAttribute("Requires"));
+            XmlElement source = (XmlElement)xml.GetElementsByTagName("mc:Choice")[0];
+            foreach(string prefix in requires.Split(' '))
+            {
+                ClassicAssert.AreEqual(source.GetNamespaceOfPrefix(prefix), choice.GetNamespaceOfPrefix(prefix), prefix);
+            }
         }
 
         private static void checkRewrite(XSSFWorkbook wb)

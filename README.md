@@ -192,7 +192,7 @@ than returning guessed coordinates. An explicit anchor can be set when absent.
 geometry is retained, not interpreted. The existing enum's non-schema `none`
 and `lineInv` values are not accepted for preset creation.
 
-Pictures, tables, connectors, alternate content, and unfamiliar drawing
+Unsupported pictures/graphic frames, connectors, alternate content, and unfamiliar drawing
 elements are exposed as `XSLFUnsupportedShape` and preserved without mutation.
 Their common ID/name can be read only when directly identifiable; anchor and
 name edits are not supported. Supported edits retain existing text, styles,
@@ -265,11 +265,144 @@ formatting interpretation, full inheritance, and placeholder materialization
 remain outside this stage. Existing unsupported formatting/relationships remain
 intact during supported run/property edits.
 
+Embedded pictures
+-----------------
+Slides, layouts, masters and groups support `CreatePicture(XSLFPictureData)`.
+PNG and JPEG are accepted from bytes or a stream without conversion:
+
+```csharp
+using var imageStream = System.IO.File.OpenRead("picture.png");
+var image = presentation.AddPicture(imageStream, NPOI.SS.UserModel.PictureType.PNG);
+var picture = slide.CreatePicture(image);
+picture.SetAnchor(SkiaSharp.SKRect.Create(36, 300, 180, 120));
+var pixels = image.GetImageDimensionInPixels();
+```
+
+The stream overload reads from the current position and leaves the stream open.
+Invalid, incomplete or mismatched PNG/JPEG data is rejected before adding a part.
+Images with identical bytes and MIME types reuse one media part, even across
+slides, layouts, masters and groups. Each sheet reuses its image relationship;
+each picture still has its own sheet-wide unique shape ID. Data from another
+presentation, removed parts and detached/readonly containers cannot be inserted.
+
+New pictures have an **empty anchor**: callers explicitly set point-based size
+and position. `GetImageDimensionInPixels()` reports encoded PNG/JPEG pixel
+dimensions, not a guessed physical size; it does not apply DPI or EXIF rotation.
+`XSLFPictureData` implements `IPictureData` with original `Data`, `MimeType`,
+`PictureType` and `SuggestFileExtension()`. Each `Data` call returns a new array.
+`GetPictureData()` on the presentation returns a read-only snapshot of all
+`image/*` parts, including unreferenced images, without downloading anything.
+
+Existing recognizable `p:pic` elements are exposed as `XSLFPictureShape`.
+`GetPictureData()` on a picture returns its primary embedded blip, or null for a
+validated external-only picture. It does not resolve SVG alternatives/effects.
+`GetPictureLink()` returns the external URI, including when an embedded cache
+also exists; `IsExternalLinkedPicture` is true whenever a link is declared.
+External links are never fetched. Linked pictures and unsupported image formats
+are read-only; their XML, relationships and bytes remain intact. Supported
+embedded PNG/JPEG anchor/name edits preserve crop, effects, flips, rotation,
+group transforms and other existing drawing content. Malformed supported
+references fail explicitly. Unrecognized/incomplete picture XML stays opaque.
+Replacement, removal, crop/effect editing, conversion, SVG/metafile insertion,
+audio/video and rendering remain outside this stage.
+
+Fixed-grid tables
+-----------------
+Slides, layouts, masters and groups support `CreateTable(rows, columns)` with
+positive fixed counts. Recognizable DrawingML table graphic frames are exposed
+as `XSLFTable`; other graphic frames remain opaque. New tables contain a complete
+grid, one empty paragraph per cell, and **zero frame, column and row dimensions**:
+
+```csharp
+var table = slide.CreateTable(2, 3);
+table.SetAnchor(SkiaSharp.SKRect.Create(36, 36, 360, 60));
+for (var column = 0; column < table.NumberOfColumns; column++)
+    table.SetColumnWidth(column, 120);
+for (var row = 0; row < table.NumberOfRows; row++)
+    table.SetRowHeight(row, 30);
+table.GetCell(0, 0).SetText("Header");
+var run = table.GetCell(1, 0).TextParagraphs[0].AddNewTextRun();
+run.Text = "Value";
+run.FontSize = 18;
+run.IsBold = true;
+```
+
+Frame anchors, column widths and row heights are **independent** point-based
+values. Changing the frame does not resize the grid, and changing the grid does
+not resize the frame; there is no automatic layout, scaling or text fitting.
+Grid widths/heights use DrawingML coordinate limits (0 through 27273042316900
+EMUs), not the narrower frame extent limit. They round to the nearest EMU.
+`GetRows()` and each row's `GetCells()` return read-only snapshots over live XML.
+`GetCell(row, column)` uses zero-based **physical** indexes; merged visual layout
+and inherited cell text are not synthesized.
+
+Cells are not independent shapes. They share the existing text, paragraph, run,
+whitespace and lossless-replacement behavior. A paragraph's `ParentCell` identifies
+its cell and `ParentShape` is null; existing simple-shape paragraphs retain their
+original `ParentShape` and have a null `ParentCell`. Cell formatting resolves only
+local run/paragraph properties and explicit cell list-style defaults, including
+explicit Latin theme-font tokens. Unset cell properties return null within that
+bounded scope; presentation/master defaults and table-style inheritance are not
+guessed. Existing styles, borders, fills, relationships and unknown formatting
+remain intact during supported edits. Whole-text replacement retains body/list
+styles and cell properties, but rejects potentially lossy fields/hyperlinks and
+unsupported local formatting just as shape text does.
+
+Existing merge spans and continuation flags are readable and preserved, but
+**any merged table is read-only**, including its unmerged cells, name, anchor
+and grid dimensions. Irregular or opaque grids reject high-level editing;
+malformed supported structure fails explicitly instead of inventing dimensions
+or missing content. Readonly/disposed presentations, removed sheets and detached
+table/row/cell/paragraph/run wrappers cannot be edited. Merge/split editing,
+dynamic row/column insertion/removal, border/fill editing, automatic layout,
+table-style inheritance and rendering remain outside this stage.
+
+Existing chart foundation
+-------------------------
+`GetCharts()` returns a read-only snapshot of classic DrawingML chart parts,
+including unreferenced parts. Recognizable chart graphic frames are exposed as
+`XSLFChartShape`. Slides, layouts, masters and groups can create another frame
+referencing an **existing chart in the same presentation**:
+
+```csharp
+var chart = presentation.GetCharts()[0];
+var frame = slide.CreateChart(chart);
+frame.Name = "Reused chart";
+frame.SetAnchor(SkiaSharp.SKRect.Create(36, 36, 360, 240));
+var originalBytes = chart.Data;
+var fullXmlSnapshot = chart.GetXmlSnapshot();
+var partialModelSnapshot = chart.GetChartSpaceSnapshot();
+```
+
+New frames have an empty anchor; no layout is guessed. Only the frame's name
+and point-based anchor are editable. Reuse shares the chart part and its
+existing relationships, rather than copying chart contents or workbooks.
+Chart bytes, embedded workbooks, styles and unsupported chart extensions are
+preserved during supported frame edits and repeated saves.
+
+`Data` returns a fresh byte array. Both snapshot APIs return independent,
+detached objects: **snapshot changes are never written back**.
+`GetXmlSnapshot()` retains the complete XML and checks the classic chart root
+and required chart/plot-area structure, not full chart schema or data semantics.
+DTDs and external entity resolution are prohibited. `GetChartSpaceSnapshot()`
+uses the existing partial chart schema model, which may omit unsupported XML.
+Neither snapshot loads, recalculates or synchronizes related workbooks or
+fetches external data.
+
+`XSLFChart` deliberately does not inherit the editable `XDDFChart` APIs in this
+preservation-focused stage: serializing the partial model could lose unsupported
+chart content. New chart authoring, series/data/title/style editing, workbook
+synchronization, cross-presentation import, chartEx interpretation and rendering
+are not implemented. Unrecognized graphic frames remain opaque. Invalid,
+ambiguous, external or unsupported chart references reject high-level frame
+edits explicitly; readonly/disposed presentations, removed sheets and detached
+frames cannot be edited.
+
 This is a foundation, not full PowerPoint support. Parameterless slide creation
 requires an existing blank layout (included in newly created presentations).
 The layout overload can select other layout types. Existing slide
-content and unsupported related parts are retained, but high-level
-pictures, tables, charts, notes, rendering, and animation APIs are not yet
+content and unsupported related parts are retained, but chart authoring,
+notes, rendering, and animation APIs are not yet
 implemented. Strict OOXML and macro-enabled presentation formats are not supported.
 
 System Requirement

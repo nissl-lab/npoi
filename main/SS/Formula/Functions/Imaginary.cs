@@ -55,6 +55,7 @@ namespace NPOI.SS.Formula.Functions
         public static int GROUP2_IMAGINARY_INTEGER_OR_DOUBLE = 2;
         public static int GROUP3_IMAGINARY_SIGN = 3;
         public static int GROUP4_IMAGINARY_INTEGER_OR_DOUBLE = 4;
+        public static int GROUP5_IMAGINARY_GROUP = 5;
 
         public override ValueEval Evaluate(int srcRowIndex, int srcColumnIndex, ValueEval inumberVE)
         {
@@ -77,7 +78,7 @@ namespace NPOI.SS.Formula.Functions
             String imaginary = "";
             if (result == true)
             {
-                String imaginaryGroup = m.Groups[5].Value;
+                String imaginaryGroup = m.Groups[GROUP5_IMAGINARY_GROUP].Value;
                 bool hasImaginaryPart = imaginaryGroup.Equals("i") || imaginaryGroup.Equals("j");
 
                 if (imaginaryGroup.Length == 0)
@@ -89,12 +90,18 @@ namespace NPOI.SS.Formula.Functions
                 {
                     String sign = "";
                     String imaginarySign = m.Groups[(GROUP3_IMAGINARY_SIGN)].Value;
+                    String groupImaginaryNumber = m.Groups[(GROUP4_IMAGINARY_INTEGER_OR_DOUBLE)].Value;
+                    if (IsImaginaryOnly(m))
+                    {
+                        // e.g. "-i" or "3i": the sign and coefficient were matched as the real part
+                        imaginarySign = m.Groups[(GROUP1_REAL_SIGN)].Value;
+                        groupImaginaryNumber = m.Groups[(GROUP2_IMAGINARY_INTEGER_OR_DOUBLE)].Value;
+                    }
                     if (imaginarySign.Length != 0 && !(imaginarySign.Equals("+")))
                     {
                         sign = imaginarySign;
                     }
 
-                    String groupImaginaryNumber = m.Groups[(GROUP4_IMAGINARY_INTEGER_OR_DOUBLE)].Value;
                     if (groupImaginaryNumber.Length != 0)
                     {
                         imaginary = sign + groupImaginaryNumber;
@@ -111,6 +118,16 @@ namespace NPOI.SS.Formula.Functions
             }
 
             return new StringEval(imaginary);
+        }
+
+        /// <summary>
+        /// Whether a match of <see cref="COMPLEX_NUMBER_PATTERN"/> is a number without a real part, e.g. "-i" or "3i".
+        /// The pattern then captures the sign and coefficient in the real part groups, and the imaginary ones are empty.
+        /// </summary>
+        internal static bool IsImaginaryOnly(System.Text.RegularExpressions.Match m)
+        {
+            return m.Groups[GROUP5_IMAGINARY_GROUP].Length != 0 && m.Groups[GROUP3_IMAGINARY_SIGN].Length == 0
+                && m.Groups[GROUP4_IMAGINARY_INTEGER_OR_DOUBLE].Length == 0;
         }
 
         public ValueEval Evaluate(ValueEval[] args, OperationEvaluationContext ec)

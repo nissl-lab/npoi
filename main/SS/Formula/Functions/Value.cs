@@ -66,6 +66,18 @@ namespace NPOI.SS.Formula.Functions
          */
         private static Double ConvertTextToNumber(String strText)
         {
+            // accounting style negative numbers: "(5)" is -5
+            String trimmed = strText.Trim();
+            bool accounting = trimmed.Length > 2 && trimmed[0] == '(' && trimmed[trimmed.Length - 1] == ')';
+            if (accounting)
+            {
+                strText = trimmed.Substring(1, trimmed.Length - 2).Trim();
+                if (strText.Length == 0)
+                {
+                    return Double.NaN;
+                }
+            }
+
             bool foundCurrency = false;
             bool foundUnaryPlus = false;
             bool foundUnaryMinus = false;
@@ -111,6 +123,11 @@ namespace NPOI.SS.Formula.Functions
                         // all other characters are illegal
                         return Double.NaN;
                 }
+            }
+            // Explicit unary signs conflict with accounting parentheses, even after '$'.
+            if (accounting && (foundUnaryPlus || foundUnaryMinus))
+            {
+                return Double.NaN;
             }
             if (i >= len)
             {
@@ -204,17 +221,13 @@ namespace NPOI.SS.Formula.Functions
                     return Double.NaN;
                 }
             }
-            double d;
-            try
-            {
-                d = Double.Parse(sb.ToString(), CultureInfo.InvariantCulture);
-            }
-            catch (FormatException)
+            if (!Double.TryParse(sb.ToString(), NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out double d)
+                || Double.IsInfinity(d))
             {
                 // still a problem parsing the number - probably out of range
                 return Double.NaN;
             }
-            double result = foundUnaryMinus ? -d : d;
+            double result = (accounting || foundUnaryMinus) ? -d : d;
             return foundPercentage ? result / 100 : result;
         }
     }

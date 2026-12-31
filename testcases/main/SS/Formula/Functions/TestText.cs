@@ -18,6 +18,7 @@
 namespace TestCases.SS.Formula.Functions
 {
 
+    using NPOI.HSSF.UserModel;
     using NPOI.SS.Formula.Eval;
     using NPOI.SS.Formula.Functions;
     using NPOI.SS.UserModel;
@@ -195,6 +196,19 @@ namespace TestCases.SS.Formula.Functions
             result = TextFunction.TEXT.Evaluate(args, -1, -1);
             testResult = new StringEval("1900-11-16T07:42:14.400");
             ClassicAssert.AreEqual(testResult.ToString(), result.ToString());
+        }
+
+        [Test]
+        public void TestTextWithSSNFormatInWorkbook()
+        {
+            using HSSFWorkbook workbook = new HSSFWorkbook();
+            ICell cell = workbook.CreateSheet().CreateRow(0).CreateCell(0);
+            cell.CellFormula = "TEXT(123456789,\"000-00-0000\")";
+
+            CellValue value = workbook.GetCreationHelper().CreateFormulaEvaluator().Evaluate(cell);
+
+            ClassicAssert.AreEqual(CellType.String, value.CellType);
+            ClassicAssert.AreEqual("123-45-6789", value.StringValue);
         }
 
         // Test cases from the workbook attached to the bug 67475 which were OK

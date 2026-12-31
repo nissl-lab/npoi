@@ -1,0 +1,140 @@
+﻿/* ====================================================================
+   Licensed to the Apache Software Foundation (ASF) under one or more
+   contributor license agreements.  See the NOTICE file distributed with
+   this work for additional information regarding copyright ownership.
+   The ASF licenses this file to You under the Apache License, Version 2.0
+   (the "License"); you may not use this file except in compliance with
+   the License.  You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+==================================================================== */
+
+using NPOI.OpenXmlFormats.Dml.Chart;
+using NPOI.SS.UserModel;
+using NPOI.SS.Util;
+using NPOI.XDDF.UserModel.Chart;
+using NPOI.XSSF.UserModel;
+using NPOI.XWPF.UserModel;
+using NUnit.Framework;
+using NUnit.Framework.Legacy;
+using System.Collections.Generic;
+using System.IO;
+
+namespace TestCases.XWPF.UserModel
+{
+    [TestFixture]
+    public class TestChartFromScratch
+    {
+        [Test]
+        public void TestCreateChartFromScratch()
+        {
+            string chartTitle = "10 languages with most speakers as first language";
+            string[] series = ["Countries", "Speakers", "Language"];
+            string[] categories = ["العربية", "বাংলা", "中文", "English", "हिन्दी", "日本語", "português", "ਪੰਜਾਬੀ", "Русский язык", "español"];
+            double[] values1 = [58, 4, 38, 118, 4, 2, 15, 6, 18, 31];
+            double[] values2 = [315, 243, 1299, 378, 260, 128, 223, 119, 154, 442];
+
+            // 1. Create document and chart in memory stream
+            using MemoryStream outStream = new();
+            using(XWPFDocument doc = new())
+            {
+                XWPFChart chart = doc.CreateChart(XDDFChart.DEFAULT_WIDTH * 10, XDDFChart.DEFAULT_HEIGHT * 15);
+                XDDFCategoryAxis bottomAxis = chart.CreateCategoryAxis(AxisPosition.Bottom);
+                bottomAxis.SetTitle(series[2]);
+                XDDFValueAxis leftAxis = chart.CreateValueAxis(AxisPosition.Left);
+                leftAxis.SetTitle(series[0] + "," + series[1]);
+                leftAxis.Crosses = AxisCrosses.AutoZero;
+                leftAxis.CrossBetween = AxisCrossBetween.Between;
+
+                int numOfPoints = categories.Length;
+                string categoryDataRange = chart.FormatRange(new CellRangeAddress(1, numOfPoints, 0, 0));
+                string valuesDataRange = chart.FormatRange(new CellRangeAddress(1, numOfPoints, 1, 1));
+                string valuesDataRange2 = chart.FormatRange(new CellRangeAddress(1, numOfPoints, 2, 2));
+
+                XDDFCategoryDataSource categoriesData =
+                    XDDFDataSourcesFactory.FromArray(categories, categoryDataRange, 0);
+                IXDDFNumericalDataSource<double> valuesData =
+                    XDDFDataSourcesFactory.FromArray(values1, valuesDataRange, 1);
+                IXDDFNumericalDataSource<double> valuesData2 =
+                    XDDFDataSourcesFactory.FromArray(values2, valuesDataRange2, 2);
+                XDDFBarChartData<string, double> bar =
+                    (XDDFBarChartData<string, double>) chart.CreateData<string, double>(ChartTypes.BAR, bottomAxis,
+                        leftAxis);
+                XDDFBarChartData<string, double>.Series series1 =
+                    (XDDFBarChartData<string, double>.Series) bar.AddSeries(categoriesData, valuesData);
+                series1.SetTitle(series[0], chart.SetSheetTitle(series[0], 1));
+                XDDFBarChartData<string, double>.Series series2 =
+                    (XDDFBarChartData<string, double>.Series) bar.AddSeries(categoriesData, valuesData2);
+                series2.SetTitle(series[1], chart.SetSheetTitle(series[1], 2));
+                bar.SetVaryColors(true);
+                bar.BarDirection = BarDirection.Col;
+                chart.Plot(bar);
+
+                XDDFChartLegend legend = chart.GetOrAddLegend();
+                legend.Position = LegendPosition.Left;
+                legend.IsOverlay = false;
+                chart.SetTitleText(chartTitle);
+                chart.TitleOverlay = false;
+
+                doc.Write(outStream);
+            }
+
+            // 2. Round-trip read back from memory stream and verify everything
+            using XWPFDocument readDoc = new(new MemoryStream(outStream.ToArray()));
+
+            // Verify document has a chart and an embedded drawing/paragraph
+            List<XWPFChart> charts = readDoc.GetCharts();
+            ClassicAssert.AreEqual(1, charts.Count);
+            ClassicAssert.IsNotEmpty(readDoc.Paragraphs);
+
+            XWPFChart readChart = charts[0];
+            CT_Chart ctChart = readChart.GetCTChart();
+            // Verify chart title and legend
+            ClassicAssert.AreEqual(chartTitle, ctChart.title.tx.rich.GetPArray(0).GetRArray(0).t);
+            XDDFChartLegend readLegend = readChart.GetOrAddLegend();
+            ClassicAssert.AreEqual(LegendPosition.Left, readLegend.Position);
+            ClassicAssert.IsFalse(readLegend.IsOverlay);
+            // Verify axes
+            ClassicAssert.AreEqual(2, readChart.GetAxis().Count);
+            ClassicAssert.AreEqual(AxisPosition.Bottom, readChart.GetAxis()[0].Position);
+            ClassicAssert.AreEqual(AxisPosition.Left, readChart.GetAxis()[1].Position);
+            // Verify chart series and cached values
+            List<XDDFChartData<string, double>> chartSeries = readChart.GetChartSeries<string, double>();
+            ClassicAssert.AreEqual(1, chartSeries.Count);
+            ClassicAssert.IsInstanceOf<XDDFBarChartData<string, double>>(chartSeries[0]);
+            XDDFBarChartData<string, double> readBar = (XDDFBarChartData<string, double>)chartSeries[0];
+            ClassicAssert.AreEqual(BarDirection.Col, readBar.BarDirection);
+            ClassicAssert.AreEqual(2, readBar.GetSeriesCount());
+            List<CT_BarChart> barCharts = readChart.GetCTChart().plotArea.barChart;
+            ClassicAssert.AreEqual(1, barCharts.Count);
+            // Verify Series 1 ("Countries")
+            XDDFChartData<string, double>.Series readSeries1 = readBar.GetSeries(0);
+            ClassicAssert.AreEqual(series[0], barCharts[0].ser[0].tx.strRef.strCache.pt[0].v);
+            ClassicAssert.AreEqual(categories.Length, readSeries1.GetCategoryData().PointCount);
+            ClassicAssert.AreEqual("português", readSeries1.GetCategoryData().GetPointAt(6));
+            ClassicAssert.AreEqual(15.0, readSeries1.GetValuesData().GetPointAt(6));
+            // Verify Series 2 ("Speakers")
+            XDDFChartData<string, double>.Series readSeries2 = readBar.GetSeries(1);
+            ClassicAssert.AreEqual(series[1], barCharts[0].ser[1].tx.strRef.strCache.pt[0].v);
+            ClassicAssert.AreEqual(1299.0, readSeries2.GetValuesData().GetPointAt(2));
+            
+            // Verify embedded workbook is present and populated (not empty)
+            XSSFWorkbook workbook = readChart.GetWorkbook();
+            ClassicAssert.IsNotNull(workbook);
+            ISheet sheet = workbook.GetSheetAt(0);
+            ClassicAssert.IsNotNull(sheet);
+            // Check header row and data rows in embedded xlsx
+            ClassicAssert.AreEqual(series[0], sheet.GetRow(0).GetCell(1).StringCellValue);
+            ClassicAssert.AreEqual(series[1], sheet.GetRow(0).GetCell(2).StringCellValue);
+            ClassicAssert.AreEqual("中文", sheet.GetRow(3).GetCell(0).StringCellValue);
+            ClassicAssert.AreEqual(15.0, sheet.GetRow(7).GetCell(1).NumericCellValue);
+            ClassicAssert.AreEqual(442.0, sheet.GetRow(10).GetCell(2).NumericCellValue);
+        }
+    }
+}

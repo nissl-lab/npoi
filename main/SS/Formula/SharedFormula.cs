@@ -53,7 +53,7 @@ namespace NPOI.SS.Formula.PTG
                 {
                     originalOperandClass = ptg.PtgClass;
                 }
-                if (ptg is RefPtgBase refNPtg)
+                if (ptg is Ref2DPtgBase refNPtg)
                 {
                     ptg = new RefPtg(FixupRelativeRow(formulaRow, refNPtg.Row, refNPtg.IsRowRelative),
                                          FixupRelativeColumn(formulaColumn, refNPtg.Column, refNPtg.IsColRelative),
@@ -61,7 +61,16 @@ namespace NPOI.SS.Formula.PTG
                                          refNPtg.IsColRelative);
                     ptg.PtgClass = (originalOperandClass);
                 }
-                else if (ptg is AreaPtgBase areaNPtg)
+                else if (ptg is RefPtgBase ref3DPtg)
+                {
+                    // Ref3DPtg / Ref3DPxg - keep the sheet reference, only fix up the cell
+                    RefPtgBase fixedRef = (RefPtgBase)ref3DPtg.Copy();
+                    fixedRef.Row = FixupRelativeRow(formulaRow, ref3DPtg.Row, ref3DPtg.IsRowRelative);
+                    fixedRef.Column = FixupRelativeColumn(formulaColumn, ref3DPtg.Column, ref3DPtg.IsColRelative);
+                    fixedRef.PtgClass = originalOperandClass;
+                    ptg = fixedRef;
+                }
+                else if (ptg is Area2DPtgBase areaNPtg)
                 {
                     ptg = new AreaPtg(FixupRelativeRow(formulaRow, areaNPtg.FirstRow, areaNPtg.IsFirstRowRelative),
                                     FixupRelativeRow(formulaRow, areaNPtg.LastRow, areaNPtg.IsLastRowRelative),
@@ -72,6 +81,18 @@ namespace NPOI.SS.Formula.PTG
                                     areaNPtg.IsFirstColRelative,
                                     areaNPtg.IsLastColRelative);
                     ptg.PtgClass = (originalOperandClass);
+                }
+                else if (ptg is AreaPtgBase area3DPtg)
+                {
+                    // Area3DPtg / Area3DPxg - keep the sheet reference, only fix up the area
+                    AreaPtgBase fixedArea = (AreaPtgBase)area3DPtg.Copy();
+                    fixedArea.FirstRow = FixupRelativeRow(formulaRow, area3DPtg.FirstRow, area3DPtg.IsFirstRowRelative);
+                    fixedArea.LastRow = FixupRelativeRow(formulaRow, area3DPtg.LastRow, area3DPtg.IsLastRowRelative);
+                    fixedArea.FirstColumn = FixupRelativeColumn(formulaColumn, area3DPtg.FirstColumn, area3DPtg.IsFirstColRelative);
+                    fixedArea.LastColumn = FixupRelativeColumn(formulaColumn, area3DPtg.LastColumn, area3DPtg.IsLastColRelative);
+                    fixedArea.SortTopLeftToBottomRight();
+                    fixedArea.PtgClass = originalOperandClass;
+                    ptg = fixedArea;
                 }
                 else if (ptg is OperandPtg operandPtg)
                 {

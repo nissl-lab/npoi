@@ -24,6 +24,7 @@ namespace TestCases.XWPF.Extractor
     using NUnit.Framework.Legacy;
     using System;
     using System.Diagnostics;
+    using System.Globalization;
     using System.Linq;
     using System.Text.RegularExpressions;
 
@@ -448,6 +449,59 @@ namespace TestCases.XWPF.Extractor
             extractor = new XWPFWordExtractor(doc);
             extractor.SetConcatenatePhoneticRuns(false);
             ClassicAssert.AreEqual("\u6771\u4EAC", extractor.Text.Trim());
+        }
+
+        [TestCase(true, false, "en-US", "CAPITALIZED")]
+        [TestCase(false, true, "en-US", "CAPITALIZED")]
+        [TestCase(true, false, "tr-TR", "CAP\u0130TAL\u0130ZED")]
+        public void TestCapsAndSmallCapsAreExtractedInUpperCase(bool caps, bool smallCaps, string culture, string expected)
+        {
+            CultureInfo userLocale = LocaleUtil.GetUserLocale();
+            LocaleUtil.SetUserLocale(CultureInfo.GetCultureInfo(culture));
+            try
+            {
+                AssertCapsExtraction(caps, smallCaps, expected);
+            }
+            finally
+            {
+                LocaleUtil.SetUserLocale(userLocale);
+            }
+        }
+
+        private static void AssertCapsExtraction(bool caps, bool smallCaps, string expected)
+        {
+            using XWPFDocument doc = new XWPFDocument();
+            XWPFParagraph paragraph = doc.CreateParagraph();
+            paragraph.CreateRun().SetText("The following word is: ");
+            XWPFRun run = paragraph.CreateRun();
+            run.SetText("capitalized");
+            run.IsCapitalized = caps;
+            run.IsSmallCaps = smallCaps;
+            paragraph.CreateRun().SetText(".");
+
+            using XWPFDocument reopened = XWPFTestDataSamples.WriteOutAndReadBack(doc);
+            XWPFWordExtractor extractor = new XWPFWordExtractor(reopened);
+            ClassicAssert.AreEqual("The following word is: " + expected + ".\n", extractor.Text);
+            extractor.SetConcatenatePhoneticRuns(false);
+            ClassicAssert.AreEqual("The following word is: " + expected + ".\n", extractor.Text);
+        }
+
+        [Test]
+        public void TestDisabledCapsAreExtractedUnchanged()
+        {
+            using XWPFDocument doc = new XWPFDocument();
+            XWPFRun run = doc.CreateParagraph().CreateRun();
+            run.SetText("Mixed Case");
+            run.IsCapitalized = false;
+            run.IsSmallCaps = false;
+
+            using XWPFDocument reopened = XWPFTestDataSamples.WriteOutAndReadBack(doc);
+            XWPFRun reopenedRun = reopened.Paragraphs[0].Runs[0];
+            ClassicAssert.IsFalse(reopenedRun.IsCapitalized);
+            ClassicAssert.IsFalse(reopenedRun.IsSmallCaps);
+
+            XWPFWordExtractor extractor = new XWPFWordExtractor(reopened);
+            ClassicAssert.AreEqual("Mixed Case\n", extractor.Text);
         }
     }
 }

@@ -100,7 +100,7 @@ namespace NPOI.DDF
 
             _remainingData = IOUtils.SafelyAllocate(bytesRemaining, MAX_RECORD_LENGTH);
             Array.Copy(data, pos, _remainingData, 0, bytesRemaining);
-            return bytesRemaining + 8 + 36 + (field_12_blipRecord == null ? 0 : field_12_blipRecord.RecordSize);
+            return bytesRemaining + 8 + 36 + bytesRead;
 
         }
 

@@ -19,6 +19,7 @@ namespace TestCases.XWPF
     using ICSharpCode.SharpZipLib.Zip;
     using NPOI;
     using NPOI.HSSF.Record.Crypto;
+    using NPOI.OpenXmlFormats.Dml;
     using NPOI.OpenXmlFormats.Wordprocessing;
     using NPOI.POIFS.FileSystem;
     using NPOI.Util;
@@ -319,6 +320,54 @@ namespace TestCases.XWPF
         public void Bug1712()
         {
             using XWPFDocument doc = XWPFTestDataSamples.OpenSampleDocument("smallFracOnlyOffice.docx");
+        }
+
+        [TestCase("wp:docPr")]
+        [TestCase("wp:cNvGraphicFramePr")]
+        public void Bug1714(string parent)
+        {
+            CT_OfficeArtExtensionList extLst = new CT_OfficeArtExtensionList();
+            CT_OfficeArtExtension ext = extLst.AddNewExt();
+            ext.uri = "{FF2B5EF4-FFF2-40B4-BE49-F238E27FC236}";
+            ext.Any = "<a16:creationId xmlns:a16=\"http://schemas.microsoft.com/office/drawing/2014/main\" id=\"{E4FE72B0-556F-4027-979B-D414AADF5031}\"/>";
+
+            using XWPFDocument doc1 = new XWPFDocument();
+            XWPFRun run = doc1.CreateParagraph().CreateRun();
+            using(MemoryStream picture = new MemoryStream(XWPFTestDataSamples.GetImage("nature1.jpg")))
+            {
+                run.AddPicture(picture, (int)PictureType.JPEG, "nature1.jpg", Units.ToEMU(100), Units.ToEMU(100));
+            }
+            NPOI.OpenXmlFormats.Dml.WordProcessing.CT_Inline inline = run.GetCTR().GetDrawingArray(0).GetInlineArray(0);
+            if(parent == "wp:docPr")
+            {
+                inline.docPr.extLst = extLst;
+            }
+            else
+            {
+                inline.cNvGraphicFramePr = new NPOI.OpenXmlFormats.Dml.WordProcessing.CT_NonVisualGraphicFrameProperties { extLst = extLst };
+            }
+
+            using XWPFDocument doc2 = XWPFTestDataSamples.WriteOutAndReadBack(doc1);
+            ClassicAssert.AreEqual(1, SelectNodes(doc2, "//" + parent + "/a:extLst/a:ext").Count);
+        }
+
+        [Test]
+        public void TestLinkedPictureIsReadableWhenSaved()
+        {
+            using XWPFDocument doc1 = XWPFTestDataSamples.OpenSampleDocument("drawing.docx");
+            using XWPFDocument doc2 = XWPFTestDataSamples.WriteOutAndReadBack(doc1);
+
+            XmlNodeList links = SelectNodes(doc2, "//wp:docPr/a:hlinkClick/@r:id");
+            ClassicAssert.AreEqual(3, links.Count);
+            ClassicAssert.AreEqual("http://www.rbc.ru/", doc2.GetPackagePart().GetRelationship(links[0].Value).TargetUri.ToString());
+        }
+
+        private static XmlNodeList SelectNodes(XWPFDocument doc, string xpath)
+        {
+            using Stream stream = doc.GetPackagePart().GetInputStream();
+            XmlDocument xml = new XmlDocument();
+            xml.Load(stream);
+            return xml.SelectNodes(xpath, POIXMLDocumentPart.NamespaceManager);
         }
     }
 }

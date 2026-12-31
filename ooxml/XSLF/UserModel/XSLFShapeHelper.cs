@@ -94,6 +94,27 @@ namespace NPOI.XSLF.UserModel
                         case "grpSp":
                             shapes.Add(new XSLFGroupShape(element, sheet, parent));
                             continue;
+                        case "pic":
+                            var fill = Child(element, "blipFill", PresentationNamespace);
+                            if (fill != null && Child(fill, "blip", XSLFXmlHelper.DrawingNamespace) != null &&
+                                Child(element, "spPr", PresentationNamespace) != null)
+                            {
+                                shapes.Add(new XSLFPictureShape(element, sheet, parent));
+                                continue;
+                            }
+                            break;
+                        case "graphicFrame":
+                            if (XSLFTable.IsTable(element))
+                            {
+                                shapes.Add(new XSLFTable(element, sheet, parent));
+                                continue;
+                            }
+                            if (XSLFChartShape.IsChart(element))
+                            {
+                                shapes.Add(new XSLFChartShape(element, sheet, parent));
+                                continue;
+                            }
+                            break;
                     }
                 }
                 shapes.Add(new XSLFUnsupportedShape(element, sheet, parent));
@@ -157,9 +178,10 @@ namespace NPOI.XSLF.UserModel
             return textBox;
         }
 
-        internal static SKRect ReadAnchor(XmlElement properties, bool interior)
+        internal static SKRect ReadAnchor(XmlElement properties, bool interior,
+            string transformNamespace = XSLFXmlHelper.DrawingNamespace)
         {
-            var transform = Child(properties, "xfrm", XSLFXmlHelper.DrawingNamespace);
+            var transform = Child(properties, "xfrm", transformNamespace);
             var off = transform == null ? null : Child(transform, interior ? "chOff" : "off", XSLFXmlHelper.DrawingNamespace);
             var ext = transform == null ? null : Child(transform, interior ? "chExt" : "ext", XSLFXmlHelper.DrawingNamespace);
             if (off == null || ext == null)
@@ -174,19 +196,22 @@ namespace NPOI.XSLF.UserModel
                 (float)Units.ToPoints(width), (float)Units.ToPoints(height));
         }
 
-        internal static void SetAnchor(XmlElement properties, SKRect anchor, bool interior)
+        internal static void SetAnchor(XmlElement properties, SKRect anchor, bool interior,
+            string transformNamespace = XSLFXmlHelper.DrawingNamespace)
         {
             var x = ToCoordinate(anchor.Left, false);
             var y = ToCoordinate(anchor.Top, false);
             var width = ToCoordinate(anchor.Width, true);
             var height = ToCoordinate(anchor.Height, true);
-            var transform = Child(properties, "xfrm", XSLFXmlHelper.DrawingNamespace);
+            var transform = Child(properties, "xfrm", transformNamespace);
             var offName = interior ? "chOff" : "off";
             var extName = interior ? "chExt" : "ext";
             var off = transform == null ? null : Child(transform, offName, XSLFXmlHelper.DrawingNamespace);
             var ext = transform == null ? null : Child(transform, extName, XSLFXmlHelper.DrawingNamespace);
             if (transform == null)
             {
+                if (transformNamespace != XSLFXmlHelper.DrawingNamespace)
+                    throw new POIXMLException("Missing graphic frame transform.");
                 transform = properties.OwnerDocument.CreateElement("a", "xfrm", XSLFXmlHelper.DrawingNamespace);
                 properties.PrependChild(transform);
             }
@@ -239,7 +264,7 @@ namespace NPOI.XSLF.UserModel
             return (long)value;
         }
 
-        private static uint NextId(XSLFSheet sheet)
+        internal static uint NextId(XSLFSheet sheet)
         {
             var ids = new HashSet<uint>();
             foreach (XmlElement properties in sheet.GetShapeTree().GetElementsByTagName("cNvPr", PresentationNamespace))
@@ -258,7 +283,7 @@ namespace NPOI.XSLF.UserModel
             return id;
         }
 
-        private static XmlElement Append(XmlElement tree, XmlElement xml)
+        internal static XmlElement Append(XmlElement tree, XmlElement xml)
         {
             ValidateContainer(tree);
             var extension = Child(tree, "extLst", PresentationNamespace);
@@ -267,7 +292,7 @@ namespace NPOI.XSLF.UserModel
             return element;
         }
 
-        private static void ValidateContainer(XmlElement tree)
+        internal static void ValidateContainer(XmlElement tree)
         {
             var nonvisual = RequiredChild(tree, "nvGrpSpPr", PresentationNamespace);
             ReadId(RequiredChild(nonvisual, "cNvPr", PresentationNamespace));

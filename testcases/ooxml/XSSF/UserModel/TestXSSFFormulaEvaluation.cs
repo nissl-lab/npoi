@@ -22,6 +22,7 @@ using NPOI.SS.Util;
 using System;
 using System.Collections.Generic;
 using TestCases.HSSF;
+using NPOI.OpenXmlFormats.Spreadsheet;
 using NPOI.XSSF;
 using NPOI.XSSF.UserModel;
 
@@ -70,6 +71,103 @@ namespace TestCases.XSSF.UserModel
             ClassicAssert.AreEqual(result, Evaluator.EvaluateInCell(d3).NumericCellValue, 0);
 
             wb.Close();
+        }
+
+        // Sheet "Order" has article numbers in column A and three shared formulas: columns B and C refer to
+        // sheet "Prices", column D refers to its own sheet by name. NPOI cannot create shared formulas, so
+        // they are set in the CT_CellFormula of the cells and read back.
+        private static XSSFWorkbook OpenWorkbookWithSheetReferencesInSharedFormulas()
+        {
+            using XSSFWorkbook wb = new XSSFWorkbook();
+            ISheet order = wb.CreateSheet("Order");
+            ISheet prices = wb.CreateSheet("Prices");
+            string[] formulas = { "VLOOKUP(A1,Prices!$A$1:$B$3,2,FALSE)", "Prices!B1*2", "Order!A1+1" };
+            for (int i = 0; i < 3; i++)
+            {
+                IRow price = prices.CreateRow(i);
+                price.CreateCell(0).SetCellValue(i + 1);
+                price.CreateCell(1).SetCellValue((i + 1) * 10);
+
+                IRow row = order.CreateRow(i);
+                row.CreateCell(0).SetCellValue(3 - i);
+                for (int j = 0; j < formulas.Length; j++)
+                {
+                    XSSFCell cell = (XSSFCell)row.CreateCell(j + 1);
+                    CT_CellFormula f = new CT_CellFormula();
+                    f.t = ST_CellFormulaType.shared;
+                    f.si = (uint)j;
+                    if (i == 0)
+                    {
+                        f.@ref = new CellRangeAddress(0, 2, j + 1, j + 1).FormatAsString();
+                        f.Value = formulas[j];
+                    }
+                    cell.GetCTCell().f = f;
+                }
+            }
+            return XSSFTestDataSamples.WriteOutAndReadBack(wb);
+        }
+
+        private static void AssertFormulaRow(IRow row, string formulaB, string formulaC, string formulaD,
+            double valueB, double valueC, double valueD)
+        {
+            ClassicAssert.AreEqual(formulaB, row.GetCell(1).CellFormula);
+            ClassicAssert.AreEqual(formulaC, row.GetCell(2).CellFormula);
+            ClassicAssert.AreEqual(formulaD, row.GetCell(3).CellFormula);
+
+            IFormulaEvaluator evaluator = row.Sheet.Workbook.GetCreationHelper().CreateFormulaEvaluator();
+            ClassicAssert.AreEqual(valueB, evaluator.Evaluate(row.GetCell(1)).NumberValue);
+            ClassicAssert.AreEqual(valueC, evaluator.Evaluate(row.GetCell(2)).NumberValue);
+            ClassicAssert.AreEqual(valueD, evaluator.Evaluate(row.GetCell(3)).NumberValue);
+        }
+
+        [Test]
+        public void TestSharedFormulasKeepTheSheetOfReferences()
+        {
+            using XSSFWorkbook wb = OpenWorkbookWithSheetReferencesInSharedFormulas();
+            ISheet order = wb.GetSheet("Order");
+
+            AssertFormulaRow(order.GetRow(0), "VLOOKUP(A1,Prices!$A$1:$B$3,2,FALSE)", "Prices!B1*2", "Order!A1+1", 30, 20, 4);
+            AssertFormulaRow(order.GetRow(1), "VLOOKUP(A2,Prices!$A$1:$B$3,2,FALSE)", "Prices!B2*2", "Order!A2+1", 20, 40, 3);
+            AssertFormulaRow(order.GetRow(2), "VLOOKUP(A3,Prices!$A$1:$B$3,2,FALSE)", "Prices!B3*2", "Order!A3+1", 10, 60, 2);
+        }
+
+        [Test]
+        public void TestNewMasterOfSharedFormulaKeepsTheSheetOfReferences()
+        {
+            using XSSFWorkbook wb = OpenWorkbookWithSheetReferencesInSharedFormulas();
+            // row 2 takes over the groups, so its formulas are written to the file
+            for (int j = 1; j <= 3; j++)
+            {
+                wb.GetSheet("Order").GetRow(0).GetCell(j).SetCellFormula("1+1");
+            }
+
+            using XSSFWorkbook wb2 = XSSFTestDataSamples.WriteOutAndReadBack(wb);
+            ISheet order = wb2.GetSheet("Order");
+            ClassicAssert.AreEqual("Prices!B2*2", ((XSSFCell)order.GetRow(1).GetCell(2)).GetCTCell().f.Value);
+            AssertFormulaRow(order.GetRow(0), "1+1", "1+1", "1+1", 2, 2, 2);
+            AssertFormulaRow(order.GetRow(1), "VLOOKUP(A2,Prices!$A$1:$B$3,2,FALSE)", "Prices!B2*2", "Order!A2+1", 20, 40, 3);
+            AssertFormulaRow(order.GetRow(2), "VLOOKUP(A3,Prices!$A$1:$B$3,2,FALSE)", "Prices!B3*2", "Order!A3+1", 10, 60, 2);
+        }
+
+        [Test]
+        public void TestRenameSheetOfReferencesInSharedFormulas()
+        {
+            using XSSFWorkbook wb = OpenWorkbookWithSheetReferencesInSharedFormulas();
+            wb.SetSheetName(0, "Order 2");
+            wb.SetSheetName(1, "Prices 2");
+            using XSSFWorkbook wb2 = XSSFTestDataSamples.WriteOutAndReadBack(wb);
+
+            foreach (XSSFWorkbook workbook in new XSSFWorkbook[] { wb, wb2 })
+            {
+                ISheet order = workbook.GetSheet("Order 2");
+                AssertFormulaRow(order.GetRow(0), "VLOOKUP(A1,'Prices 2'!$A$1:$B$3,2,FALSE)", "'Prices 2'!B1*2", "'Order 2'!A1+1", 30, 20, 4);
+                AssertFormulaRow(order.GetRow(2), "VLOOKUP(A3,'Prices 2'!$A$1:$B$3,2,FALSE)", "'Prices 2'!B3*2", "'Order 2'!A3+1", 10, 60, 2);
+            }
+
+            // a name that starts with a dot has to be quoted too
+            wb2.SetSheetName(0, ".Order");
+            using XSSFWorkbook wb3 = XSSFTestDataSamples.WriteOutAndReadBack(wb2);
+            AssertFormulaRow(wb3.GetSheet(".Order").GetRow(2), "VLOOKUP(A3,'Prices 2'!$A$1:$B$3,2,FALSE)", "'Prices 2'!B3*2", "'.Order'!A3+1", 10, 60, 2);
         }
 
         /**

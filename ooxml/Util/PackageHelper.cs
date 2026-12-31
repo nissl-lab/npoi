@@ -32,9 +32,21 @@ namespace NPOI.Util
     {
         public static OPCPackage Open(Stream stream, bool readOnly = false)
         {
+            return Open(stream, readOnly, false);
+        }
+
+        /// <summary>
+        /// Opens a package from a stream, which is read into memory.
+        /// </summary>
+        /// <param name="stream">The stream to read the package from.</param>
+        /// <param name="readOnly">true to open the package read-only.</param>
+        /// <param name="leaveOpen">true to leave the stream open after it is read; false to close it.</param>
+        /// <returns>The opened package.</returns>
+        public static OPCPackage Open(Stream stream, bool readOnly, bool leaveOpen)
+        {
             try
             {
-                return OPCPackage.Open(stream, readOnly);
+                return OPCPackage.Open(stream, readOnly, leaveOpen);
             }
             catch (InvalidFormatException e)
             {

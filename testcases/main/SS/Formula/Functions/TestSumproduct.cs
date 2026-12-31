@@ -95,6 +95,20 @@ namespace TestCases.SS.Formula.Functions
             ConfirmDouble(14D, result);
         }
         [Test]
+        public void TestOverflowIsNumError()
+        {
+            ValueEval[] args = { new NumberEval(1E200), new NumberEval(1E200) };
+            ClassicAssert.AreEqual(ErrorEval.NUM_ERROR, invokeSumproduct(args));
+
+            AreaEval aeA = EvalFactory.CreateAreaEval("A1:A2", new ValueEval[] { new NumberEval(1E200), new NumberEval(1) });
+            AreaEval aeB = EvalFactory.CreateAreaEval("B1:B2", new ValueEval[] { new NumberEval(1E200), new NumberEval(1) });
+            ClassicAssert.AreEqual(ErrorEval.NUM_ERROR, invokeSumproduct(new ValueEval[] { aeA, aeB }));
+
+            aeA = EvalFactory.CreateAreaEval("A1:A2", new ValueEval[] { new NumberEval(1E200), new NumberEval(-1E200) });
+            aeB = EvalFactory.CreateAreaEval("B1:B2", new ValueEval[] { new NumberEval(1E200), new NumberEval(1E200) });
+            ClassicAssert.AreEqual(ErrorEval.NUM_ERROR, invokeSumproduct(new ValueEval[] { aeA, aeB }));
+        }
+        [Test]
         public void TestMismatchAreaDimensions()
         {
 

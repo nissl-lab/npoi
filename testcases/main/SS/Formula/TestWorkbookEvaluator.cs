@@ -28,6 +28,7 @@ namespace TestCases.SS.Formula
     using NUnit.Framework;using NUnit.Framework.Legacy;
 
     using TestCases.HSSF;
+    using TestCases.SS.Util;
 
     /**
      * Tests {@link WorkbookEvaluator}.
@@ -628,6 +629,38 @@ namespace TestCases.SS.Formula
             ClassicAssert.AreEqual(cellA3.StringCellValue, "1");
             ClassicAssert.AreEqual(cellB3.NumericCellValue, 0, 0.00001);
             ClassicAssert.AreEqual(cellC3.StringCellValue, "3");
+        }
+
+        [TestCase("1E400")]
+        [TestCase("-1E400")]
+        [TestCase("1E400/10")]
+        [TestCase("1.5E999")]
+        [TestCase("SUM({1,1E400})")]
+        public void TestNumberLiteralBeyondDoubleRange(string formula)
+        {
+            using HSSFWorkbook wb = new HSSFWorkbook();
+            ICell cell = wb.CreateSheet().CreateRow(0).CreateCell(0);
+
+            Assert.Throws<FormulaParseException>(() => cell.SetCellFormula(formula));
+        }
+
+        [Test]
+        public void TestInfiniteNumberPtg()
+        {
+            ClassicAssert.AreEqual(ErrorEval.NUM_ERROR, EvaluateFormula(new Ptg[] { new NumberPtg(double.PositiveInfinity) }));
+            ClassicAssert.AreEqual(ErrorEval.NUM_ERROR, EvaluateFormula(new Ptg[] { new NumberPtg(double.NaN) }));
+        }
+
+        [Test]
+        public void TestResultsBeyondDoubleRange()
+        {
+            using HSSFWorkbook wb = new HSSFWorkbook();
+            ICell cell = wb.CreateSheet().CreateRow(0).CreateCell(0);
+            HSSFFormulaEvaluator fe = new HSSFFormulaEvaluator(wb);
+
+            Utils.AssertError(fe, cell, "CEILING.MATH(1.7E308,1E308)", FormulaError.NUM);
+            Utils.AssertError(fe, cell, "FLOOR.MATH(-1.7E308,1E308)", FormulaError.NUM);
+            Utils.AssertDouble(fe, cell, "1.7976931348623157E308", double.MaxValue);
         }
     }
 }

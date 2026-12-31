@@ -236,6 +236,18 @@ namespace NPOI.XSSF.UserModel
         {
         }
 
+        /// <summary>
+        /// Constructs a XSSFWorkbook object by reading the whole stream into memory, and
+        /// optionally leaves the stream open. The other constructors that take a stream close it.
+        /// </summary>
+        /// <param name="fileStream">The stream to read the workbook from.</param>
+        /// <param name="readOnly">true to open the workbook read-only.</param>
+        /// <param name="leaveOpen">true to leave the stream open after it is read; false to close it.</param>
+        public XSSFWorkbook(Stream fileStream, bool readOnly, bool leaveOpen)
+            : this(PackageHelper.Open(fileStream, readOnly, leaveOpen))
+        {
+        }
+
         /**
          * Constructs a XSSFWorkbook object from a given file.
          * 

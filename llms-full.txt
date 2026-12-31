@@ -192,6 +192,8 @@ Read README.md and the XSLF tests for the precise supported scope.
 
 - Dispose documents, workbooks, and owned streams. IWorkbook.Write accepts
   leaveOpen (default false); pass true when the caller needs the stream afterward.
+  new XSSFWorkbook(stream) closes the stream once it is read; use
+  new XSSFWorkbook(stream, readOnly, leaveOpen: true) to keep it open.
   Do not assume every document API has identical stream-ownership behavior.
 - A filename extension must match the actual document format.
 - AutoSizeColumn depends on text measurement. Font availability can change

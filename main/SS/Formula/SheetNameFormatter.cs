@@ -126,6 +126,11 @@ namespace NPOI.SS.Formula
                 // sheet name with digit in the first position always requires delimiting
                 return true;
             }
+            if (rawSheetName[0] == '.')
+            {
+                // a dot is OK further on, but the formula parser needs an unquoted name to start with a letter or underscore
+                return true;
+            }
             for (int i = 0; i < len; i++)
             {
                 char ch = rawSheetName[i];

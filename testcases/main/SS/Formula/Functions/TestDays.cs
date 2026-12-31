@@ -34,6 +34,18 @@ namespace TestCases.SS.Formula.Functions
             }
         }
 
+        // the machine time zone must not matter: DST ends between these two dates
+        [Test]
+        public void TestAcrossDaylightSavingTime()
+        {
+            using(HSSFWorkbook wb = new HSSFWorkbook())
+            {
+                HSSFFormulaEvaluator fe = new HSSFFormulaEvaluator(wb);
+                var cell = wb.CreateSheet().CreateRow(0).CreateCell(0);
+                SS.Util.Utils.AssertDouble(fe, cell, "DAYS(DATE(2024,12,1),DATE(2024,7,1))", 153, 0.00000000001);
+            }
+        }
+
         private HSSFWorkbook initWorkbook1()
         {
             HSSFWorkbook wb = new HSSFWorkbook();

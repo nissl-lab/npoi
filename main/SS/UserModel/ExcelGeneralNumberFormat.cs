@@ -61,7 +61,8 @@ namespace NPOI.SS.UserModel
             double value;
             if (Number.IsNumber(number))
             {
-                value = double.Parse(number.ToString());
+                // A float is converted from its text, as 0.1f would become 0.10000000149
+                value = ToDouble(number is float single ? single.ToString(CultureInfo.InvariantCulture) : number);
                 if (Double.IsInfinity(value) || Double.IsNaN(value))
                 {
                     return integerFormat.Format(number, toAppendTo, culture);

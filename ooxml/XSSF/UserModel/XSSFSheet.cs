@@ -2920,6 +2920,13 @@ namespace NPOI.XSSF.UserModel
         /// <exception cref="ArgumentException"></exception>
         public void RemoveRow(IRow row)
         {
+            RemoveRowButKeepHyperlinks(row);
+            // also remove any hyperlink that is in that row only
+            hyperlinks?.RemoveAll(link => IsOnlyInRow(link, row.RowNum));
+        }
+
+        private void RemoveRowButKeepHyperlinks(IRow row)
+        {
             EnsureWorksheetLoaded();
             if(row.Sheet != this)
             {
@@ -2953,6 +2960,26 @@ namespace NPOI.XSSF.UserModel
                         sheetComments.RemoveComment(ref1);
                     }
                 }
+            }
+        }
+
+        private static bool IsOnlyInRow(XSSFHyperlink link, int rowNum)
+        {
+            // not placed on a cell yet
+            if(link.CellRef == null)
+            {
+                return false;
+            }
+
+            try
+            {
+                CellRangeAddress range = CellRangeAddress.ValueOf(link.CellRef);
+                return range.FirstRow == rowNum && range.LastRow == rowNum;
+            }
+            catch(ArgumentException)
+            {
+                // an invalid reference like #REF! is not in any row
+                return false;
             }
         }
 
@@ -3596,10 +3623,10 @@ namespace NPOI.XSSF.UserModel
                     short outlinelevel = ctrow.outlineLevel;
                     ctrow.outlineLevel = (byte) (outlinelevel - 1);
                     // remove a row only if the row has no cell and if the
-                    // outline level is 0
+                    // outline level is 0. A hyperlink does not need a cell, so keep it.
                     if(ctrow.outlineLevel == 0 && xrow.FirstCellNum == -1)
                     {
-                        RemoveRow(xrow);
+                        RemoveRowButKeepHyperlinks(xrow);
                     }
                 }
             }

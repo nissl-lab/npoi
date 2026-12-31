@@ -136,10 +136,7 @@ namespace TestCases.XSSF.UserModel
             ClassicAssert.True(sheet.MergedRegions.Any(r => r.FormatAsString().Equals("F5:G6")));
 
             ClassicAssert.IsNull(sheet.GetRow(6).GetCell(7));
-            //TODO: Cell Range H7:I8 was replaced by H4:I4,not merged, this assert shoud be false
-            bool merged = sheet.MergedRegions.Any(r => r.FormatAsString().Equals("H7:I8"));
-            Assume.That(merged, Is.False);
-            ClassicAssert.True(merged);
+            ClassicAssert.False(sheet.MergedRegions.Any(r => r.FormatAsString().Equals("H7:I8")));
 
             ClassicAssert.AreEqual("regionOutsideShiftedRowsBelow", sheet.GetRow(10).GetCell(9).StringCellValue);
             ClassicAssert.True(sheet.MergedRegions.Any(r => r.FormatAsString().Equals("J11:K12")));
@@ -154,7 +151,7 @@ namespace TestCases.XSSF.UserModel
             ClassicAssert.True(sheet.MergedRegions.Any(r => r.FormatAsString().Equals("P2:Q5")));
 
             ClassicAssert.AreEqual("reallyLongRegion", sheet.GetRow(1).GetCell(17).StringCellValue);
-            ClassicAssert.True(sheet.MergedRegions.Any(r => r.FormatAsString().Equals("R2:S12")));
+            ClassicAssert.False(sheet.MergedRegions.Any(r => r.FormatAsString().Equals("R2:S12")));
 
             FileInfo file = TempFile.CreateTempFile("ShiftRows-", ".xlsx");
             Stream output = File.OpenWrite(file.FullName);
@@ -174,9 +171,7 @@ namespace TestCases.XSSF.UserModel
             ClassicAssert.True(sheetLoaded.MergedRegions.Any(r => r.FormatAsString().Equals("F5:G6")));
 
             ClassicAssert.IsNull(sheetLoaded.GetRow(6).GetCell(7));
-            merged = sheetLoaded.MergedRegions.Any(r => r.FormatAsString().Equals("H7:I8"));
-            Assume.That(merged, Is.False);
-            ClassicAssert.True(merged);
+            ClassicAssert.False(sheetLoaded.MergedRegions.Any(r => r.FormatAsString().Equals("H7:I8")));
 
             ClassicAssert.AreEqual("regionOutsideShiftedRowsBelow", sheetLoaded.GetRow(10).GetCell(9).StringCellValue);
             ClassicAssert.True(sheetLoaded.MergedRegions.Any(r => r.FormatAsString().Equals("J11:K12")));
@@ -191,7 +186,7 @@ namespace TestCases.XSSF.UserModel
             ClassicAssert.True(sheetLoaded.MergedRegions.Any(r => r.FormatAsString().Equals("P2:Q5")));
 
             ClassicAssert.AreEqual("reallyLongRegion", sheetLoaded.GetRow(1).GetCell(17).StringCellValue);
-            ClassicAssert.True(sheetLoaded.MergedRegions.Any(r => r.FormatAsString().Equals("R2:S12")));
+            ClassicAssert.False(sheetLoaded.MergedRegions.Any(r => r.FormatAsString().Equals("R2:S12")));
         }
 
         [Test]
@@ -3427,6 +3422,72 @@ namespace TestCases.XSSF.UserModel
                 ClassicAssert.AreEqual("1:1", colRefs,
                     "no phantom column definitions may be written. Sheet XML was: " + sheetXml);
             });
+        }
+
+        [Test]
+        public void TestRemoveRowRemovesItsHyperlinks()
+        {
+            using XSSFWorkbook wb = new XSSFWorkbook();
+            XSSFSheet sheet = (XSSFSheet) wb.CreateSheet();
+            for(int r = 0; r < 4; r++)
+            {
+                ICell cell = sheet.CreateRow(r).CreateCell(0);
+                cell.SetCellValue("row" + r);
+                cell.Hyperlink = new XSSFHyperlink(HyperlinkType.Url) { Address = "https://example.org/" + r };
+            }
+            // one for a cell that does not exist, one for several cells of the row, and one for several rows
+            foreach(string reference in new string[] { "E2", "G2:H2", "C1:C3" })
+            {
+                XSSFHyperlink link = new XSSFHyperlink(HyperlinkType.Url) { Address = "https://example.org/" + reference };
+                link.GetCTHyperlink().@ref = reference;
+                sheet.AddHyperlink(link);
+            }
+
+            // not placed on a cell yet
+            XSSFHyperlink unplaced = new XSSFHyperlink(HyperlinkType.Url) { Address = "https://example.org/unplaced" };
+            sheet.AddHyperlink(unplaced);
+
+            // with an invalid reference
+            XSSFHyperlink invalid = new XSSFHyperlink(HyperlinkType.Url) { Address = "https://example.org/invalid" };
+            invalid.SetCellReference("#REF!");
+            sheet.AddHyperlink(invalid);
+
+            sheet.RemoveRow(sheet.GetRow(1));
+
+            CollectionAssert.Contains(sheet.GetHyperlinkList(), unplaced);
+            unplaced.SetCellReference("D4");
+            CollectionAssert.Contains(sheet.GetHyperlinkList(), invalid);
+            invalid.SetCellReference("E4");
+            string[] expected = new string[] { "A1", "A3", "A4", "C1:C3", "D4", "E4" };
+            CollectionAssert.AreEqual(expected, sheet.GetHyperlinkList().Select(link => ((XSSFHyperlink) link).CellRef));
+
+            using XSSFWorkbook wb2 = XSSFTestDataSamples.WriteOutAndReadBack(wb);
+            XSSFSheet sheet2 = (XSSFSheet) wb2.GetSheetAt(0);
+            CollectionAssert.AreEqual(expected, sheet2.GetHyperlinkList().Select(link => ((XSSFHyperlink) link).CellRef));
+            // a new row in its place has no hyperlink
+            ClassicAssert.IsNull(sheet2.CreateRow(1).CreateCell(0).Hyperlink);
+        }
+
+        [Test]
+        public void TestUngroupRowKeepsHyperlinks()
+        {
+            using XSSFWorkbook wb = new XSSFWorkbook();
+            XSSFSheet sheet = (XSSFSheet) wb.CreateSheet();
+            // for a cell that does not exist
+            XSSFHyperlink link = new XSSFHyperlink(HyperlinkType.Url) { Address = "https://example.org/" };
+            link.SetCellReference("E2");
+            sheet.AddHyperlink(link);
+
+            sheet.GroupRow(1, 1);
+            sheet.UngroupRow(1, 1);
+
+            // the empty row that GroupRow created is removed again
+            ClassicAssert.IsNull(sheet.GetRow(1));
+            CollectionAssert.AreEqual(new XSSFHyperlink[] { link }, sheet.GetHyperlinkList());
+
+            using XSSFWorkbook wb2 = XSSFTestDataSamples.WriteOutAndReadBack(wb);
+            XSSFSheet sheet2 = (XSSFSheet) wb2.GetSheetAt(0);
+            ClassicAssert.AreEqual("https://example.org/", sheet2.GetHyperlink(1, 4).Address);
         }
 
         /**

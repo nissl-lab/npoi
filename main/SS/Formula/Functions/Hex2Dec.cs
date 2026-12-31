@@ -48,13 +48,14 @@ namespace NPOI.SS.Formula.Functions
         public override ValueEval Evaluate(int srcRowIndex, int srcColumnIndex, ValueEval numberVE)
         {
             String hex;
-            if (numberVE is RefEval re)
+            try
             {
-                hex = OperandResolver.CoerceValueToString(re.GetInnerValueEval(re.FirstSheetIndex));
+                ValueEval ve = OperandResolver.GetSingleValue(numberVE, srcRowIndex, srcColumnIndex);
+                hex = OperandResolver.CoerceValueToString(ve);
             }
-            else
+            catch (EvaluationException e)
             {
-                hex = OperandResolver.CoerceValueToString(numberVE);
+                return e.GetErrorEval();
             }
             
             try
