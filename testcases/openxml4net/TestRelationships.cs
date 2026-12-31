@@ -15,6 +15,7 @@
    limitations under the License.
 ==================================================================== */
 
+using ICSharpCode.SharpZipLib.Zip;
 using NPOI.Util;
 using NPOI.OpenXml4Net.OPC;
 using System;
@@ -23,7 +24,7 @@ using TestCases.OpenXml4Net;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using System.IO.Compression;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using NPOI.XWPF.UserModel;
@@ -524,12 +525,15 @@ namespace TestCases.OpenXml4Net.OPC
         private static byte[] CreatePackage(Dictionary<string, string> entries)
         {
             using MemoryStream stream = new MemoryStream();
-            using (ZipArchive archive = new ZipArchive(stream, ZipArchiveMode.Create, true))
+            using (ZipOutputStream zip = new ZipOutputStream(stream))
             {
+                zip.IsStreamOwner = false;
                 foreach (KeyValuePair<string, string> entry in entries)
                 {
-                    using StreamWriter writer = new StreamWriter(archive.CreateEntry(entry.Key).Open());
-                    writer.Write(entry.Value);
+                    byte[] content = Encoding.UTF8.GetBytes(entry.Value);
+                    zip.PutNextEntry(new ZipEntry(entry.Key));
+                    zip.Write(content, 0, content.Length);
+                    zip.CloseEntry();
                 }
             }
             return stream.ToArray();
