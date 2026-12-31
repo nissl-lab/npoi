@@ -491,7 +491,18 @@ namespace TestCases.OpenXml4Net.OPC
             CultureInfo originalCulture = Thread.CurrentThread.CurrentCulture;
             try
             {
+                Thread.CurrentThread.CurrentCulture = CultureInfo.CreateSpecificCulture("en-US");
+                PackagePartName upperCaseName = PackagingUriHelper.CreatePartName("/xl/media/image1.GIF");
+                Dictionary<PackagePartName, string> names = new Dictionary<PackagePartName, string>
+                {
+                    { upperCaseName, "image1" }
+                };
+
                 Thread.CurrentThread.CurrentCulture = CultureInfo.CreateSpecificCulture("tr-TR");
+
+                // the hash code must not depend on the culture either
+                ClassicAssert.IsTrue(names.ContainsKey(upperCaseName));
+                ClassicAssert.IsTrue(names.ContainsKey(PackagingUriHelper.CreatePartName("/xl/media/image1.gif")));
 
                 OPCPackage pkg = OPCPackage.Open(new MemoryStream(file));
                 PackageRelationship rel = pkg.GetRelationshipsByType(PackageRelationshipTypes.CORE_DOCUMENT).GetRelationship(0);
