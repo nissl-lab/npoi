@@ -47,6 +47,7 @@ namespace NPOI.SS.Formula.Functions
                     arg3 = args[3]; // important: assumed array element Is never null
                     break;
                 case 3:
+                    arg3 = BoolEval.TRUE; // range_lookup is TRUE by default
                     break;
                 default:
                     // wrong number of arguments
