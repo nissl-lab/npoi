@@ -58,6 +58,25 @@ namespace TestCases.OpenXml4Net.OPC.Internal
             ClassicAssert.AreEqual(ctm.GetContentType(name3), "text/xml+rel");
             ClassicAssert.AreEqual(ctm.GetContentType(name3), "text/xml+rel");
         }
+
+        [Test]
+        public void TestContentTypeThatIsTheDefaultOfAnotherExtension()
+        {
+            ContentTypeManager ctm = new ZipContentTypeManager(null, null);
+
+            PackagePartName xml = PackagingUriHelper.CreatePartName("/foo/foo.xml");
+            PackagePartName docx = PackagingUriHelper.CreatePartName("/foo/chunk.docx");
+            PackagePartName document = PackagingUriHelper.CreatePartName("/foo/document.xml");
+
+            ctm.AddContentType(xml, "application/xml");
+            ctm.AddContentType(docx, "document-type");
+            ctm.AddContentType(document, "document-type");
+
+            ClassicAssert.AreEqual("application/xml", ctm.GetContentType(xml));
+            ClassicAssert.AreEqual("document-type", ctm.GetContentType(docx));
+            ClassicAssert.AreEqual("document-type", ctm.GetContentType(document));
+        }
+
         /**
          * Test the addition then removal of content types.
          */
