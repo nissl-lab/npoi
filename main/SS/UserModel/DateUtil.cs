@@ -49,7 +49,9 @@ namespace NPOI.SS.UserModel
          * The following patterns are used in {@link #isADateFormat(int, String)}
          */
         private static Regex date_ptrn1 = new Regex("^\\[\\$\\-.*?\\]", RegexOptions.Compiled);
-        private static Regex date_ptrn2 = new Regex("^\\[[a-zA-Z]+\\]", RegexOptions.Compiled);
+        private static Regex date_ptrn2 = new Regex(
+            @"^(?:\[(?!(?i:hh?|mm?|ss?)\])(?:[a-zA-Z]+|[<>=][^\]]+)\])+", RegexOptions.Compiled);
+        private static readonly Regex quoted_text_ptrn = new Regex(@"""[^""\\]*(?:\\.[^""\\]*)*""", RegexOptions.Compiled);
         private static Regex date_ptrn3a = new Regex("[yYmMdDhHsS]", RegexOptions.Compiled);
         // add "\u5e74 \u6708 \u65e5"（年月日） for Chinese/Japanese date format:2017年2月7日
         private static Regex date_ptrn3b = new Regex("^[\\[\\]yYmMdDhHsS\\-T/\u5e74\u6708\u65e5,. :\"\\\\]+0*[ampAMP/]*$", RegexOptions.Compiled);
@@ -709,18 +711,20 @@ namespace NPOI.SS.UserModel
                 //fs = Regex.Replace(fs, "^\\[\\$\\-.*?\\]", "");
                 fs = date_ptrn1.Replace(fs, "");
 
-                // If it starts with something like [Black] or [Yellow],
-                //  then it could be a date
-                //fs = Regex.Replace(fs, "^\\[[a-zA-Z]+\\]", "");
+                // Strip colours and conditions, keeping elapsed time tokens such as [h] and [mm].
                 fs = date_ptrn2.Replace(fs, "");
                 // You're allowed something like dd/mm/yy;[red]dd/mm/yy
                 //  which would place dates before 1900/1904 in red
                 // For now, only consider the first one
-                int separatorIndex = fs.IndexOf(';');
+                // A semicolon in quoted text is not a separator, so blank the text out for the search
+                int separatorIndex = quoted_text_ptrn.Replace(fs, m => new string('_', m.Length)).IndexOf(';');
                 if (separatorIndex > 0 && separatorIndex < fs.Length - 1)
                 {
                     fs = fs.Substring(0, separatorIndex);
                 }
+                // Delete any string literals: a letter in quoted text is not a date letter
+                fs = quoted_text_ptrn.Replace(fs, "");
+
                 // Ensure it has some date letters in it
                 // (Avoids false positives on the rest of pattern 3)
                 if (!date_ptrn3a.IsMatch(fs))
@@ -732,9 +736,6 @@ namespace NPOI.SS.UserModel
                 // If we get here, check it's only made up, in any case, of:
                 //  y m d h s - \ / , . : [ ] T
                 // optionally followed by AM/PM
-
-                // Delete any string literals.
-                fs = Regex.Replace(fs, @"""[^""\\]*(?:\\.[^""\\]*)*""", "");
 
                 //if (Regex.IsMatch(fs, @"^[\[\]yYmMdDhHsS\-/,. :\""\\]+0*[ampAMP/]*$"))
                 //{
