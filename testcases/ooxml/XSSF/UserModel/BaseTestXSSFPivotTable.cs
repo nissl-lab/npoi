@@ -19,6 +19,7 @@ namespace TestCases.XSSF.UserModel
     using System;
     using System.Collections.Generic;
     using System.IO;
+    using System.Xml.Linq;
     using NPOI.OpenXmlFormats.Spreadsheet;
     using NPOI.SS.UserModel;
     using NPOI.SS.Util;
@@ -254,6 +255,44 @@ namespace TestCases.XSSF.UserModel
             ClassicAssert.AreEqual(field.fld, columnIndex);
             ClassicAssert.AreEqual(field.hier, -1);
             ClassicAssert.AreEqual(fields.count, 1);
+        }
+
+        [Test]
+        public void TestReportFilterDoesNotInventSharedItemIndexes()
+        {
+            pivotTable.AddReportFilter(0);
+
+            using XSSFWorkbook saved = (XSSFWorkbook)_testDataProvider.WriteOutAndReadBack(wb);
+            XSSFPivotTable table = ((XSSFSheet)saved.GetSheetAt(0)).GetPivotTables()[0];
+            using Stream stream = table.GetPackagePart().GetInputStream();
+            XElement root = XElement.Load(stream);
+            XNamespace ns = root.Name.Namespace;
+            XElement field = root.Element(ns + "pivotFields").Element(ns + "pivotField");
+            ClassicAssert.AreEqual("axisPage", (string)field.Attribute("axis"));
+            XElement items = field.Element(ns + "items");
+            ClassicAssert.IsNotEmpty(items.Elements(ns + "item"));
+            foreach (XElement item in items.Elements(ns + "item"))
+            {
+                ClassicAssert.AreEqual("default", (string)item.Attribute("t"));
+                ClassicAssert.IsNull(item.Attribute("x"));
+            }
+        }
+
+        [Test]
+        public void TestPivotItemIndexesSurviveRoundTrip()
+        {
+            pivotTable.AddReportFilter(0);
+            List<CT_Item> items = pivotTable.GetCTPivotTableDefinition().pivotFields.pivotField[0].items.item;
+            items[0].t = ST_ItemType.data;
+            items[1].x = 1;
+
+            using XSSFWorkbook saved = (XSSFWorkbook)_testDataProvider.WriteOutAndReadBack(wb);
+            XSSFPivotTable table = ((XSSFSheet)saved.GetSheetAt(0)).GetPivotTables()[0];
+            List<CT_Item> savedItems = table.GetCTPivotTableDefinition().pivotFields.pivotField[0].items.item;
+            ClassicAssert.IsTrue(savedItems[0].xSpecified);
+            ClassicAssert.AreEqual(0, savedItems[0].x);
+            ClassicAssert.IsTrue(savedItems[1].xSpecified);
+            ClassicAssert.AreEqual(1, savedItems[1].x);
         }
 
         /**
