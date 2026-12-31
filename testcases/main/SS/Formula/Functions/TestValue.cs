@@ -85,6 +85,7 @@ namespace TestCases.SS.Formula.Functions
             System.Threading.Thread.CurrentThread.CurrentCulture = System.Globalization.CultureInfo.CreateSpecificCulture("en-US");
 
             ConfirmValue("(5)", -5);
+            ConfirmValue("(1E-3)", -0.001);
             ConfirmValue("($1,000)", -1000);
             ConfirmValue(" ( 2.5 ) ", -2.5);
             ConfirmValue("(30%)", -0.3);
@@ -93,6 +94,8 @@ namespace TestCases.SS.Formula.Functions
             ConfirmValueError("( )");
             ConfirmValueError("(-5)");
             ConfirmValueError("($-5)");
+            ConfirmValueError("($+5)");
+            ConfirmValueError("($-0)");
             ConfirmValueError("((5))");
             ConfirmValueError("(5");
             ConfirmValueError("5)");

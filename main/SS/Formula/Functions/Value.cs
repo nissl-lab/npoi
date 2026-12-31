@@ -68,16 +68,14 @@ namespace NPOI.SS.Formula.Functions
         {
             // accounting style negative numbers: "(5)" is -5
             String trimmed = strText.Trim();
-            if (trimmed.Length > 2 && trimmed[0] == '(' && trimmed[trimmed.Length - 1] == ')')
+            bool accounting = trimmed.Length > 2 && trimmed[0] == '(' && trimmed[trimmed.Length - 1] == ')';
+            if (accounting)
             {
-                String inner = trimmed.Substring(1, trimmed.Length - 2).Trim();
-                if (inner.Length == 0 || inner[0] == '(' || inner[0] == '+' || inner[0] == '-')
+                strText = trimmed.Substring(1, trimmed.Length - 2).Trim();
+                if (strText.Length == 0)
                 {
                     return Double.NaN;
                 }
-                double amount = ConvertTextToNumber(inner);
-                // a sign inside the parentheses is not a number
-                return amount < 0 ? Double.NaN : -amount;
             }
 
             bool foundCurrency = false;
@@ -125,6 +123,11 @@ namespace NPOI.SS.Formula.Functions
                         // all other characters are illegal
                         return Double.NaN;
                 }
+            }
+            // Explicit unary signs conflict with accounting parentheses, even after '$'.
+            if (accounting && (foundUnaryPlus || foundUnaryMinus))
+            {
+                return Double.NaN;
             }
             if (i >= len)
             {
@@ -224,7 +227,7 @@ namespace NPOI.SS.Formula.Functions
                 // still a problem parsing the number - probably out of range
                 return Double.NaN;
             }
-            double result = foundUnaryMinus ? -d : d;
+            double result = (accounting || foundUnaryMinus) ? -d : d;
             return foundPercentage ? result / 100 : result;
         }
     }
