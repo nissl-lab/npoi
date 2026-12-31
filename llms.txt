@@ -11,7 +11,7 @@ to NPOI's C# API.
 
 ## Usage documentation
 
-- [Full usage guide](llms-full.txt): Installation, format selection, C# examples, resource ownership, formulas, and limitations.
+- [Full usage guide](llms-full.txt): Installation, format selection, C# examples, resource ownership, formulas, table relocation, and limitations.
 - [Project overview](README.md): Supported features, platform notes, and current project announcements.
 - [Getting started](https://github.com/nissl-lab/npoi/wiki/Getting-Started-with-NPOI): Introductory usage.
 - [Linux guidance](https://github.com/nissl-lab/npoi/wiki/How-to-use-NPOI-on-Linux): Platform setup.

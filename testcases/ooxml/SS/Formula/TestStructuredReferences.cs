@@ -271,6 +271,67 @@ namespace TestCases.SS.Formula
             ClassicAssert.AreEqual("SUM(Sales[Amount])+Renamed!C4", other.CellFormula);
         }
 
+        [TestCase(true, "B5:D9")]
+        [TestCase(false, "D3:F7")]
+        public void TestRelocateTableAndUpdateReferences(bool shiftRows, string newRange)
+        {
+            const string formula = "Sales[[#Totals],[Amount]]";
+            using XSSFWorkbook wb = CreateWorkbookWithTotalsRow(formula);
+            XSSFSheet sheet = (XSSFSheet)wb.GetSheet("Data");
+            XSSFTable table = sheet.GetTables()[0];
+            sheet.GetRow(5).GetCell(2).SetCellValue(139);
+            sheet.GetRow(4).GetCell(3).SetCellFormula("7+1");
+
+            if (shiftRows)
+            {
+                sheet.ShiftRows(2, 6, 2);
+            }
+            else
+            {
+                sheet.ShiftColumns(1, 3, 2);
+            }
+            table.CellReferences = new AreaReference(newRange, SpreadsheetVersion.EXCEL2007);
+
+            using XSSFWorkbook reopened = XSSFTestDataSamples.WriteOutAndReadBack<XSSFWorkbook>(wb);
+            XSSFSheet moved = (XSSFSheet)reopened.GetSheet("Data");
+            XSSFTable movedTable = moved.GetTables()[0];
+            ClassicAssert.AreEqual(newRange, movedTable.CellReferences.FormatAsString());
+            int row = shiftRows ? 2 : 0;
+            int col = shiftRows ? 0 : 2;
+            ICell total = moved.GetRow(6 + row).GetCell(2 + col);
+            ICell normal = moved.GetRow(3 + row).GetCell(3 + col);
+            ICell overridden = moved.GetRow(4 + row).GetCell(3 + col);
+            ClassicAssert.AreEqual("SUBTOTAL(109,Sales[Amount])", total.CellFormula);
+            ClassicAssert.AreEqual(formula, normal.CellFormula);
+            ClassicAssert.AreEqual("7+1", overridden.CellFormula);
+            IFormulaEvaluator evaluator = new XSSFFormulaEvaluator(reopened);
+            Confirm(evaluator, total, 209);
+            Confirm(evaluator, normal, 209);
+            Confirm(evaluator, overridden, 8);
+        }
+
+        [Test]
+        public void TestCopyRowsMovesOnlyRelativeReferences()
+        {
+            using XSSFWorkbook wb = CreateWorkbookWithTotalsRow("Sales[[#Totals],[Amount]]");
+            XSSFSheet other = (XSSFSheet)wb.CreateSheet("Other");
+            IRow source = other.CreateRow(0);
+            source.CreateCell(0).SetCellValue(5);
+            source.CreateCell(1).SetCellFormula("SUM(Sales[Amount])+A1");
+            other.CopyRows(0, 0, 1, new CellCopyPolicy());
+            other.GetRow(1).GetCell(0).SetCellValue(11);
+
+            using XSSFWorkbook reopened = XSSFTestDataSamples.WriteOutAndReadBack<XSSFWorkbook>(wb);
+            ISheet copied = reopened.GetSheet("Other");
+            ICell original = copied.GetRow(0).GetCell(1);
+            ICell destination = copied.GetRow(1).GetCell(1);
+            ClassicAssert.AreEqual("SUM(Sales[Amount])+A1", original.CellFormula);
+            ClassicAssert.AreEqual("SUM(Sales[Amount])+A2", destination.CellFormula);
+            IFormulaEvaluator evaluator = new XSSFFormulaEvaluator(reopened);
+            Confirm(evaluator, original, 125);
+            Confirm(evaluator, destination, 131);
+        }
+
         private static void Confirm(IFormulaEvaluator fe, ICell cell, double expectedResult)
         {
             fe.ClearAllCachedResultValues();
