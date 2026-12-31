@@ -21,6 +21,7 @@ using NPOI.Util;
 using NPOI.SS.Util;
 using System;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using TestCases.HSSF;
 using SkiaSharp;
@@ -133,11 +134,29 @@ namespace TestCases.SS.UserModel
 
             pict.Resize();
 
-            IClientAnchor anchor = pict.ClientAnchor;
-            Assert.That(anchor.Col2, Is.EqualTo(lastCol));
-            Assert.That(anchor.Row2, Is.EqualTo(lastRow));
-            Assert.That(anchor.Dx2, Is.GreaterThan(0));
-            Assert.That(anchor.Dy2, Is.GreaterThan(0));
+            using IWorkbook reopened = _testDataProvider.WriteOutAndReadBack(wb);
+            IPicture saved = GetSinglePicture(reopened);
+            foreach (IPicture picture in new[] { pict, saved })
+            {
+                IClientAnchor anchor = picture.ClientAnchor;
+                Assert.That(anchor.Col2, Is.EqualTo(lastCol));
+                Assert.That(anchor.Row2, Is.EqualTo(lastRow));
+                Assert.That(anchor.Dx2, Is.GreaterThan(0));
+                Assert.That(anchor.Dy2, Is.GreaterThan(0));
+                AssertLastCellExtent(picture);
+            }
+        }
+
+        /// <summary>
+        /// Checks the size that is stored in addition to the anchor, if the format has one.
+        /// </summary>
+        protected virtual void AssertLastCellExtent(IPicture picture)
+        {
+        }
+
+        public static IPicture GetSinglePicture(IWorkbook wb)
+        {
+            return wb.GetSheetAt(0).DrawingPatriarch.OfType<IPicture>().Single();
         }
 
         /// <summary>

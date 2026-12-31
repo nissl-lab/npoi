@@ -168,9 +168,10 @@ namespace NPOI.XSSF.Streaming
                 w += GetColumnWidthInPixels(++col2);
             }
 
-            //assert(w > scaledWidth || col2 is the last column);
+            //if the picture doesn't fit, end it at the right edge of the sheet
+            scaledWidth = Math.Min(scaledWidth, w);
             double cw = GetColumnWidthInPixels(col2);
-            double deltaW = Math.Max(w - scaledWidth, 0);
+            double deltaW = w - scaledWidth;
             int dx2 = (int)(Units.EMU_PER_PIXEL * (cw - deltaW));
 
             anchor.Col2 = (/*setter*/col2);
@@ -184,9 +185,10 @@ namespace NPOI.XSSF.Streaming
                 h += GetRowHeightInPixels(++row2);
             }
 
-            //assert(h > scaledHeight || row2 is the last row);
+            //if the picture doesn't fit, end it at the bottom edge of the sheet
+            scaledHeight = Math.Min(scaledHeight, h);
             double ch = GetRowHeightInPixels(row2);
-            double deltaH = Math.Max(h - scaledHeight, 0);
+            double deltaH = h - scaledHeight;
             int dy2 = (int)(Units.EMU_PER_PIXEL * (ch - deltaH));
             anchor.Row2 = (/*setter*/row2);
             anchor.Dy2 = (/*setter*/dy2);

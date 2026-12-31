@@ -205,7 +205,7 @@ namespace NPOI.SS.Util
          *
          * @param scaleX the amount by which image width is multiplied relative to the original width.
          * @param scaleY the amount by which image height is multiplied relative to the original height.
-         * @return the new Dimensions of the scaled picture in EMUs
+         * @return the new Dimensions of the scaled picture in EMUs, limited to the space that is left in the sheet
          */
         public static SKSizeI SetPreferredSize(IPicture picture, double scaleX, double scaleY)
         {
@@ -264,6 +264,7 @@ namespace NPOI.SS.Util
                 //the picture doesn't fit, end it at the right edge of the sheet
                 col2 = lastCol;
                 dx2 = isHSSF ? 1023 : (int)(sheet.GetColumnWidthInPixels(col2) * Units.EMU_PER_PIXEL);
+                scaledWidth = Math.Max(w, 0);
             }
             anchor.Col2 = (/*setter*/col2);
             anchor.Dx2 = (/*setter*/dx2);
@@ -307,6 +308,7 @@ namespace NPOI.SS.Util
                 //the picture doesn't fit, end it at the bottom edge of the sheet
                 row2 = lastRow;
                 dy2 = isHSSF ? 255 : (int)(GetRowHeightInPixels(sheet, row2) * Units.EMU_PER_PIXEL);
+                scaledHeight = Math.Max(h, 0);
             }
 
             anchor.Row2 = (/*setter*/row2);
