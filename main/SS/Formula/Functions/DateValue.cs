@@ -95,12 +95,9 @@ namespace NPOI.SS.Formula.Functions
 
         private static int parseMonth(String monthPart)
         {
-            try
+            if (int.TryParse(monthPart, out int number))
             {
-                return int.Parse(monthPart);
-            }
-            catch (FormatException)
-            {
+                return number;
             }
 
             string[] months = DateTimeFormatInfo.InvariantInfo.MonthNames;

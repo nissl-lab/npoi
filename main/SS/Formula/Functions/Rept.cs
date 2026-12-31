@@ -56,6 +56,12 @@ namespace NPOI.SS.Formula.Functions
                 return ErrorEval.VALUE_INVALID;
             }
 
+            // the count can be huge when the text is empty, so do not loop
+            if (strText1.Length == 0 || times == 0)
+            {
+                return new StringEval(string.Empty);
+            }
+
             int numberOfTimeInt = (int)times;
             StringBuilder strb = new StringBuilder(strText1.Length * numberOfTimeInt);
             for (int i = 0; i < numberOfTimeInt; i++)
