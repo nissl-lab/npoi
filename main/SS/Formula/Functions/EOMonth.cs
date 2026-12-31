@@ -42,6 +42,9 @@ namespace NPOI.SS.Formula.Functions
         public static FreeRefFunction instance = new EOMonth();
 
 
+        private static readonly DateTime DayZero = new DateTime(1899, 12, 31);
+        private static readonly DateTime FirstDayAfterLeapBug = new DateTime(1900, 3, 1);
+
         public ValueEval Evaluate(ValueEval[] args, OperationEvaluationContext ec)
         {
             if (args.Length != 2)
@@ -51,27 +54,18 @@ namespace NPOI.SS.Formula.Functions
 
             try
             {
-                double startDateAsNumber = NumericFunction.SingleOperandEvaluate(args[0], ec.RowIndex, ec.ColumnIndex);
-                int months = (int)NumericFunction.SingleOperandEvaluate(args[1], ec.RowIndex, ec.ColumnIndex);
-
-                // Excel treats date 0 as 1900-01-00; EOMONTH results in 1900-01-31
-                if (startDateAsNumber >= 0.0 && startDateAsNumber < 1.0)
+                double startDateAsNumber = GetValue(args[0], ec);
+                if (startDateAsNumber < 0 || startDateAsNumber >= DateUtil.MAX_EXCEL_DATE_SERIAL + 1)
                 {
-                    startDateAsNumber = 1.0;
+                    return ErrorEval.NUM_ERROR;
+                }
+                double months = Math.Truncate(GetValue(args[1], ec));
+                if (Math.Abs(months) > 12 * 10000)
+                {
+                    return ErrorEval.NUM_ERROR;
                 }
 
-                DateTime startDate = DateUtil.GetJavaDate(startDateAsNumber, false);
-                //the month
-                DateTime dtEnd = startDate.AddMonths(months);
-                //next month
-                dtEnd = dtEnd.AddMonths(1);
-                //first day of next month
-                dtEnd = new DateTime(dtEnd.Year, dtEnd.Month, 1);
-                //last day of the month
-                dtEnd = dtEnd.AddDays(-1);
-                
-
-                return new NumberEval(DateUtil.GetExcelDate(dtEnd));
+                return EndOfMonth((int)startDateAsNumber, (int)months);
             }
             catch (EvaluationException e)
             {
@@ -79,6 +73,46 @@ namespace NPOI.SS.Formula.Functions
             }
         }
 
+        // Excel drops the time of day and reads its serial numbers with the 1900 calendar:
+        // 0 is January 0, 1900 and 60 is February 29, 1900. The end of February 1900 is still 59.
+        private static ValueEval EndOfMonth(int startSerial, int months)
+        {
+            int year;
+            int month;
+            if (startSerial == 0 || startSerial == 60)
+            {
+                year = 1900;
+                month = startSerial == 0 ? 1 : 2;
+            }
+            else
+            {
+                DateTime startDate = DayZero.AddDays(startSerial < 60 ? startSerial : startSerial - 1);
+                year = startDate.Year;
+                month = startDate.Month;
+            }
+
+            int totalMonths = year * 12 + month - 1 + months;
+            int resultYear = totalMonths / 12;
+            int resultMonth = totalMonths % 12 + 1;
+            if (totalMonths < 1900 * 12 || resultYear > 9999)
+            {
+                return ErrorEval.NUM_ERROR;
+            }
+
+            DateTime lastDay = new DateTime(resultYear, resultMonth, DateTime.DaysInMonth(resultYear, resultMonth));
+            return new NumberEval((lastDay - DayZero).Days + (lastDay >= FirstDayAfterLeapBug ? 1 : 0));
+        }
+
+        // Excel takes numbers and text that reads as a number, but not TRUE or FALSE.
+        private static double GetValue(ValueEval arg, OperationEvaluationContext ec)
+        {
+            ValueEval value = OperandResolver.GetSingleValue(arg, ec.RowIndex, ec.ColumnIndex);
+            if (value is BoolEval)
+            {
+                throw new EvaluationException(ErrorEval.VALUE_INVALID);
+            }
+            return NumericFunction.SingleOperandEvaluate(value, ec.RowIndex, ec.ColumnIndex);
+        }
     }
 
 }

@@ -15,13 +15,16 @@
    limitations under the License.
 ==================================================================== */
 
+using System;
 using System.Diagnostics;
 
 using NUnit.Framework;
 using NUnit.Framework.Legacy;
 
+using NPOI.HSSF.UserModel;
 using NPOI.SS.UserModel;
 using NPOI.SS.Util;
+using NPOI.XSSF.Streaming;
 using NPOI.XSSF.UserModel;
 
 namespace TestCases.SS.Util
@@ -33,6 +36,83 @@ namespace TestCases.SS.Util
     [TestFixture]
     public class TestSheetUtilAutoSize
     {
+        [TestCase(11)]
+        [TestCase(1)]
+        public void TestDefaultCharWidthUsesIntegerPartOfMeasuredDigit(double fontHeightInPoints)
+        {
+            using var wb = new XSSFWorkbook();
+            IFont defaultFont = wb.GetFontAt((short)0);
+            defaultFont.FontHeightInPoints = fontHeightInPoints;
+            using var font = SheetUtil.IFont2Font(defaultFont);
+            float measuredWidth = font.MeasureText("0");
+            int expectedWidth = Math.Max(1, (int)measuredWidth);
+
+            int actualWidth = SheetUtil.GetDefaultCharWidth(wb);
+
+            TestContext.WriteLine($"Measured '0' width: {measuredWidth} px; expected maximum digit width: {expectedWidth} px; actual: {actualWidth} px");
+            ClassicAssert.AreEqual(expectedWidth, actualWidth);
+        }
+
+        [Test]
+        public void TestAutoSizeColumnFitsLongTextUsingMaximumDigitWidth()
+        {
+            const string text = "Lorem ipsum dolor sit amet, consectetur adipiscing elit ut";
+            using var wb = new XSSFWorkbook();
+            ISheet sheet = wb.CreateSheet("test");
+            ICell cell = sheet.CreateRow(0).CreateCell(0);
+            cell.SetCellValue(text);
+            using var font = SheetUtil.IFont2Font(wb.GetFontAt((short)0));
+
+            int maximumDigitWidth = (int)font.MeasureText("0");
+            double expectedWidth = Math.Round(
+                SheetUtil.GetCellWidth(cell, maximumDigitWidth, new DataFormatter(), false) * 256, 2);
+
+            sheet.AutoSizeColumn(0);
+            double actualWidth = sheet.GetColumnWidth(0);
+
+            TestContext.WriteLine($"Maximum digit width: {maximumDigitWidth} px; expected column width: {expectedWidth}; actual: {actualWidth}");
+            ClassicAssert.AreEqual(expectedWidth, actualWidth);
+        }
+
+        [TestCase("xls")]
+        [TestCase("xlsx")]
+        [TestCase("streaming xlsx")]
+        [NonParallelizable]
+        public void TestAutoSizeColumnWithEstimatedWidths(string format)
+        {
+            const string switchName = "NPOI.UseEstimatedColumnWidths";
+            AppContext.TryGetSwitch(switchName, out bool previousValue);
+            AppContext.SetSwitch(switchName, true);
+            try
+            {
+                using IWorkbook workbook = format switch
+                {
+                    "xls" => new HSSFWorkbook(),
+                    "xlsx" => new XSSFWorkbook(),
+                    _ => new SXSSFWorkbook(null, 1)
+                };
+
+                ISheet sheet = workbook.CreateSheet("test");
+                if (sheet is SXSSFSheet streamingSheet)
+                {
+                    streamingSheet.TrackColumnForAutoSizing(0);
+                    streamingSheet.TrackColumnForAutoSizing(1);
+                }
+
+                sheet.CreateRow(0).CreateCell(0).SetCellValue(new string('i', 40));
+                sheet.CreateRow(1).CreateCell(1).SetCellValue(new string('W', 20));
+                sheet.AutoSizeColumn(0);
+                sheet.AutoSizeColumn(1);
+
+                Assert.That(sheet.GetColumnWidth(1), Is.GreaterThan(256));
+                Assert.That(sheet.GetColumnWidth(0), Is.GreaterThan(sheet.GetColumnWidth(1)));
+            }
+            finally
+            {
+                AppContext.SetSwitch(switchName, previousValue);
+            }
+        }
+
         [Test]
         public void TestAutoSizeColumnProducesSameWidthAsGetCellWidth()
         {

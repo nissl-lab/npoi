@@ -183,6 +183,56 @@ namespace TestCases.XSSF.Streaming
             CheckColumnWidth(shortMsgWidth, 4, false);
         }
 
+        [Test]
+        public void UpdateColumnWidths_MatchesPerCellWidths() {
+            tracker.TrackAllColumns();
+            DataFormatter formatter = new DataFormatter();
+            int defaultCharWidth = SheetUtil.GetDefaultCharWidth(workbook);
+            double[,] expected = { { -1, -1 }, { -1, -1 } };
+
+            void Track(IRow row) {
+                tracker.UpdateColumnWidths(row);
+                for (int merged = 0; merged <= 1; merged++) {
+                    for (int column = 0; column <= 1; column++) {
+                        expected[merged, column] = Math.Max(expected[merged, column],
+                            SheetUtil.GetCellWidth(row.GetCell(column), defaultCharWidth, formatter, merged == 1));
+                    }
+                }
+            }
+
+            sheet.AddMergedRegion(CellRangeAddress.ValueOf("A1:B1"));
+            IRow row1 = sheet.CreateRow(0);
+            row1.CreateCell(0).SetCellValue(LONG_MESSAGE);
+            row1.CreateCell(1).SetCellValue(SHORT_MESSAGE);
+            Track(row1);
+            IRow row2 = sheet.CreateRow(1);
+            row2.CreateCell(0).SetCellValue(SHORT_MESSAGE);
+            row2.CreateCell(1).SetCellValue(12345.678);
+            Track(row2);
+
+            sheet.AddMergedRegion(CellRangeAddress.ValueOf("A3:B3"));
+            IRow row3 = sheet.CreateRow(2);
+            row3.CreateCell(0).SetCellValue(LONG_MESSAGE + LONG_MESSAGE);
+            row3.CreateCell(1).SetCellValue(SHORT_MESSAGE);
+            Track(row3);
+
+            // replace a region without changing the region count
+            sheet.RemoveMergedRegion(1);
+            sheet.AddMergedRegion(CellRangeAddress.ValueOf("A4:B4"));
+            IRow row4 = sheet.CreateRow(3);
+            row4.CreateCell(0).SetCellValue(LONG_MESSAGE + LONG_MESSAGE + LONG_MESSAGE);
+            row4.CreateCell(1).SetCellValue(SHORT_MESSAGE);
+            Track(row4);
+
+            for (int merged = 0; merged <= 1; merged++) {
+                for (int column = 0; column <= 1; column++) {
+                    ClassicAssert.AreEqual((int)(256 * expected[merged, column]),
+                        tracker.GetBestFitColumnWidth(column, merged == 1),
+                        $"column {column}, useMergedCells {merged == 1}");
+                }
+            }
+        }
+
         private void CheckColumnWidth(int expectedWidth, int column, bool useMergedCells) {
             int bestFitWidth = tracker.GetBestFitColumnWidth(column, useMergedCells);
             if (bestFitWidth < 0 && expectedWidth < 0) return;

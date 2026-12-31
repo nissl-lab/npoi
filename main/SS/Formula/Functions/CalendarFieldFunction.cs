@@ -64,12 +64,15 @@ namespace NPOI.SS.Formula.Functions
             {
                 return e.GetErrorEval();
             }
-            if (val < 0)
+            // Excel rounds to the second, so the last half second of 9999-12-31 is past the last date
+            if (Double.IsNaN(val) || val < 0 || val + HalfSecond >= DateUtil.MAX_EXCEL_DATE_SERIAL + 1)
             {
                 return ErrorEval.NUM_ERROR;
             }
             return new NumberEval(GetCalField(val));
         }
+
+        private const double HalfSecond = 0.4995 / DateUtil.SECONDS_PER_DAY;
 
         private int GetCalField(double serialDate)
         {
@@ -89,7 +92,11 @@ namespace NPOI.SS.Formula.Functions
             // EXCEL functions round up nearly a half second (probably to prevent floating point
             // rounding issues); use UTC here to prevent daylight saving issues for HOUR
             //DateTime d = DateUtil.GetJavaDate(serialDate, false);
-            DateTime d = DateUtil.GetJavaCalendar(serialDate + 0.4995 / DateUtil.SECONDS_PER_DAY, false);
+            double adjusted = serialDate + HalfSecond;
+            // DateUtil does not take a time of day on 9999-12-31, so read the day before and add a day
+            DateTime d = adjusted <= DateUtil.MAX_EXCEL_DATE_SERIAL
+                ? DateUtil.GetJavaCalendar(adjusted, false)
+                : DateUtil.GetJavaCalendar(adjusted - 1, false).AddDays(1);
 
             //Calendar c = new GregorianCalendar();
             //c.setTime(d);

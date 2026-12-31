@@ -956,6 +956,67 @@ namespace TestCases.SS.UserModel
         }
 
         [Test]
+        public void TestSpecialFormatsOfRawCellContents()
+        {
+            DataFormatter formatter = new DataFormatter(CultureInfo.GetCultureInfo("en-US"));
+
+            ClassicAssert.AreEqual("123-45-6789", formatter.FormatRawCellContents(123456789, -1, "000-00-0000"));
+            ClassicAssert.AreEqual("012-34-5678", formatter.FormatRawCellContents(12345678, -1, "000\\-00\\-0000"));
+            ClassicAssert.AreEqual("12345-6789", formatter.FormatRawCellContents(123456789, -1, "00000-0000"));
+            ClassicAssert.AreEqual("(555) 123-4567", formatter.FormatRawCellContents(5551234567, -1, "###-####;(###) ###-####"));
+        }
+
+        [Test]
+        public void TestGeneralFormatOfFloat()
+        {
+            CultureInfo culture = CultureInfo.GetCultureInfo("en-US");
+            ExcelGeneralNumberFormat format = new ExcelGeneralNumberFormat(culture);
+
+            ClassicAssert.AreEqual("1.1", format.Format(1.1f, new System.Text.StringBuilder(), culture).ToString());
+            ClassicAssert.AreEqual("-3.3", format.Format(-3.3f, new System.Text.StringBuilder(), culture).ToString());
+        }
+
+        [TestCase("en-US", "1,234.50", "25%", "1.5")]
+        [TestCase("de-DE", "1.234,50", "25%", "1,5")]
+        public void TestRawCellContentsWithFractionUseCurrentCulture(string cultureName, string grouped, string percent, string general)
+        {
+            CultureInfo original = CultureInfo.CurrentCulture;
+            CultureInfo culture = CultureInfo.GetCultureInfo(cultureName);
+            System.Threading.Thread.CurrentThread.CurrentCulture = culture;
+            try
+            {
+                DataFormatter formatter = new DataFormatter(culture);
+
+                ClassicAssert.AreEqual(grouped, formatter.FormatRawCellContents(1234.5, -1, "#,##0.00"));
+                ClassicAssert.AreEqual(percent, formatter.FormatRawCellContents(0.25, -1, "0%"));
+                ClassicAssert.AreEqual(general, formatter.FormatRawCellContents(1.5, -1, "General"));
+            }
+            finally
+            {
+                System.Threading.Thread.CurrentThread.CurrentCulture = original;
+            }
+        }
+
+        [TestCase("de-DE", "en-US", "1,234.50", "1.5")]
+        [TestCase("en-US", "de-DE", "1.234,50", "1,5")]
+        public void TestRawCellContentsUseCultureOfFormatter(string currentCulture, string formatterCulture, string grouped, string general)
+        {
+            CultureInfo original = CultureInfo.CurrentCulture;
+            System.Threading.Thread.CurrentThread.CurrentCulture = CultureInfo.GetCultureInfo(currentCulture);
+            try
+            {
+                DataFormatter formatter = new DataFormatter(CultureInfo.GetCultureInfo(formatterCulture));
+
+                ClassicAssert.AreEqual(grouped, formatter.FormatRawCellContents(1234.5, -1, "#,##0.00"));
+                ClassicAssert.AreEqual(general, formatter.FormatRawCellContents(1.5, -1, "General"));
+            }
+            finally
+            {
+                System.Threading.Thread.CurrentThread.CurrentCulture = original;
+            }
+        }
+
+        [Test]
         public void TestBug60422()
         {
             //LocaleUtil.setUserLocale(Locale.ROOT);

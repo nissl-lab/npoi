@@ -300,6 +300,20 @@ namespace NPOI
             return packagePart;
         }
 
+        private protected Stream OpenPartForWrite()
+        {
+            var part = packagePart;
+            if (!ReferenceEquals(part.Package.GetPart(part.PartName), part))
+            {
+                throw new InvalidOperationException("Cannot write a detached package part: " + part.PartName.Name);
+            }
+
+            var stream = part.GetOutputStream();
+            // Opening a ZIP part for writing replaces it with an in-memory part.
+            packagePart = part.Package.GetPart(part.PartName);
+            return stream;
+        }
+
         public static XmlDocument ConvertStreamToXml(Stream xmlStream)
         {
             XmlDocument xmlDoc = new XmlDocument();

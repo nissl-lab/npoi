@@ -163,7 +163,9 @@ namespace NPOI.OpenXmlFormats.Spreadsheet
 
         /// <summary>
         /// Broken up by the <see cref="BreakUpCtCol(CT_Cols, CT_Col)"/> method
-        /// <see cref="CT_Col"/>s are combined into <see cref="CT_Col"/> spans
+        /// <see cref="CT_Col"/>s are combined into <see cref="CT_Col"/> spans.
+        /// The spans are copies, the sheet keeps using the <see cref="CT_Col"/>s
+        /// of <paramref name="cols"/> after it is written.
         /// </summary>
         private static List<CT_Col> CombineCols(List<CT_Col> cols)
         {
@@ -177,7 +179,7 @@ namespace NPOI.OpenXmlFormats.Spreadsheet
             {
                 if (lastCol == null)
                 {
-                    lastCol = col;
+                    lastCol = col.Copy();
                     continue;
                 }
 
@@ -188,7 +190,7 @@ namespace NPOI.OpenXmlFormats.Spreadsheet
                 }
 
                 combinedCols.Add(lastCol);
-                lastCol = col;
+                lastCol = col.Copy();
             }
 
             if (lastCol != null)

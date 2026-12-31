@@ -36,7 +36,7 @@ namespace NPOI.SS.Formula
      * Evaluates formula cells.<p/>
      *
      * For performance reasons, this class keeps a cache of all previously calculated intermediate
-     * cell values.  Be sure To call {@link #ClearCache()} if any workbook cells are Changed between
+     * cell values.  Be sure To call {@link #ClearAllCachedResultValues()} if any workbook cells are Changed between
      * calls To evaluate~ methods on this class.<br/>
      *
      * For POI internal use only
@@ -926,7 +926,12 @@ namespace NPOI.SS.Formula
             }
             if (ptg is NumberPtg numberPtg)
             {
-                return new NumberEval(numberPtg.Value);
+                double value = numberPtg.Value;
+                if (Double.IsNaN(value) || Double.IsInfinity(value))
+                {
+                    return ErrorEval.NUM_ERROR;
+                }
+                return new NumberEval(value);
             }
             if (ptg is StringPtg stringPtg)
             {
@@ -1013,7 +1018,7 @@ namespace NPOI.SS.Formula
                 return EvaluateNameFormula(nameRecord.NameDefinition, ec);
             }
 
-            throw new Exception("Don't now how to Evalate name '" + nameRecord.NameText + "'");
+            throw new RuntimeException("Don't know how to evaluate name '" + nameRecord.NameText + "'");
         }
         
         internal ValueEval EvaluateNameFormula(Ptg[] ptgs, OperationEvaluationContext ec)

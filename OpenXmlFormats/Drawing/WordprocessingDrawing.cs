@@ -210,6 +210,7 @@ namespace NPOI.OpenXmlFormats.Dml.WordProcessing
             }
             else
             {
+                sw.WriteAttribute("xmlns:a", "http://schemas.openxmlformats.org/drawingml/2006/main");
                 sw.Write('>');
                 if (this.hlinkClick != null)
                     this.hlinkClick.Write(sw, "hlinkClick");
@@ -372,6 +373,8 @@ namespace NPOI.OpenXmlFormats.Dml.WordProcessing
         internal void Write(StreamWriter sw, string nodeName)
         {
             sw.WriteStart("wp", nodeName);
+            if (this.extLst != null)
+                sw.WriteAttribute("xmlns:a", "http://schemas.openxmlformats.org/drawingml/2006/main");
             sw.Write('>');
             if (this.graphicFrameLocks != null)
                 this.graphicFrameLocks.Write(sw, "graphicFrameLocks");

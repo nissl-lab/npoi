@@ -171,7 +171,7 @@ namespace NPOI.XSLF.UserModel
             }
             var part = GetPackagePart();
             part.Clear();
-            using var stream = part.GetOutputStream();
+            using var stream = OpenPartForWrite();
             stream.Write(xml, 0, xml.Length);
             savedXml = xml;
         }

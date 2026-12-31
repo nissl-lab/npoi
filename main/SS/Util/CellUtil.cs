@@ -603,6 +603,25 @@ namespace NPOI.SS.Util
             }
         }
 
+        // An unset XSSF color and an explicit automatic color both return index 64.
+        // Keep them distinct when matching existing styles and applying new ones.
+        internal static short? GetFillForegroundColor(ICellStyle style)
+        {
+            short index = style.FillForegroundColor;
+            return index == IndexedColors.Automatic.Index && style.FillForegroundColorColor == null ? (short?)null : index;
+        }
+
+        internal static short? GetFillBackgroundColor(ICellStyle style)
+        {
+            short index = style.FillBackgroundColor;
+            return index == IndexedColors.Automatic.Index && style.FillBackgroundColorColor == null ? (short?)null : index;
+        }
+
+        internal static short? GetFillColor(Dictionary<string, object> properties, string name)
+        {
+            return properties.TryGetValue(name, out object color) ? color as short? : null;
+        }
+
         /**
          * Returns a map containing the format properties of the given cell style.
          * The returned map is not tied to <code>style</code>, so subsequent changes
@@ -629,8 +648,8 @@ namespace NPOI.SS.Util
             Put(properties, BOTTOM_BORDER_COLOR, style.BottomBorderColor);
             Put(properties, DATA_FORMAT, style.DataFormat);
             Put(properties, FILL_PATTERN, style.FillPattern);
-            Put(properties, FILL_FOREGROUND_COLOR, style.FillForegroundColor);
-            Put(properties, FILL_BACKGROUND_COLOR, style.FillBackgroundColor);
+            Put(properties, FILL_FOREGROUND_COLOR, GetFillForegroundColor(style));
+            Put(properties, FILL_BACKGROUND_COLOR, GetFillBackgroundColor(style));
             Put(properties, FONT, (int)style.FontIndex);
             Put(properties, HIDDEN, style.IsHidden);
             Put(properties, INDENTION, style.Indention);
@@ -663,8 +682,14 @@ namespace NPOI.SS.Util
             style.BottomBorderColor = GetShort(properties, BOTTOM_BORDER_COLOR);
             style.DataFormat = GetShort(properties, DATA_FORMAT);
             style.FillPattern = GetFillPattern(properties, FILL_PATTERN);
-            style.FillForegroundColor = GetShort(properties, FILL_FOREGROUND_COLOR);
-            style.FillBackgroundColor = GetShort(properties, FILL_BACKGROUND_COLOR);
+            if (GetFillColor(properties, FILL_FOREGROUND_COLOR) is short foreground)
+            {
+                style.FillForegroundColor = foreground;
+            }
+            if (GetFillColor(properties, FILL_BACKGROUND_COLOR) is short background)
+            {
+                style.FillBackgroundColor = background;
+            }
             style.SetFont(workbook.GetFontAt(GetShort(properties, FONT)));
             style.IsHidden = GetBoolean(properties, HIDDEN);
             style.Indention = GetShort(properties, INDENTION);

@@ -123,7 +123,11 @@ namespace NPOI.SS.Formula.Functions
                     }
                 }
 
-                if (realINum != 1 && realINum != -1)
+                if (realINum == -1)
+                {
+                    strb.Append("-");
+                }
+                else if (realINum != 1)
                 {
                     if (isDoubleAnInt(realINum))
                     {
@@ -136,6 +140,11 @@ namespace NPOI.SS.Formula.Functions
                 }
 
                 strb.Append(suffixValue);
+            }
+
+            if (strb.Length == 0)
+            {
+                strb.Append("0");
             }
 
             return new StringEval(strb.ToString());

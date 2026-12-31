@@ -23,15 +23,31 @@ This project is the .NET version of Apache POI project. With NPOI, you can read/
 Documentation
 ============
 
+AI agents can start with [llms.txt](llms.txt) for the documentation index,
+then read [llms-full.txt](llms-full.txt) for the detailed usage guide and C# examples.
+For repository contributions, see [AGENTS.md](AGENTS.md).
+
 [NPOI Official Tutorials](https://www.youtube.com/@codingwithtonyqus)
 
 [Getting Started with NPOI](https://github.com/nissl-lab/npoi/wiki/Getting-Started-with-NPOI)
 
 [How NPOI library succeeds](https://tonyqus.medium.com/how-npoi-succeeds-67ceb7333eb)
 
-[How to use NPOI on Linux](https://github.com/nissl-lab/npoi/wiki/How-to-use-NPOI-on-Linux)
-
 [Useful Packages based on NPOI](https://github.com/nissl-lab/npoi/wiki/ORM-on-NPOI)
+
+### Automatic column widths without loading SkiaSharp
+
+If IIS Web Deploy cannot replace `libSkiaSharp.dll` after `AutoSizeColumn` runs,
+enable estimated column widths at application startup, before creating any workbooks:
+
+```csharp
+AppContext.SetSwitch("NPOI.UseEstimatedColumnWidths", true);
+```
+
+The switch applies to automatic column sizing for XLS, XLSX, and streaming XLSX.
+The estimate uses font size and text length, so check fit for wide glyphs and
+proportional fonts. Other drawing and measurement APIs can still load SkiaSharp.
+Restart the application to release any copy of the DLL already loaded.
 
 Sponsors
 =================
@@ -82,6 +98,8 @@ existing OPC implementation. Slides, masters, and layouts share `XSLFSheet`.
 `XSLFTheme` exposes read-only theme metadata using the existing DrawingML model.
 Unchanged master, layout, and theme parts retain their original bytes; unmodeled
 content remains intact when supported sheet models are saved.
+Opaque extension children retain their order relative to modeled sheet content,
+including extensions preceding common slide data in masters and layouts.
 
 Use a layout from the same presentation to create a slide explicitly:
 
@@ -104,6 +122,8 @@ Slide lifecycle and page size
 ----------------------------
 `SetSlideOrder(slide, newIndex)` moves a slide to a zero-based position.
 `RemoveSlide(index)` removes it from the presentation and returns its wrapper.
+Both operations reject opaque children inside the slide-reference list, including
+compatibility branches, before mutation; unsupported references are not rewritten.
 Remaining slide IDs and relationship IDs are preserved; the extended-properties
 slide count is refreshed when saving. Direct low-level slide-list edits must not
 leave the user model out of sync before calling these operations.
@@ -387,7 +407,7 @@ implemented. Strict OOXML and macro-enabled presentation formats are not support
 
 System Requirement
 ===================
-.NET 8
+.NET 8, .NET 10
 
 .NET Standard 2.1 (.NET Core 3.x, .NET 5, .NET 6)
 
@@ -397,6 +417,6 @@ System Requirement
 
 Contributors
 ===================
-![Contributors](https://contrib.rocks/image?repo=nissl-lab/npoi)
+For detailed contributors list, you are [read here](Contributors.md)
 
 <a href="https://info.flagcounter.com/bndt"><img src="https://s01.flagcounter.com/count/bndt/bg_FFFFFF/txt_000000/border_CCCCCC/columns_3/maxflags_20/viewers_0/labels_1/pageviews_1/flags_0/percent_0/" alt="Flag Counter" border="0"></a>

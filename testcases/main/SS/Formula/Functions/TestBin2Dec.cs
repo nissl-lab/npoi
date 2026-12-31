@@ -123,5 +123,27 @@ namespace TestCases.SS.Formula.Functions
             ClassicAssert.AreEqual(typeof(NumberEval), result.GetType());
             ClassicAssert.AreEqual("0", ((NumberEval)result).StringValue);
         }
+
+        [Test]
+        public void TestCellArguments()
+        {
+            HSSFWorkbook wb = new HSSFWorkbook();
+            NPOI.SS.UserModel.IRow row = wb.CreateSheet().CreateRow(0);
+            row.CreateCell(0).SetCellValue("1100100");
+            row.CreateCell(1).SetCellFormula("NA()");
+            HSSFFormulaEvaluator evaluator = new HSSFFormulaEvaluator(wb);
+
+            NPOI.SS.UserModel.ICell cell = row.CreateCell(2);
+            cell.SetCellFormula("BIN2DEC(A1)");
+            ClassicAssert.AreEqual(100, evaluator.Evaluate(cell).NumberValue);
+
+            cell = row.CreateCell(3);
+            cell.SetCellFormula("BIN2DEC(A1:A1)");
+            ClassicAssert.AreEqual(100, evaluator.Evaluate(cell).NumberValue);
+
+            cell = row.CreateCell(4);
+            cell.SetCellFormula("BIN2DEC(B1)");
+            ClassicAssert.AreEqual(ErrorEval.NA.ErrorCode, evaluator.Evaluate(cell).ErrorValue);
+        }
     }
 }

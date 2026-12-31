@@ -125,6 +125,11 @@ namespace NPOI.SS.Formula
                         return eval;
                     }
                 }
+
+                if(result is Offset offset) {
+                    // OFFSET needs the workbook, to know how large a sheet is
+                    return offset.Evaluate(args, ec);
+                }
                 return result.Evaluate(args, ec.RowIndex, (short)ec.ColumnIndex);
             }
             else if (udfFunc != null)

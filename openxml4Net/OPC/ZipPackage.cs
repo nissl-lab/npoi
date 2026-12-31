@@ -47,14 +47,23 @@ namespace NPOI.OpenXml4Net.OPC
             }
         }
 
-        /**
-         * Constructor. <b>Operation not supported.</b>
-         *
-         * @param in
-         *            Zip input stream to load.
-         * @param access
-         */
+        /// <summary>
+        /// Opens a Zip based Open XML document from a Stream.
+        /// </summary>
+        /// <param name="in1">Zip input stream to load.</param>
+        /// <param name="access">The package access mode.</param>
         public ZipPackage(Stream in1, PackageAccess access)
+            : this(in1, access, false)
+        {
+        }
+
+        /// <summary>
+        /// Opens a Zip based Open XML document from a Stream.
+        /// </summary>
+        /// <param name="in1">Zip input stream to load.</param>
+        /// <param name="access">The package access mode.</param>
+        /// <param name="leaveOpen">true to leave the stream open after it is read; false to close it.</param>
+        public ZipPackage(Stream in1, PackageAccess access, bool leaveOpen)
             : base(access)
         {
             isStream = true;
@@ -62,6 +71,7 @@ namespace NPOI.OpenXml4Net.OPC
             // decompression bombs even for streamed / data-descriptor entries (Size == -1).
             CountingStream counter = new CountingStream(in1);
             ZipInputStream zis = ZipHelper.OpenZipStream(counter);
+            zis.IsStreamOwner = !leaveOpen;
             this.zipArchive = new ZipInputStreamZipEntrySource(zis, counter);
         }
 
@@ -539,7 +549,8 @@ namespace NPOI.OpenXml4Net.OPC
                 // If the core properties part does not exist in the part list,
                 // we save it as well
                 if (this.GetPartsByRelationshipType(PackageRelationshipTypes.CORE_PROPERTIES).Count == 0 &&
-                this.GetPartsByRelationshipType(PackageRelationshipTypes.CORE_PROPERTIES_ECMA376).Count == 0)
+                this.GetPartsByRelationshipType(PackageRelationshipTypes.CORE_PROPERTIES_ECMA376).Count == 0 &&
+                this.GetPartsByRelationshipType(PackageRelationshipTypes.CORE_PROPERTIES_ECMA376_LOWERCASE).Count == 0)
                 {
                     logger.Log(POILogger.DEBUG, "Save core properties part");
 

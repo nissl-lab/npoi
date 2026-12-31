@@ -63,12 +63,19 @@ namespace NPOI.SS.Formula.Functions
                 return ErrorEval.VALUE_INVALID;
             }
 
-            if (number < 0)
+            // 301!! and above do not fit in a double
+            if (number < 0 || number > 300)
             {
                 return ErrorEval.NUM_ERROR;
             }
 
-            return new NumberEval(factorial(number).LongValue());
+            // multiplying from the top down in doubles gives the same results as Excel
+            double result = 1;
+            for (int i = number; i > 1; i -= 2)
+            {
+                result *= i;
+            }
+            return new NumberEval(result);
         }
 
         public static BigInteger factorial(int n)

@@ -1,0 +1,34 @@
+# NPOI
+
+> NPOI is a .NET library for reading and writing Microsoft Office documents without Microsoft Office, COM, or interop.
+
+Use HSSF for .xls, XSSF for .xlsx, SXSSF for large sequential .xlsx exports,
+and XWPF for .docx. The current source also includes an initial XSLF .pptx
+foundation; it does not provide full PowerPoint support.
+The guides describe this source revision; check availability in the installed
+NuGet version before using an API. Apache POI Java examples require adaptation
+to NPOI's C# API.
+
+## Usage documentation
+
+- [Full usage guide](llms-full.txt): Installation, format selection, C# examples, resource ownership, formulas, and limitations.
+- [Project overview](README.md): Supported features, platform notes, and current project announcements.
+- [Getting started](https://github.com/nissl-lab/npoi/wiki/Getting-Started-with-NPOI): Introductory usage.
+- [Linux guidance](https://github.com/nissl-lab/npoi/wiki/How-to-use-NPOI-on-Linux): Platform setup.
+- [NuGet package](https://www.nuget.org/packages/NPOI): Published package versions.
+
+## Source and contribution
+
+- [Contributor guidance](AGENTS.md): Architecture, code style, dependency management, build, and tests.
+- [Spreadsheet interfaces](main/SS/UserModel): Shared workbook, sheet, row, and cell contracts.
+- [OOXML implementation](ooxml): XSSF, SXSSF, XWPF, and XSLF implementations.
+- [Regression tests](testcases): Executable examples and document fixtures.
+
+## License and binary terms
+
+- [Source license](LICENSE): Apache License 2.0.
+- [Binary release agreement](OSMFEULA.txt): Maintenance fee applicability and exemptions for project-provided binaries; see also README.md.
+
+## Optional
+
+- [Apache POI](https://poi.apache.org/): Upstream Java project and format background; not an exact NPOI API reference.

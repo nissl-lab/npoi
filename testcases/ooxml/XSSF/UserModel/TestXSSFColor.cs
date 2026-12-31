@@ -21,6 +21,8 @@ namespace TestCases.XSSF.UserModel
     using NPOI.XSSF;
     using NPOI.XSSF.UserModel;
     using NUnit.Framework;using NUnit.Framework.Legacy;
+    using SkiaSharp;
+    using System.Collections.Generic;
 
     [TestFixture]
     public class TestXSSFColor
@@ -215,6 +217,20 @@ namespace TestCases.XSSF.UserModel
             string hexRgb = ctRgbColor.rgbHex;
 
             ClassicAssert.AreEqual(hexRgb, color.ARGBHex);
+        }
+
+        [Test]
+        public void TestEqualColorsHaveSameHashCode()
+        {
+            var rgb = new XSSFColor(new byte[] { 51, 204, 102 }, null);
+            var sk = new XSSFColor(new SKColor(51, 204, 102, 255));
+            var set = new HashSet<XSSFColor> { rgb };
+
+            Assert.That(sk.Equals(rgb), Is.True);
+            Assert.That(rgb.Equals(sk), Is.True);
+            Assert.That(sk.GetHashCode(), Is.EqualTo(rgb.GetHashCode()));
+            Assert.That(set.Contains(sk), Is.True);
+            Assert.That(new HashSet<XSSFColor> { sk }.Contains(rgb), Is.True);
         }
     }
 

@@ -45,6 +45,11 @@ namespace NPOI.SS.Formula.Functions
             {
                 return e.GetErrorEval();
             }
+            catch (System.ArgumentOutOfRangeException)
+            {
+                // the date is past the year 9999
+                return ErrorEval.NUM_ERROR;
+            }
             return new NumberEval(result);
         }
 

@@ -57,6 +57,62 @@ namespace TestCases.SS.Formula.Functions
             ConfirmError(fe, cell, "Find(2, #N/A, #REF!)", FormulaError.NA);
         }
 
+        [Test]
+        public void TestSearchWildcards()
+        {
+            HSSFWorkbook wb = new HSSFWorkbook();
+            ICell cell = wb.CreateSheet().CreateRow(0).CreateCell(0);
+            HSSFFormulaEvaluator fe = new HSSFFormulaEvaluator(wb);
+
+            // plain text
+            ConfirmResult(fe, cell, "search(\"e\", \"Statements\", 6)", 7);
+            ConfirmResult(fe, cell, "search(\"margin\", \"Profit Margin\")", 8);
+
+            // '?' matches any one character, '*' any run of characters
+            ConfirmResult(fe, cell, "search(\"?b\", \"abc\")", 1);
+            ConfirmResult(fe, cell, "search(\"a?c\", \"xabc\")", 2);
+            ConfirmResult(fe, cell, "search(\"B?D\", \"abcd\")", 2);
+            ConfirmResult(fe, cell, "search(\"b*\", \"abc\")", 2);
+            ConfirmResult(fe, cell, "search(\"c*e\", \"abcde\")", 3);
+            ConfirmResult(fe, cell, "search(\"*\", \"abc\")", 1);
+            ConfirmResult(fe, cell, "search(\"*c\", \"abc\", 2)", 2);
+            ConfirmResult(fe, cell, "search(\"a?c\", \"abc abc\", 2)", 5);
+            ConfirmResult(fe, cell, "search(\"a*c*e\", \"xxaxxcxxe\")", 3);
+
+            // '~' is dropped and makes the next character literal; at the end it is a plain character
+            ConfirmResult(fe, cell, "search(\"~?\", \"a?b\")", 2);
+            ConfirmResult(fe, cell, "search(\"~*\", \"a*b\")", 2);
+            ConfirmResult(fe, cell, "search(\"~~\", \"a~b\")", 2);
+            ConfirmResult(fe, cell, "search(\"~b\", \"a~b\")", 3);
+            ConfirmResult(fe, cell, "search(\"a~b\", \"xab\")", 2);
+            ConfirmResult(fe, cell, "search(\"b~\", \"ab~\")", 2);
+
+            ConfirmError(fe, cell, "search(\"x?\", \"abx\")", FormulaError.VALUE);
+            ConfirmError(fe, cell, "search(\"a*c\", \"abab\")", FormulaError.VALUE);
+            ConfirmError(fe, cell, "search(\"~?\", \"abc\")", FormulaError.VALUE);
+            ConfirmError(fe, cell, "search(\"~b\", \"a~c\")", FormulaError.VALUE);
+            ConfirmError(fe, cell, "search(\"b?\", \"abc\", 3)", FormulaError.VALUE);
+
+            // FIND has no wildcards
+            ConfirmError(fe, cell, "find(\"?b\", \"abc\")", FormulaError.VALUE);
+            ConfirmResult(fe, cell, "find(\"?b\", \"a?b\")", 2);
+        }
+
+        [Test]
+        [SetCulture("tr-TR")]
+        public void TestDoesNotDependOnCulture()
+        {
+            HSSFWorkbook wb = new HSSFWorkbook();
+            ICell cell = wb.CreateSheet().CreateRow(0).CreateCell(0);
+            HSSFFormulaEvaluator fe = new HSSFFormulaEvaluator(wb);
+
+            // a culture-sensitive search does not find a line feed that follows a carriage return
+            ConfirmResult(fe, cell, "find(CHAR(10), \"a\"&CHAR(13)&CHAR(10)&\"b\")", 3);
+            ConfirmResult(fe, cell, "search(CHAR(10), \"a\"&CHAR(13)&CHAR(10)&\"b\")", 3);
+
+            ConfirmResult(fe, cell, "search(\"title\", \"MAIN TITLE\")", 6);
+        }
+
         private static void ConfirmResult(HSSFFormulaEvaluator fe, ICell cell, String formulaText,
                 int expectedResult)
         {

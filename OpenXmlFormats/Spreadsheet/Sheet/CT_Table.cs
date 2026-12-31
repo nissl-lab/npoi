@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Serialization;
 
@@ -828,6 +829,16 @@ namespace NPOI.OpenXmlFormats.Spreadsheet
             //this.calculatedColumnFormulaField = new CT_TableFormula();
             this.totalsRowFunctionField = ST_TotalsRowFunction.none;
         }
+
+        private static string DecodeColumnName(string name)
+        {
+            if (name == null || !name.Contains("_x")) return name;
+
+            // Decode once so an escaped underscore cannot start another escape.
+            return Regex.Replace(name, "_x(000[aAdD]|005[fF])_",
+                match => ((char)Convert.ToInt32(match.Groups[1].Value, 16)).ToString());
+        }
+
         public static CT_TableColumn Parse(XmlNode node, XmlNamespaceManager namespaceManager)
         {
             if (node == null)
@@ -836,7 +847,7 @@ namespace NPOI.OpenXmlFormats.Spreadsheet
             if (node.Attributes["id"] != null)
                 ctObj.id = XmlHelper.ReadUInt(node.Attributes["id"]);
             ctObj.uniqueName = XmlHelper.ReadString(node.Attributes["uniqueName"]);
-            ctObj.name = XmlHelper.ReadString(node.Attributes["name"]);
+            ctObj.name = DecodeColumnName(XmlHelper.ReadString(node.Attributes["name"]));
             if (node.Attributes["totalsRowFunction"] != null)
                 ctObj.totalsRowFunction = (ST_TotalsRowFunction)Enum.Parse(typeof(ST_TotalsRowFunction), node.Attributes["totalsRowFunction"].Value);
             ctObj.totalsRowLabel = XmlHelper.ReadString(node.Attributes["totalsRowLabel"]);
@@ -872,7 +883,15 @@ namespace NPOI.OpenXmlFormats.Spreadsheet
             sw.WriteStart(nodeName);
             XmlHelper.WriteAttribute(sw, "id", this.id);
             XmlHelper.WriteAttribute(sw, "uniqueName", this.uniqueName);
-            XmlHelper.WriteAttribute(sw, "name", this.name);
+            // XML attribute normalization replaces raw line breaks with spaces.
+            // Protect literal OOXML escapes before encoding the line breaks.
+            string columnName = this.name;
+            if (columnName != null)
+            {
+                columnName = Regex.Replace(columnName, "_(?=x[0-9a-fA-F]{4}_)", "_x005F_")
+                    .Replace("\r", "_x000d_").Replace("\n", "_x000a_");
+            }
+            XmlHelper.WriteAttribute(sw, "name", columnName);
             if(this.totalsRowFunction!= ST_TotalsRowFunction.none)
                 XmlHelper.WriteAttribute(sw, "totalsRowFunction", this.totalsRowFunction.ToString());
             XmlHelper.WriteAttribute(sw, "totalsRowLabel", this.totalsRowLabel);

@@ -64,6 +64,61 @@ namespace TestCases.XSSF
         }
 
         [Test]
+        public void TestCloneSheetWithNewHyperlink()
+        {
+            using (XSSFWorkbook wb = new XSSFWorkbook())
+            {
+                ICell cell = wb.CreateSheet("Links").CreateRow(0).CreateCell(0);
+                IHyperlink link = wb.GetCreationHelper().CreateHyperlink(HyperlinkType.Url);
+                link.Address = "https://example.org/";
+                cell.Hyperlink = link;
+
+                ISheet cloned = wb.CloneSheet(0);
+                ClassicAssert.AreEqual("https://example.org/", cloned.GetRow(0).GetCell(0).Hyperlink.Address);
+
+                using (XSSFWorkbook wbBack = (XSSFWorkbook)XSSFTestDataSamples.WriteOutAndReadBack(wb))
+                {
+                    for (int i = 0; i < 2; i++)
+                    {
+                        IHyperlink back = wbBack.GetSheetAt(i).GetRow(0).GetCell(0).Hyperlink;
+                        ClassicAssert.AreEqual("https://example.org/", back.Address, "sheet " + i);
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void TestCloneSheetWithReadAndNewHyperlinks()
+        {
+            using (XSSFWorkbook wb = new XSSFWorkbook())
+            {
+                ISheet sheet = wb.CreateSheet("Links");
+                IHyperlink first = wb.GetCreationHelper().CreateHyperlink(HyperlinkType.Url);
+                first.Address = "https://example.org/read";
+                sheet.CreateRow(0).CreateCell(0).Hyperlink = first;
+
+                using (XSSFWorkbook read = (XSSFWorkbook)XSSFTestDataSamples.WriteOutAndReadBack(wb))
+                {
+                    IHyperlink added = read.GetCreationHelper().CreateHyperlink(HyperlinkType.Email);
+                    added.Address = "mailto:dev@example.org";
+                    read.GetSheetAt(0).CreateRow(1).CreateCell(0).Hyperlink = added;
+
+                    read.CloneSheet(0);
+
+                    using (XSSFWorkbook wbBack = (XSSFWorkbook)XSSFTestDataSamples.WriteOutAndReadBack(read))
+                    {
+                        for (int i = 0; i < 2; i++)
+                        {
+                            ISheet back = wbBack.GetSheetAt(i);
+                            ClassicAssert.AreEqual("https://example.org/read", back.GetRow(0).GetCell(0).Hyperlink.Address, "sheet " + i);
+                            ClassicAssert.AreEqual("mailto:dev@example.org", back.GetRow(1).GetCell(0).Hyperlink.Address, "sheet " + i);
+                        }
+                    }
+                }
+            }
+        }
+
+        [Test]
         public void Test60512()
         {
             XSSFWorkbook wb = XSSFTestDataSamples.OpenSampleWorkbook("60512.xlsm");

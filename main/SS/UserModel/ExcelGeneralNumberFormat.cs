@@ -61,7 +61,8 @@ namespace NPOI.SS.UserModel
             double value;
             if (Number.IsNumber(number))
             {
-                value = double.Parse(number.ToString());
+                // A float is converted from its text, as 0.1f would become 0.10000000149
+                value = ToDouble(number is float single ? single.ToString(CultureInfo.InvariantCulture) : number);
                 if (Double.IsInfinity(value) || Double.IsNaN(value))
                 {
                     return integerFormat.Format(number, toAppendTo, culture);
@@ -95,7 +96,7 @@ namespace NPOI.SS.UserModel
                 int len = (int)Math.Log10((long)Math.Abs(value)) + 1;
                 digits -= len;
             }
-            double rounded = Math.Round(value, digits, MidpointRounding.AwayFromZero);
+            double rounded = DoubleRounding.Round(value, digits, MidpointRounding.AwayFromZero);
             return decimalFormat.Format(rounded, toAppendTo, culture);
         }
 

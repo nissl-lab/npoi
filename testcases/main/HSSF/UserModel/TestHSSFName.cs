@@ -81,9 +81,9 @@ namespace TestCases.HSSF.UserModel
             IName nr1 = wb.GetNameAt(0);
 
             ClassicAssert.AreEqual("Print_Titles", nr1.NameName);
-            // TODO - full column references not rendering properly, absolute markers not present either
+            // TODO - full row references not rendering properly
             // assertEquals("FirstSheet!$A:$A,FirstSheet!$1:$3", nr1.getRefersToFormula());
-            ClassicAssert.AreEqual("FirstSheet!A:A,FirstSheet!$A$1:$IV$3", nr1.RefersToFormula);
+            ClassicAssert.AreEqual("FirstSheet!$A:$A,FirstSheet!$A$1:$IV$3", nr1.RefersToFormula);
 
             // Save and re-open
             HSSFWorkbook nwb = HSSFTestDataSamples.WriteOutAndReadBack(wb);
@@ -92,7 +92,7 @@ namespace TestCases.HSSF.UserModel
             nr1 = nwb.GetNameAt(0);
 
             ClassicAssert.AreEqual("Print_Titles", nr1.NameName);
-            ClassicAssert.AreEqual("FirstSheet!A:A,FirstSheet!$A$1:$IV$3", nr1.RefersToFormula);
+            ClassicAssert.AreEqual("FirstSheet!$A:$A,FirstSheet!$A$1:$IV$3", nr1.RefersToFormula);
 
             // check that Setting RR&C on a second sheet causes a new Print_Titles built-in
             // name to be Created
@@ -105,7 +105,7 @@ namespace TestCases.HSSF.UserModel
             IName nr2 = nwb.GetNameAt(1);
 
             ClassicAssert.AreEqual("Print_Titles", nr2.NameName);
-            ClassicAssert.AreEqual("SecondSheet!B:C,SecondSheet!$A$1:$IV$1", nr2.RefersToFormula);
+            ClassicAssert.AreEqual("SecondSheet!$B:$C,SecondSheet!$A$1:$IV$1", nr2.RefersToFormula);
         }
         [Test]
         public void TestNamedRange()

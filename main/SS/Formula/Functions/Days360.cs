@@ -91,7 +91,13 @@ namespace NPOI.SS.Formula.Functions
 
         private static DateTime GetDate(double date)
         {
-            return DateUtil.GetJavaDate(date);
+            if (date < 0 || date >= DateUtil.MAX_EXCEL_DATE_SERIAL + 1)
+            {
+                // not a date Excel can work with
+                throw new EvaluationException(ErrorEval.NUM_ERROR);
+            }
+            // DateUtil does not take a time of day on 9999-12-31; DAYS360 only uses the date
+            return DateUtil.GetJavaDate(date > DateUtil.MAX_EXCEL_DATE_SERIAL ? Math.Floor(date) : date);
         }
 
         private static int[] GetStartingDate(DateTime realStart, bool method)
@@ -170,7 +176,7 @@ namespace NPOI.SS.Formula.Functions
             //int dayOfMonth = date.Day;
             //int lastDayOfMonth = GetFirstDayOfNextMonth(date).AddDays(-1).Day;// getActualMaximum(Calendar.DAY_OF_MONTH);
             //return (dayOfMonth == lastDayOfMonth);
-            return date.AddDays(1).Month != date.Month;
+            return date.Day == DateTime.DaysInMonth(date.Year, date.Month);
         }
 
         private static DateTime GetFirstDayOfNextMonth(DateTime date)

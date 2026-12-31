@@ -17,6 +17,7 @@
 
 namespace NPOI.SS.Formula.Functions
 {
+    using NPOI.Util;
     using NPOI.SS.Formula.Eval;
     using System;
 
@@ -70,7 +71,7 @@ namespace NPOI.SS.Formula.Functions
                 ValueEval numberValueEval =
                         OperandResolver.GetSingleValue(
                         numberParam, srcRowIndex, srcColumnIndex);
-                decimal number = (decimal)OperandResolver.CoerceValueToDouble(numberValueEval);
+                decimal number = DecimalConversion.ToDecimal(OperandResolver.CoerceValueToDouble(numberValueEval));
                 ValueEval placesValueEval =
                         OperandResolver.GetSingleValue(
                         placesParam, srcRowIndex, srcColumnIndex);
@@ -86,9 +87,9 @@ namespace NPOI.SS.Formula.Functions
                 //number = number.SetScale(places, RoundingMode.HALF_UP);
                 if (places < 0)
                 {
-                    number = number / (decimal)Math.Pow(10, -places);
+                    number = number / DecimalConversion.ToDecimal(Math.Pow(10, -places));
                     number = Math.Round(number, 0);
-                    number = number * (decimal)Math.Pow(10, -places);
+                    number = number * DecimalConversion.ToDecimal(Math.Pow(10, -places));
                 }
                 else
                     number = Math.Round(number, places);

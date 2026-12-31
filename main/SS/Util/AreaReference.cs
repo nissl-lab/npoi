@@ -169,8 +169,8 @@ namespace NPOI.SS.Util
                     throw new Exception("Bad area ref '" + reference + "'");
                 }
                 // Special handling for whole-column references
-                // Represented internally as x$1 to x$65536
-                //  which is the maximum range of rows
+                // Represented internally as x$1 to the last row of the
+                //  spreadsheet version (x$65536 for EXCEL97, x$1048576 for EXCEL2007)
 
                 bool firstIsAbs = CellReference.IsPartAbsolute(part0);
                 bool lastIsAbs = CellReference.IsPartAbsolute(part1);
@@ -179,7 +179,7 @@ namespace NPOI.SS.Util
                 int col1 = CellReference.ConvertColStringToIndex(part1);
 
                 _firstCell = new CellReference(0, col0, true, firstIsAbs);
-                _lastCell = new CellReference(0xFFFF, col1, true, lastIsAbs);
+                _lastCell = new CellReference(_version.LastRowIndex, col1, true, lastIsAbs);
                 _isSingleCell = false;
                 // TODO - whole row refs
             }
@@ -555,9 +555,11 @@ namespace NPOI.SS.Util
                 if (IsWholeColumnReference())
                 {
                     return
-                        CellReference.ConvertNumToColString(_firstCell.Col)
+                        (_firstCell.IsColAbsolute ? "$" : "")
+                        + CellReference.ConvertNumToColString(_firstCell.Col)
                         + ":" +
-                        CellReference.ConvertNumToColString(_lastCell.Col);
+                        (_lastCell.IsColAbsolute ? "$" : "")
+                        + CellReference.ConvertNumToColString(_lastCell.Col);
                 }
 
                 StringBuilder sb = new StringBuilder(32);

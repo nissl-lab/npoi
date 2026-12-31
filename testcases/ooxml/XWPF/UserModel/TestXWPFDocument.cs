@@ -568,5 +568,55 @@ namespace TestCases.XWPF.UserModel
                 rp => rp.Relationship.RelationshipType == XWPFRelation.STYLES.Relation));
             ClassicAssert.IsTrue(back.GetStyles().StyleExist("TOC1"));
         }
+
+        [Test]
+        public void CreateTOCKeepsTheStylesTheDocumentAlreadyHas()
+        {
+            XWPFDocument doc = XWPFTestDataSamples.OpenSampleDocument("heading123.docx");
+            ClassicAssert.AreEqual(11, doc.GetStyles().NumberOfStyles);
+
+            doc.CreateTOC();
+
+            XWPFStyles styles = XWPFTestDataSamples.WriteOutAndReadBack(doc).GetStyles();
+            ClassicAssert.AreEqual(14, styles.NumberOfStyles);
+            ClassicAssert.IsTrue(styles.StyleExist("Normal"));
+            ClassicAssert.IsTrue(styles.StyleExist("Heading3"));
+            ClassicAssert.IsTrue(styles.StyleExist("TOC2"));
+            ClassicAssert.AreEqual("heading 1", styles.GetStyle("Heading1").Name);
+        }
+
+        [Test]
+        public void CreateTOCKeepsTheLatentStylesOfAStylesPartWithoutStyles()
+        {
+            XWPFDocument doc = new XWPFDocument();
+            CT_LatentStyles latentStyles = new CT_LatentStyles();
+            latentStyles.AddNewLsdException().name = "heading 1";
+            doc.CreateStyles().GetCTStyles().latentStyles = latentStyles;
+
+            doc.CreateTOC();
+
+            CT_Styles ctStyles = XWPFTestDataSamples.WriteOutAndReadBack(doc).GetStyles().GetCTStyles();
+            ClassicAssert.IsNotNull(ctStyles.latentStyles);
+            ClassicAssert.AreEqual("heading 1", ctStyles.latentStyles.lsdException[0].name);
+            ClassicAssert.IsTrue(ctStyles.IsSetDocDefaults());
+            ClassicAssert.AreEqual(5, ctStyles.GetStyleList().Count);
+        }
+
+        /// <summary>
+        /// https://github.com/nissl-lab/npoi/issues/1670
+        /// </summary>
+        [Test]
+        public void AddingADocxPartKeepsTheContentTypeOfTheDocument()
+        {
+            XWPFDocument doc = XWPFTestDataSamples.OpenSampleDocument("SampleDoc.docx");
+            PackagePartName chunk = PackagingUriHelper.CreatePartName("/word/chunk.docx");
+            doc.Package.CreatePart(chunk, XWPFRelation.DOCUMENT.ContentType);
+
+            OPCPackage back = XWPFTestDataSamples.WriteOutAndReadBack(doc).Package;
+
+            PackagePartName main = PackagingUriHelper.CreatePartName("/word/document.xml");
+            ClassicAssert.AreEqual(XWPFRelation.DOCUMENT.ContentType, back.GetPart(main).ContentType);
+            ClassicAssert.AreEqual(XWPFRelation.DOCUMENT.ContentType, back.GetPart(chunk).ContentType);
+        }
     }
 }

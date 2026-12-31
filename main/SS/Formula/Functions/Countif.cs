@@ -236,7 +236,8 @@ namespace NPOI.SS.Formula.Functions
                     int testValue = eval.ErrorCode;
                     return Evaluate(testValue - _value);
                 }
-                return false;
+                // a blank, number, text or boolean is not equal to any error
+                return Code == CmpOp.NE;
             }
             public int Value
             {
@@ -305,7 +306,8 @@ namespace NPOI.SS.Formula.Functions
                 }
                 else
                 {
-                    return false;
+                    // a boolean or error is not equal to any number
+                    return Code == CmpOp.NE;
                 }
                 return Evaluate(testValue.CompareTo(_value));
             }
@@ -338,8 +340,8 @@ namespace NPOI.SS.Formula.Functions
                 if(x is StringEval)
                 {
                     // Note - Unlike with numbers, it seems that COUNTIF never matches
-                    // boolean values when the target(x) is a string
-                    return false;
+                    // boolean values when the target(x) is a string (so '<>TRUE' always does)
+                    return Code == CmpOp.NE;
                     // uncomment to observe more intuitive behaviour
                     // StringEval se = (StringEval)x;
                     // Boolean val = parseBoolean(se.getStringValue());
@@ -364,20 +366,10 @@ namespace NPOI.SS.Formula.Functions
                             return false;
                     }
                 }
-                else if((x is NumberEval))
-                {
-                    switch(Code)
-                    {
-                        case CmpOp.NE:
-                            // not-equals comparison of a number to boolean always returnes false
-                            return true;
-                        default:
-                            return false;
-                    }
-                }
                 else
                 {
-                    return false;
+                    // a number or error is not equal to any boolean
+                    return Code == CmpOp.NE;
                 }
                 return Evaluate(testValue - _value);
             }
@@ -495,6 +487,8 @@ namespace NPOI.SS.Formula.Functions
                                 {
                                     case '?':
                                     case '*':
+                                    case '~':
+                                        // '~' escapes the wildcards and itself
                                         hasWildCard = true;
                                         //sb.Append("\\").Append(ch);
                                         sb.Append('[').Append(ch).Append(']');
@@ -502,7 +496,7 @@ namespace NPOI.SS.Formula.Functions
                                         continue;
                                 }
                             }
-                            // else not '~?' or '~*'
+                            // else not '~?', '~*' or '~~'
                             sb.Append('~'); // just plain '~'
                             continue;
                         case '.':
@@ -512,7 +506,12 @@ namespace NPOI.SS.Formula.Functions
                         case ']':
                         case '(':
                         case ')':
-                            // escape literal characters that would have special meaning in regex
+                        case '\\':
+                        case '|':
+                        case '+':
+                        case '{':
+                        case '}':
+                            // escape literal characters that would have special meaning in regex (bug 69878)
                             sb.Append("\\").Append(ch);
                             continue;
                     }

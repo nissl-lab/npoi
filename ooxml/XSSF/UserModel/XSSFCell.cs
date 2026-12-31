@@ -173,6 +173,14 @@ namespace NPOI.XSSF.UserModel
             InvalidateRichTextCache();
         }
 
+        private void RemoveInlineString()
+        {
+            if (_cell.IsSetIs())
+            {
+                _cell.unsetIs();
+            }
+        }
+
         /**
          * Returns the sheet this cell belongs to
          *
@@ -237,6 +245,7 @@ namespace NPOI.XSSF.UserModel
          */
         public ICell SetCellValue(bool value)
         {
+            RemoveInlineString();
             _cell.t = (ST_CellType.b);
             _cell.v = (value ? TRUE_AS_STRING : FALSE_AS_STRING);
             InvalidateAllCaches();
@@ -302,6 +311,7 @@ namespace NPOI.XSSF.UserModel
          */
         public ICell SetCellValue(double value)
         {
+            RemoveInlineString();
             if (Double.IsInfinity(value))
             {
                 // Excel does not support positive/negative infInities,
@@ -363,41 +373,11 @@ namespace NPOI.XSSF.UserModel
                         rt = new XSSFRichTextString("");
                         break;
                     case CellType.String:
-                        if (_cell.t == ST_CellType.inlineStr)
-                        {
-                            if (_cell.IsSetIs())
-                            {
-                                rt = new XSSFRichTextString(_cell.@is);
-                            }
-                            else if (_cell.IsSetV())
-                            {
-                                rt = new XSSFRichTextString(_cell.v);
-                            }
-                            else
-                            {
-                                rt = new XSSFRichTextString("");
-                            }
-                        }
-                        else if (_cell.t == ST_CellType.str)
-                        {
-                            rt = new XSSFRichTextString(_cell.IsSetV() ? _cell.v : "");
-                        }
-                        else
-                        {
-                            if (_cell.IsSetV())
-                            {
-                                int idx = Int32.Parse(_cell.v);
-                                rt = new XSSFRichTextString(_sharedStringSource.GetEntryAt(idx));
-                            }
-                            else
-                            {
-                                rt = new XSSFRichTextString("");
-                            }
-                        }
+                        rt = FindStringValue();
                         break;
                     case CellType.Formula:
                         CheckFormulaCachedValueType(CellType.String, GetBaseCellType(false));
-                        rt = new XSSFRichTextString(_cell.IsSetV() ? _cell.v : "");
+                        rt = FindStringValue();
                         break;
                     default:
                         throw TypeMismatch(CellType.String, cellType, false);
@@ -408,6 +388,28 @@ namespace NPOI.XSSF.UserModel
                 _cachedRichTextCellType = _cell.t;
                 return rt;
             }
+        }
+
+        private XSSFRichTextString FindStringValue()
+        {
+            if (_cell.t == ST_CellType.inlineStr)
+            {
+                if (_cell.IsSetIs())
+                {
+                    return new XSSFRichTextString(_cell.@is);
+                }
+                return new XSSFRichTextString(_cell.IsSetV() ? _cell.v : "");
+            }
+            if (_cell.t == ST_CellType.str)
+            {
+                return new XSSFRichTextString(_cell.IsSetV() ? _cell.v : "");
+            }
+            if (string.IsNullOrEmpty(_cell.v))
+            {
+                return new XSSFRichTextString("");
+            }
+            int idx = Int32.Parse(_cell.v);
+            return new XSSFRichTextString(_sharedStringSource.GetEntryAt(idx));
         }
 
         private static void CheckFormulaCachedValueType(CellType expectedTypeCode, CellType cachedValueType)
@@ -451,6 +453,7 @@ namespace NPOI.XSSF.UserModel
             {
                 throw new ArgumentException("The maximum length of cell contents (text) is 32,767 characters");
             }
+            RemoveInlineString();
             CellType cellType = CellType;
             switch (cellType)
             {
@@ -459,19 +462,11 @@ namespace NPOI.XSSF.UserModel
                     _cell.t= (ST_CellType.str);
                     break;
                 default:
-                    if (_cell.t == ST_CellType.inlineStr)
-                    {
-                        //set the 'pre-Evaluated result
-                        _cell.v = str.String;
-                    }
-                    else
-                    {
-                        _cell.t = ST_CellType.s;
-                        XSSFRichTextString rt = (XSSFRichTextString)str;
-                        rt.SetStylesTableReference(_stylesSource);
-                        int sRef = _sharedStringSource.AddSharedStringItem(rt);
-                        _cell.v=sRef.ToString();
-                    }
+                    _cell.t = ST_CellType.s;
+                    XSSFRichTextString rt = (XSSFRichTextString)str;
+                    rt.SetStylesTableReference(_stylesSource);
+                    int sRef = _sharedStringSource.AddSharedStringItem(rt);
+                    _cell.v = sRef.ToString();
                     break;
             }
 
@@ -630,9 +625,10 @@ namespace NPOI.XSSF.UserModel
                 return this;
             }
 
+            XSSFEvaluationWorkbook fpb = null;
             if (wb.CellFormulaValidation)
             {
-                IFormulaParsingWorkbook fpb = XSSFEvaluationWorkbook.Create(wb);
+                fpb = XSSFEvaluationWorkbook.Create(wb);
                 //validate through the FormulaParser
                 FormulaParser.Parse(formula, fpb, formulaType, wb.GetSheetIndex(this.Sheet), RowIndex);
             }
@@ -641,11 +637,19 @@ namespace NPOI.XSSF.UserModel
             if(_cell.IsSetF())
             {
                 f = _cell.f;
-                f.Value = formula;
                 if(f.t == ST_CellFormulaType.shared)
                 {
-                    (Row.Sheet as XSSFSheet).OnReadCell(this);
+                    // As in Excel, a cell that gets its own formula leaves its shared formula group.
+                    // If it was the master, the next cell of the group takes over with the old formula.
+                    if(f.isSetRef())
+                    {
+                        ((XSSFSheet)_row.Sheet).OnDeleteFormula(this, fpb);
+                        f.@ref = null;
+                    }
+                    f.t = ST_CellFormulaType.normal;
+                    f.si = 0;
                 }
+                f.Value = formula;
             }
             else
             {
@@ -656,6 +660,7 @@ namespace NPOI.XSSF.UserModel
             }
 
             if (_cell.IsSetV()) _cell.unsetV();
+            if (_cell.IsSetIs()) _cell.unsetIs();
             InvalidateAllCaches();
             return this;
         }
@@ -1034,6 +1039,7 @@ namespace NPOI.XSSF.UserModel
         /// </param>
         public ICell SetCellErrorValue(FormulaError error)
         {
+            RemoveInlineString();
             _cell.t = ST_CellType.e;
             _cell.v = error.String;
             InvalidateAllCaches();
@@ -1089,6 +1095,10 @@ namespace NPOI.XSSF.UserModel
             }
             if (prevType == CellType.Formula && cellType != CellType.Formula)
             {
+                if (_cell.IsSetF())
+                {
+                    ((XSSFSheet)Sheet).OnDeleteFormula(this, null);
+                }
                 ((XSSFWorkbook)Sheet.Workbook).OnDeleteFormula(this);
             }
 
@@ -1220,9 +1230,9 @@ namespace NPOI.XSSF.UserModel
         }
 
         /**
-         * @throws RuntimeException if the bounds are exceeded.
+         * @throws ArgumentException if the bounds are exceeded.
          */
-        private static void CheckBounds(int cellIndex)
+        internal static void CheckBounds(int cellIndex)
         {
             SpreadsheetVersion v = SpreadsheetVersion.EXCEL2007;
             int maxcol = SpreadsheetVersion.EXCEL2007.LastColumnIndex;

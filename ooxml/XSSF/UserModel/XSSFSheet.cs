@@ -188,7 +188,7 @@ namespace NPOI.XSSF.UserModel
         {
             get
             {
-                return (short) ((decimal) DefaultRowHeightInPoints * TWIPS_PER_POINT);
+                return (short) (DecimalConversion.SingleToDecimal(DefaultRowHeightInPoints) * TWIPS_PER_POINT);
             }
             set
             {
@@ -1255,6 +1255,17 @@ namespace NPOI.XSSF.UserModel
                 RemoveRelation(GetRelationById(toDelete.Value.Key), true);
                 tables.Remove(toDelete.Value.Key);
                 toDelete.Value.Value.OnTableDelete();
+
+                CT_TableParts tblParts = worksheet.tableParts;
+                if(tblParts != null)
+                {
+                    tblParts.tablePart.RemoveAll(tblPart => tblPart.id == toDelete.Value.Key);
+                    // the count attribute is optional and CreateTable does not set it
+                    if(tblParts.count > 0)
+                    {
+                        tblParts.count = (uint) tblParts.tablePart.Count;
+                    }
+                }
             }
         }
 
@@ -1832,11 +1843,11 @@ namespace NPOI.XSSF.UserModel
                         XSSFRow row = (XSSFRow) GetRow(i);
                         if(row != null)
                         {
-                            for(int j = cell.ColumnIndex; j <= ref1.LastColumn; j++)
+                            int firstColumn = i == cell.RowIndex ? cell.ColumnIndex + 1 : ref1.FirstColumn;
+                            for(int j = firstColumn; j <= ref1.LastColumn; j++)
                             {
                                 XSSFCell nextCell = (XSSFCell) row.GetCell(j);
                                 if(nextCell != null
-                                   && nextCell != cell
                                    && nextCell.CellType == CellType.Formula)
                                 {
                                     CT_CellFormula nextF = nextCell.GetCTCell().f;
@@ -1845,11 +1856,11 @@ namespace NPOI.XSSF.UserModel
                                     {
                                         nextF.Value = nextCell.GetCellFormula(evalWb);
                                         CellRangeAddress nextRef = new CellRangeAddress(
-                                            nextCell.RowIndex, ref1.LastRow,
-                                            nextCell.ColumnIndex, ref1.LastColumn);
+                                            i, ref1.LastRow,
+                                            i == ref1.LastRow ? j : ref1.FirstColumn, ref1.LastColumn);
                                         nextF.@ref = nextRef.FormatAsString();
 
-                                        sharedFormulas[(int) nextF.si] = nextF;
+                                        OnReadCell(nextCell);
                                         breakit = true;
                                         break;
                                     }
@@ -2205,8 +2216,20 @@ namespace NPOI.XSSF.UserModel
         /// <param name="rownum">row number</param>
         /// <returns>High level <see cref="XSSFRow"/> object representing a
         /// row in the sheet</returns>
+        /// <exception cref="ArgumentException">if <paramref name="rownum"/> is
+        /// outside the allowable range for the spreadsheet version</exception>
         public virtual IRow CreateRow(int rownum)
         {
+            // Validate before touching the sheet: the row element is added to sheetData below,
+            // so a later rejection would leave an orphaned row in the XML that the object model
+            // never tracks but the file still carries. Matches SXSSFSheet.CreateRow.
+            int maxrow = SpreadsheetVersion.EXCEL2007.LastRowIndex;
+            if(rownum < 0 || rownum > maxrow)
+            {
+                throw new ArgumentException("Invalid row number (" + rownum
+                        + ") outside allowable range (0.." + maxrow + ")");
+            }
+
             EnsureWorksheetLoaded();
             CT_Row ctRow;
             XSSFRow prev = _rows.TryGetValue(rownum, out XSSFRow row) ? row : null;
@@ -2254,8 +2277,19 @@ namespace NPOI.XSSF.UserModel
         /// <param name="columnnum">column number</param>
         /// <returns>High level <see cref="XSSFColumn"/> object representing a
         /// column in the sheet</returns>
+        /// <exception cref="ArgumentException">if <paramref name="columnnum"/> is
+        /// outside the allowable range for the spreadsheet version</exception>
         public virtual IColumn CreateColumn(int columnnum)
         {
+            // Validate before touching the sheet — see CreateRow. The col element is added to
+            // the cols group below, so a later rejection would orphan it in the XML.
+            int maxColumn = SpreadsheetVersion.EXCEL2007.LastColumnIndex;
+            if(columnnum < 0 || columnnum > maxColumn)
+            {
+                throw new ArgumentException("Invalid column number (" + columnnum
+                        + ") outside allowable range (0.." + maxColumn + ")");
+            }
+
             EnsureWorksheetLoaded();
             CT_Col ctCol;
             XSSFColumn prev = _columns.TryGetValue(columnnum, out XSSFColumn column) ? column : null;
@@ -2429,7 +2463,7 @@ namespace NPOI.XSSF.UserModel
             double width = (col == null)
                 ? DefaultColumnWidth
                 : col.Width;
-            return Math.Round(width * 256, 2);
+            return DoubleRounding.Round(width * 256, 2);
         }
 
         /// <summary>
@@ -2886,6 +2920,13 @@ namespace NPOI.XSSF.UserModel
         /// <exception cref="ArgumentException"></exception>
         public void RemoveRow(IRow row)
         {
+            RemoveRowButKeepHyperlinks(row);
+            // also remove any hyperlink that is in that row only
+            hyperlinks?.RemoveAll(link => IsOnlyInRow(link, row.RowNum));
+        }
+
+        private void RemoveRowButKeepHyperlinks(IRow row)
+        {
             EnsureWorksheetLoaded();
             if(row.Sheet != this)
             {
@@ -2919,6 +2960,26 @@ namespace NPOI.XSSF.UserModel
                         sheetComments.RemoveComment(ref1);
                     }
                 }
+            }
+        }
+
+        private static bool IsOnlyInRow(XSSFHyperlink link, int rowNum)
+        {
+            // not placed on a cell yet
+            if(link.CellRef == null)
+            {
+                return false;
+            }
+
+            try
+            {
+                CellRangeAddress range = CellRangeAddress.ValueOf(link.CellRef);
+                return range.FirstRow == rowNum && range.LastRow == rowNum;
+            }
+            catch(ArgumentException)
+            {
+                // an invalid reference like #REF! is not in any row
+                return false;
             }
         }
 
@@ -3059,10 +3120,10 @@ namespace NPOI.XSSF.UserModel
         }
 
         /// <summary>
-        /// Get the visibility state for a given column.
+        /// Set the visibility state for a given column.
         /// </summary>
-        /// <param name="columnIndex">the column to get (0-based)</param>
-        /// <param name="hidden">the visiblity state of the column</param>
+        /// <param name="columnIndex">the column to set (0-based)</param>
+        /// <param name="hidden">the visibility state of the column</param>
         public void SetColumnHidden(int columnIndex, bool hidden)
         {
             EnsureWorksheetLoaded();
@@ -3562,10 +3623,10 @@ namespace NPOI.XSSF.UserModel
                     short outlinelevel = ctrow.outlineLevel;
                     ctrow.outlineLevel = (byte) (outlinelevel - 1);
                     // remove a row only if the row has no cell and if the
-                    // outline level is 0
+                    // outline level is 0. A hyperlink does not need a cell, so keep it.
                     if(ctrow.outlineLevel == 0 && xrow.FirstCellNum == -1)
                     {
-                        RemoveRow(xrow);
+                        RemoveRowButKeepHyperlinks(xrow);
                     }
                 }
             }
@@ -5511,6 +5572,15 @@ namespace NPOI.XSSF.UserModel
                 // by the data later
                 if(ShouldRemoveAtIndex(startRow, endRow, n, rownum))
                 {
+                    foreach(ICell cell in row)
+                    {
+                        // the support for deleting cells that are part of array formulas is not implemented yet
+                        if(!cell.IsPartOfArrayFormulaGroup)
+                        {
+                            cell.SetBlank();
+                        }
+                    }
+
                     // remove row from worksheet.GetSheetData row array
                     //int idx = _rows.headMap(row.getRowNum()).size();
                     int idx = _rows.IndexOfValue(row);
@@ -6882,7 +6952,7 @@ namespace NPOI.XSSF.UserModel
                 }
 
 lblforbreak:
-                int EMUwidth = Units.PixelToEMU((int) Math.Round(width_px, 1));
+                int EMUwidth = Units.PixelToEMU((int) DoubleRounding.Round(width_px, 1));
                 if(x >= EMUwidth)
                 {
                     x -= EMUwidth;

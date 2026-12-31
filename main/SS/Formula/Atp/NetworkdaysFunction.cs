@@ -15,6 +15,7 @@
    limitations under the License.
 ==================================================================== */
 
+using System;
 using NPOI.SS.Formula.Functions;
 using NPOI.SS.Formula.Eval;
 
@@ -69,8 +70,9 @@ namespace NPOI.SS.Formula.Atp
             double[] holidays;
             try
             {
-                start = ArgumentsEvaluator.EvaluateDateArg(args[0], srcCellRow, srcCellCol);
-                end = ArgumentsEvaluator.EvaluateDateArg(args[1], srcCellRow, srcCellCol);
+                // Excel drops the time of day, so two times on the same day are not a reversed range
+                start = Math.Floor(ArgumentsEvaluator.EvaluateDateArg(args[0], srcCellRow, srcCellCol));
+                end = Math.Floor(ArgumentsEvaluator.EvaluateDateArg(args[1], srcCellRow, srcCellCol));
                 if (start > end)
                 {
                     return ErrorEval.NAME_INVALID;
@@ -79,9 +81,9 @@ namespace NPOI.SS.Formula.Atp
                 holidays = ArgumentsEvaluator.EvaluateDatesArg(holidaysCell, srcCellRow, srcCellCol);
                 return new NumberEval(WorkdayCalculator.instance.CalculateWorkdays(start, end, holidays));
             }
-            catch (EvaluationException)
+            catch (EvaluationException e)
             {
-                return ErrorEval.VALUE_INVALID;
+                return e.GetErrorEval();
             }
         }
     }

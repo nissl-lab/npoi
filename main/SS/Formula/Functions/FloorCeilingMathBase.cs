@@ -56,6 +56,7 @@ namespace NPOI.SS.Formula.Functions
                 }
 
                 var result = Evaluate(number, significance, method ?? false);
+                NumericFunction.CheckValue(result);
                 return result == 0.0 ? NumberEval.ZERO : new NumberEval(result);
             }
             catch (EvaluationException e)

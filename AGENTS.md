@@ -6,13 +6,16 @@ Guidance for AI agents and new contributors working in this codebase.
 
 NPOI is a .NET port of [Apache POI](https://poi.apache.org/) for reading and
 writing Microsoft Office file formats without requiring COM or an Office
-installation. Targets net472, netstandard2.0, netstandard2.1, and net8.0.
+installation. Targets net472, netstandard2.0, netstandard2.1, net8.0, and net10.0.
+Use the .NET 10 SDK to build the current source tree.
 
 ## Code Style
 
 - Use 4 spaces for indentation (default for .NET projects)
 - No comments unless explaining non-obvious business logic
-- Prefer `var` for local variables when type is clear from right-hand side
+- Prefer explicit local variable types, consistent with the root `.editorconfig`
+- Follow the applicable `.editorconfig`; preserve existing encoding and line endings
+  and avoid unrelated formatting changes
 - Follow existing patterns for nullable reference types (`string?` vs `string`)
 - Use XML documentation (`/// <summary>`) for public APIs only
 
@@ -83,13 +86,29 @@ These names come from Apache POI and appear throughout the codebase:
 - **XSSF uses XML beans** — OpenXmlFormats classes (`CT_Workbook`, `CT_Worksheet`,
   `CT_Row`, `CT_Cell`) map to OOXML XML elements
 
+## Dependency Management
+
+Package versions are managed centrally in `Directory.Packages.props`, including
+transitive pinning. Most project files use versionless `PackageReference` entries.
+`build/_build.csproj` opts out of central management and specifies its own versions;
+check it separately when updating shared dependencies or addressing advisories.
+The root `Directory.Build.props` enables warnings as errors. Fix vulnerable
+packages rather than adding warning suppressions to work around audit failures.
+
 ## Building and Testing
+
+Run these commands from the repository root with the .NET 10 SDK installed.
+The main test projects target `net472` and `net10.0`. On Linux, select `net10.0`;
+run the .NET Framework target on Windows with the required tooling installed.
 
 ```bash
 # Build
 dotnet build solution/NPOI.Core.sln
 
-# Run tests
+# Run tests on Linux (also supported on Windows)
+dotnet test solution/NPOI.Core.Test.sln -f net10.0
+
+# Run both test targets on a configured Windows machine
 dotnet test solution/NPOI.Core.Test.sln
 
 # Run benchmarks
@@ -101,7 +120,10 @@ dotnet run -c Release --project benchmarks/NPOI.Benchmarks/
 After making changes:
 1. Build the solution to catch compilation errors
 2. Run relevant tests to verify functionality
-3. Check for style violations if present (look for editorconfig or style guidelines)
+3. Check changes against the applicable `.editorconfig`
+
+For documentation-only changes, verify referenced paths, API signatures, and
+configuration values; report whether examples were compiled or only inspected.
 
 ## Common Tasks
 
@@ -119,4 +141,13 @@ After making changes:
 
 Test fixture files (`.xls`, `.xlsx`, `.docx`, etc.) live under
 `testcases/test-data/` organized by format. Tests reference these files via
-relative paths from the test project root.
+the parameters in root `test.runsettings`, referenced by
+`testcases/Directory.Build.props`. Preserve this setup when adding tests.
+
+## AI Documentation
+
+`AGENTS.md` covers repository contribution. `llms.txt` indexes usage documentation;
+`llms-full.txt` provides a self-contained usage guide. Update the latter two when
+public API examples or documented support changes. Distinguish current source
+features from released NuGet versions, and keep license summaries aligned with
+`LICENSE`, `OSMFEULA.txt`, and `README.md`.

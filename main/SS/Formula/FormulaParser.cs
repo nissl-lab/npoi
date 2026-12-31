@@ -61,6 +61,13 @@ namespace NPOI.SS.Formula
      */
     public class FormulaParser
     {
+        /// <summary>
+        /// The default value of <see cref="MaxNestingDepth"/>. Excel itself allows 64 levels of nested functions.
+        /// </summary>
+        public const int DefaultMaxNestingDepth = 128;
+
+        private static int _maxNestingDepth = DefaultMaxNestingDepth;
+
         private readonly String _formulaString;
         private readonly int _formulaLength;
         /** points at the next character to be read (after the {@link #look} codepoint) */
@@ -90,6 +97,9 @@ namespace NPOI.SS.Formula
         private readonly int _sheetIndex;
         private readonly int _rowIndex; // 0-based
 
+        /** the number of parentheses, function calls and unary signs enclosing the current parse position */
+        private int _nestingDepth;
+
         /**
          * Create the formula Parser, with the string that is To be
          *  Parsed against the supplied workbook.
@@ -112,6 +122,25 @@ namespace NPOI.SS.Formula
             _formulaLength = _formulaString.Length;
             _sheetIndex = sheetIndex;
             _rowIndex = rowIndex;
+        }
+
+        /// <summary>
+        /// The maximum number of nested parentheses, function calls and unary signs in a formula.
+        /// The parser is recursive, so a formula with too many levels could otherwise exhaust the call stack,
+        /// which ends the process. A formula with more levels is rejected with a <see cref="FormulaParseException"/>.
+        /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">The value is negative.</exception>
+        public static int MaxNestingDepth
+        {
+            get { return _maxNestingDepth; }
+            set
+            {
+                if (value < 0)
+                {
+                    throw new ArgumentOutOfRangeException(nameof(value), value, "The maximum nesting depth must not be negative");
+                }
+                _maxNestingDepth = value;
+            }
         }
 
 
@@ -272,6 +301,17 @@ namespace NPOI.SS.Formula
             }
             GetChar();
         }
+
+        private void EnterNesting()
+        {
+            if (_nestingDepth >= _maxNestingDepth)
+            {
+                throw new FormulaParseException("Formula has more than " + _maxNestingDepth
+                    + " levels of nested parentheses, functions or unary signs");
+            }
+            _nestingDepth++;
+        }
+
         private String ParseUnquotedIdentifier()
         {
             if (look == '\'')
@@ -1587,7 +1627,7 @@ namespace NPOI.SS.Formula
                  * (b) LOG10 + 1
                  * In (a) LOG10 is a name of a built-in function. In (b) LOG10 is a cell reference
                  */
-                bool isFunc = FunctionMetadataRegistry.GetFunctionByName(str.ToString().ToUpper()) != null;
+                bool isFunc = FunctionMetadataRegistry.GetFunctionByName(str.ToString().ToUpperInvariant()) != null;
                 if (isFunc)
                 {
                     int savePointer = _pointer;
@@ -1673,7 +1713,16 @@ namespace NPOI.SS.Formula
             }
 
             Match('(');
-            ParseNode[] args = Arguments();
+            ParseNode[] args;
+            EnterNesting();
+            try
+            {
+                args = Arguments();
+            }
+            finally
+            {
+                _nestingDepth--;
+            }
             Match(')');
 
             return GetFunction(name, nameToken, args);
@@ -1699,7 +1748,7 @@ namespace NPOI.SS.Formula
         private ParseNode GetFunction(String name, Ptg namePtg, ParseNode[] args)
         {
 
-            FunctionMetadata fm = FunctionMetadataRegistry.GetFunctionByName(name.ToUpper());
+            FunctionMetadata fm = FunctionMetadataRegistry.GetFunctionByName(name.ToUpperInvariant());
             int numArgs = args.Length;
             if (fm == null)
             {
@@ -1891,7 +1940,16 @@ namespace NPOI.SS.Formula
                     return ParseUnary(true);
                 case '(':
                     Match('(');
-                    ParseNode inside = UnionExpression();
+                    ParseNode inside;
+                    EnterNesting();
+                    try
+                    {
+                        inside = UnionExpression();
+                    }
+                    finally
+                    {
+                        _nestingDepth--;
+                    }
                     Match(')');
                     return new ParseNode(ParenthesisPtg.instance, inside);
                 case '"':
@@ -1918,7 +1976,17 @@ namespace NPOI.SS.Formula
         {
 
             bool numberFollows = IsDigit(look) || look == '.';
-            ParseNode factor = PowerFactor();
+            ParseNode factor;
+            EnterNesting();
+            try
+            {
+                // Excel gives negation higher precedence than '^': -2^2 is (-2)^2 = 4
+                factor = PercentFactor();
+            }
+            finally
+            {
+                _nestingDepth--;
+            }
 
             if (numberFollows)
             {
@@ -2117,7 +2185,7 @@ namespace NPOI.SS.Formula
         private int ParseErrorLiteral()
         {
             Match('#');
-            String part1 = ParseUnquotedIdentifier().ToUpper();
+            String part1 = ParseUnquotedIdentifier().ToUpperInvariant();
 
             switch (part1[0])
             {
@@ -2219,17 +2287,17 @@ namespace NPOI.SS.Formula
                 }
                 catch (FormatException)
                 {
-                    return new NumberPtg(numberStr);
+                    return CreateNumberPtg(numberStr);
                 }
                 catch (OverflowException)
                 {
-                    return new NumberPtg(numberStr);
+                    return CreateNumberPtg(numberStr);
                 }
                 if (IntPtg.IsInRange(intVal))
                 {
                     return new IntPtg(intVal);
                 }
-                return new NumberPtg(numberStr);
+                return CreateNumberPtg(numberStr);
             }
 
             if (number1 != null)
@@ -2246,7 +2314,18 @@ namespace NPOI.SS.Formula
                 number.Append(exponent);
             }
 
-            return new NumberPtg(number.ToString());
+            return CreateNumberPtg(number.ToString());
+        }
+
+        private static NumberPtg CreateNumberPtg(String numberStr)
+        {
+            // .NET Framework fails to parse a number beyond the double range, .NET returns infinity
+            if (!Double.TryParse(numberStr, NumberStyles.Float, CultureInfo.InvariantCulture, out double value)
+                || Double.IsInfinity(value))
+            {
+                throw new FormulaParseException("Number literal is too large: " + numberStr);
+            }
+            return new NumberPtg(value);
         }
 
 

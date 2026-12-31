@@ -27,8 +27,6 @@ namespace TestCases.SS.Formula.Functions
     public class TestEOMonth
     {
 
-        private static double BAD_DATE = -1.0;
-
         private static double DATE_1900_01_01 = 1.0;
         private static double DATE_1900_01_31 = 31.0;
         private static double DATE_1900_02_28 = 59.0;
@@ -55,12 +53,63 @@ namespace TestCases.SS.Formula.Functions
         [Test]
         public void TestEOMonthBadDateValues()
         {
-            CheckValue(0.0, -2, BAD_DATE);
-            CheckValue(0.0, -3, BAD_DATE);
-            CheckValue(DATE_1900_01_31, -1, BAD_DATE);
+            // Excel returns #NUM! for a month before January 1900
+            CheckError(new NumberEval(0.0), new NumberEval(-2), FormulaError.NUM);
+            CheckError(new NumberEval(0.0), new NumberEval(-3), FormulaError.NUM);
+            CheckError(new NumberEval(DATE_1900_01_31), new NumberEval(-1), FormulaError.NUM);
+            CheckError(new NumberEval(0.5), new NumberEval(-1.5), FormulaError.NUM);
         }
 
-        private void CheckValue(double startDate, int monthInc, double expectedResult)
+        [Test]
+        public void TestEOMonthOutOfRange()
+        {
+            // the start date must be in 0..2958465 (9999-12-31), checked before the months
+            CheckError(new NumberEval(-1), new NumberEval(0), FormulaError.NUM);
+            CheckError(new NumberEval(-0.5), new NumberEval(0), FormulaError.NUM);
+            CheckError(new NumberEval(2958466), new NumberEval(-1), FormulaError.NUM);
+            CheckError(new NumberEval(-1), new StringEval("abc"), FormulaError.NUM);
+            CheckError(new NumberEval(2958466), BoolEval.TRUE, FormulaError.NUM);
+
+            // the result must not be after December 9999
+            CheckError(new NumberEval(2958465), new NumberEval(1), FormulaError.NUM);
+            CheckError(new NumberEval(45000), new NumberEval(119987), FormulaError.NUM);
+            CheckError(new NumberEval(45000), new NumberEval(1200000), FormulaError.NUM);
+            CheckError(new NumberEval(45000), new NumberEval(-120000), FormulaError.NUM);
+
+            CheckValue(2958465.5, 0, 2958465);
+            CheckValue(2958465, -1199, 2921972);
+            CheckValue(45000.75, -1199, 8521);
+        }
+
+        [Test]
+        public void TestEOMonthBooleans()
+        {
+            CheckError(BoolEval.TRUE, new NumberEval(0), FormulaError.VALUE);
+            CheckError(BoolEval.FALSE, new NumberEval(1), FormulaError.VALUE);
+            CheckError(new NumberEval(45000), BoolEval.TRUE, FormulaError.VALUE);
+            CheckError(new NumberEval(45000), new RefEvalImplementation(BoolEval.FALSE), FormulaError.VALUE);
+            CheckError(new RefEvalImplementation(BoolEval.TRUE), new NumberEval(0), FormulaError.VALUE);
+        }
+
+        [Test]
+        public void TestEOMonthFebruary1900()
+        {
+            // serial 60 is Excel's February 29, 1900; the end of February 1900 is still 59
+            CheckValue(60, 0, 59);
+            CheckValue(60, 2, 121);
+            CheckValue(59.9, 1, 91);
+            CheckValue(61, 1, 121);
+            CheckValue(31, 1, DATE_1900_02_28);
+        }
+
+        private void CheckError(ValueEval startDate, ValueEval months, FormulaError expected)
+        {
+            ValueEval result = eOMonth.Evaluate(new ValueEval[] { startDate, months }, ec);
+            ClassicAssert.IsTrue(result is ErrorEval, "Expected " + expected.String + " but got " + result);
+            ClassicAssert.AreEqual(expected.Code, ((ErrorEval)result).ErrorCode);
+        }
+
+        private void CheckValue(double startDate, double monthInc, double expectedResult)
         {
             ValueEval[] ve = new ValueEval[] { new NumberEval(startDate), new NumberEval(monthInc) };
             NumberEval result = (NumberEval)eOMonth.Evaluate(ve, ec);

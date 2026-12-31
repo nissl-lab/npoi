@@ -265,6 +265,8 @@ namespace NPOI.XSLF.UserModel
                     XSLFShapeHelper.Child(element, "latin", A);
                     break;
                 case "latin":
+                    if (!XSLFTextStyles.IsSupportedFont(element.GetAttribute("typeface")))
+                        return false;
                     attributes = new[] { "typeface" };
                     children = Array.Empty<string>();
                     break;

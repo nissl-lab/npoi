@@ -98,6 +98,9 @@ namespace TestCases.SS.Formula.Functions
             ConfirmValueError(",300");
             ConfirmValueError("0.233,4");
             ConfirmValueError("1e2.5");
+            ConfirmValueError("1E400");
+            ConfirmValueError("-1E400");
+            ConfirmValueError("$1E400");
         }
     }
 

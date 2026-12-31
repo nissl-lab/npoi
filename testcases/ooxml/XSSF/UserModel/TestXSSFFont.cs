@@ -16,6 +16,7 @@
 ==================================================================== */
 
 using NPOI;
+using NPOI.HSSF.UserModel;
 using NPOI.OOXML.XSSF.UserModel;
 using NPOI.OpenXmlFormats.Spreadsheet;
 using NPOI.SS.UserModel;
@@ -25,7 +26,11 @@ using NPOI.XSSF;
 using NPOI.XSSF.UserModel;
 using NUnit.Framework;
 using NUnit.Framework.Legacy;
+using SkiaSharp;
+using System.IO;
+using System.Linq;
 using System.Text;
+using System.Xml.Linq;
 using TestCases.SS.UserModel;
 
 namespace TestCases.XSSF.UserModel
@@ -42,7 +47,7 @@ namespace TestCases.XSSF.UserModel
         [Test]
         public void TestDefaultFont()
         {
-            BaseTestDefaultFont("Calibri", 220, IndexedColors.Black.Index);
+            BaseTestDefaultFont(null, 220, IndexedColors.Black.Index);
         }
         [Test]
         public void TestConstructor()
@@ -126,6 +131,51 @@ namespace TestCases.XSSF.UserModel
             xssfFont.FontName = "Courier";
             ClassicAssert.AreEqual("Courier", ctFont.name.val);
         }
+        [Test]
+        public void TestFontNamesInSavedWorkbook()
+        {
+            using var workbook = new XSSFWorkbook();
+            workbook.CreateSheet();
+
+            var unnamed = workbook.CreateFont();
+            var cleared = workbook.CreateFont();
+            cleared.FontName = "Calibri";
+            cleared.FontName = null;
+            var named = workbook.CreateFont();
+            named.FontName = "Courier";
+
+            using var output = new MemoryStream();
+            workbook.Write(output, true);
+            output.Position = 0;
+
+            using var reloaded = new XSSFWorkbook(output);
+            using var styles = reloaded.GetStylesSource().GetPackagePart().GetInputStream();
+            var root = XDocument.Load(styles).Root;
+            var ns = root.Name.Namespace;
+            var fonts = root.Element(ns + "fonts").Elements(ns + "font").ToArray();
+
+            ClassicAssert.IsNull(fonts[0].Element(ns + "name"));
+            ClassicAssert.IsNull(fonts[unnamed.Index].Element(ns + "name"));
+            ClassicAssert.IsNull(fonts[cleared.Index].Element(ns + "name"));
+            ClassicAssert.AreEqual("Courier", (string)fonts[named.Index].Element(ns + "name").Attribute("val"));
+        }
+
+        [Test]
+        public void TestCloneUnnamedFontToHSSF()
+        {
+            using var xlsx = new XSSFWorkbook();
+            using var xls = new HSSFWorkbook();
+            var font = xls.CreateFont();
+            font.CloneStyleFrom(xlsx.CreateFont());
+
+            using var output = new MemoryStream();
+            xls.Write(output, true);
+            output.Position = 0;
+
+            using var reloaded = new HSSFWorkbook(output);
+            ClassicAssert.AreEqual(HSSFFont.FONT_ARIAL, reloaded.GetFontAt(font.Index).FontName);
+        }
+
         [Test]
         public void TestItalic()
         {
@@ -247,6 +297,57 @@ namespace TestCases.XSSF.UserModel
 
             CollectionAssert.AreEqual(bytes, xssfFont.GetXSSFColor().RGB);
             ClassicAssert.AreEqual(0, xssfFont.Color);
+        }
+        [Test]
+        public void TestBug62272()
+        {
+            XSSFWorkbook wb = new XSSFWorkbook();
+            XSSFFont font = wb.CreateFont() as XSSFFont;
+            font.SetColor(new XSSFColor(new byte[] { 0x00, 0x11, 0x22, 0x33 }, null));
+            CollectionAssert.AreEqual(new byte[] { 0x00, 0x11, 0x22, 0x33 }, font.GetXSSFColor().ARGB);
+
+            wb.Close();
+        }
+        [Test]
+        public void TestBug62272a()
+        {
+            XSSFWorkbook wb1 = new XSSFWorkbook();
+            XSSFSheet sheet = wb1.CreateSheet("test") as XSSFSheet;
+            ICell cell = sheet.CreateRow(0).CreateCell(0);
+            cell.SetCellValue("x");
+            XSSFFont font = wb1.CreateFont() as XSSFFont;
+            font.SetColor(new XSSFColor(new byte[] { 0x7f, 0x33, 0xCC, 0x66 }, null));
+            XSSFCellStyle style = wb1.CreateCellStyle() as XSSFCellStyle;
+            style.SetFont(font);
+            cell.CellStyle = style;
+
+            XSSFWorkbook wb2 = XSSFTestDataSamples.WriteOutAndReadBack(wb1);
+            wb1.Close();
+            XSSFFont font2 = ((XSSFCellStyle)wb2.GetSheetAt(0).GetRow(0).GetCell(0).CellStyle).GetFont();
+            CollectionAssert.AreEqual(new byte[] { 0x7f, 0x33, 0xCC, 0x66 }, font2.GetXSSFColor().ARGB);
+
+            wb2.Close();
+        }
+        [Test]
+        public void TestSetColorOverridesThemeColor()
+        {
+            XSSFWorkbook wb = XSSFTestDataSamples.OpenSampleWorkbook("Themes.xlsx");
+            XSSFFont font = wb.CreateFont() as XSSFFont;
+            font.SetThemeColor(4);
+            font.SetColor(new XSSFColor(new byte[] { 0x7f, 0x33, 0xCC, 0x66 }, null));
+            CollectionAssert.AreEqual(new byte[] { 0x7f, 0x33, 0xCC, 0x66 }, font.GetXSSFColor().ARGB);
+
+            wb.Close();
+        }
+        [Test]
+        public void TestSetColorFromSKColorKeepsAlpha()
+        {
+            XSSFWorkbook wb = new XSSFWorkbook();
+            XSSFFont font = wb.CreateFont() as XSSFFont;
+            font.SetColor(new XSSFColor(new SKColor(0x33, 0xCC, 0x66, 0x7f)));
+            CollectionAssert.AreEqual(new byte[] { 0x7f, 0x33, 0xCC, 0x66 }, font.GetXSSFColor().ARGB);
+
+            wb.Close();
         }
         [Test]
         public void TestThemeColor()

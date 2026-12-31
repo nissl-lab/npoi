@@ -760,6 +760,33 @@ namespace TestCases.SS.UserModel
             wb.Close();
         }
 
+        [TestCase("B2:C2 B3:C3", 1, 1, 1, "B3:C3")]
+        [TestCase("B2:C2 B3:C3", 2, 2, -1, "B2:C2")]
+        [TestCase("B2:C2 B5:C5", 1, 1, 3, "B5:C5")]
+        [TestCase("B2:C3 B7:C8", 1, 2, 5, "B7:C8")]
+        [TestCase("B1:C1 B2:B3 B4:C4", 2, 5, -1, "B1:C1 B3:C3")]
+        [TestCase("A3:A4", 0, 1, 4, "A3:A4")]
+        [TestCase("A3:A4", 5, 6, -5, "A3:A4")]
+        public void ShiftRowsRemovesOnlyOverwrittenMergedRegions(string regions, int startRow, int endRow, int n, string expected)
+        {
+            using IWorkbook wb = _testDataProvider.CreateWorkbook();
+            ISheet sheet = wb.CreateSheet("test");
+            PopulateSheetCells(sheet, 6);
+            foreach(string region in regions.Split(' '))
+            {
+                sheet.AddMergedRegion(CellRangeAddress.ValueOf(region));
+            }
+
+            sheet.ShiftRows(startRow, endRow, n);
+
+            List<string> actual = new List<string>();
+            foreach(CellRangeAddress region in sheet.MergedRegions)
+            {
+                actual.Add(region.FormatAsString());
+            }
+            ClassicAssert.AreEqual(expected, string.Join(" ", actual));
+        }
+
         [Test]
         public void Bug60384ShiftMergedRegion()
         {

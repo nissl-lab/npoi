@@ -23,7 +23,7 @@ namespace NPOI.SS.Formula.Eval
      * @author Amol S. Deshmukh &lt; amolweb at ya hoo dot com &gt;
      *  
      */
-    public class UnaryMinusEval : Fixed1ArgFunction
+    public class UnaryMinusEval : Fixed1ArgFunction, IArrayFunction
     {
 
         public static Function instance = new UnaryMinusEval();
@@ -50,6 +50,17 @@ namespace NPOI.SS.Formula.Eval
                 return NumberEval.ZERO;
             }
             return new NumberEval(-d);
+        }
+
+        public ValueEval EvaluateArray(ValueEval[] args, int srcRowIndex, int srcColumnIndex)
+        {
+            if(args.Length != 1)
+            {
+                return ErrorEval.VALUE_INVALID;
+            }
+
+            return ArrayFunction._evaluateOneArrayArg(args[0], srcRowIndex, srcColumnIndex,
+                valA => Evaluate(srcRowIndex, srcColumnIndex, valA));
         }
     }
 }

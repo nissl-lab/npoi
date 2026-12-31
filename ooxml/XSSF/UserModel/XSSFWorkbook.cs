@@ -236,6 +236,18 @@ namespace NPOI.XSSF.UserModel
         {
         }
 
+        /// <summary>
+        /// Constructs a XSSFWorkbook object by reading the whole stream into memory, and
+        /// optionally leaves the stream open. The other constructors that take a stream close it.
+        /// </summary>
+        /// <param name="fileStream">The stream to read the workbook from.</param>
+        /// <param name="readOnly">true to open the workbook read-only.</param>
+        /// <param name="leaveOpen">true to leave the stream open after it is read; false to close it.</param>
+        public XSSFWorkbook(Stream fileStream, bool readOnly, bool leaveOpen)
+            : this(PackageHelper.Open(fileStream, readOnly, leaveOpen))
+        {
+        }
+
         /**
          * Constructs a XSSFWorkbook object from a given file.
          * 
@@ -617,28 +629,28 @@ namespace NPOI.XSSF.UserModel
 
             try
             {
-                foreach (PackageRelationship pr in srcSheet.GetPackagePart().Relationships)
+                using (MemoryStream ms = RecyclableMemory.GetStream())
                 {
-                    if (pr.TargetMode == TargetMode.External)
+                    srcSheet.Write(ms, true);
+
+                    // copy the external relations after the write, which creates the ones
+                    // that hyperlinks added since the sheet was read need
+                    foreach (PackageRelationship pr in srcSheet.GetPackagePart().Relationships)
                     {
-                        clonedSheet.GetPackagePart().AddExternalRelationship
-                            (pr.TargetUri.OriginalString, pr.RelationshipType, pr.Id);
+                        if (pr.TargetMode == TargetMode.External)
+                        {
+                            clonedSheet.GetPackagePart().AddExternalRelationship
+                                (pr.TargetUri.OriginalString, pr.RelationshipType, pr.Id);
+                        }
                     }
+
+                    ms.Position = 0;
+                    clonedSheet.Read(ms);
                 }
             }
             catch (InvalidFormatException e)
             {
                 throw new POIXMLException("Failed to clone sheet", e);
-            }
-
-            try
-            {
-                using (MemoryStream ms = RecyclableMemory.GetStream())
-                {
-                    srcSheet.Write(ms, true);
-                    ms.Position = 0;
-                    clonedSheet.Read(ms);
-                }
             }
             catch (IOException e)
             {
@@ -2342,9 +2354,14 @@ namespace NPOI.XSSF.UserModel
             CT_Workbook ctWorkbook = GetCTWorkbook();
 
             CT_CalcPr calcPr = ctWorkbook.IsSetCalcPr() ? ctWorkbook.calcPr : ctWorkbook.AddNewCalcPr();
-            // when Set to 0, will tell Excel that it needs to recalculate all formulas
+            // when Set to true, will tell Excel that it needs to recalculate all formulas
             // in the workbook the next time the file is opened.
-            calcPr.calcId = 0;
+            calcPr.fullCalcOnLoad = value;
+            if (value)
+            {
+                // a calcId older than Excel's engine also triggers a full recalculation
+                calcPr.calcId = 0;
+            }
             if (value && calcPr.calcMode == ST_CalcMode.manual)
             {
                 calcPr.calcMode = (ST_CalcMode.auto);
@@ -2360,7 +2377,7 @@ namespace NPOI.XSSF.UserModel
         {
             CT_Workbook ctWorkbook = GetCTWorkbook();
             CT_CalcPr calcPr = ctWorkbook.calcPr;
-            return calcPr != null && calcPr.calcId != 0;
+            return calcPr != null && calcPr.fullCalcOnLoad;
         }
 
         /// <summary>

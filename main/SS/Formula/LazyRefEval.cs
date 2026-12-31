@@ -51,6 +51,11 @@ namespace NPOI.SS.Formula
             return _evaluator.GetEvalForCell(sheetIndex, Row, Column);
         }
 
+        public ValueEval GetInnerValueEvalForFirstSheet()
+        {
+            return _evaluator.GetEvalForCell(_evaluator.FirstSheetIndex, Row, Column);
+        }
+
         public override AreaEval Offset(int relFirstRowIx, int relLastRowIx, int relFirstColIx, int relLastColIx)
         {
 

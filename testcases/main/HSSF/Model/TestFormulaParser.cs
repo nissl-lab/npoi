@@ -29,9 +29,11 @@ namespace TestCases.HSSF.Model
 
     using TestCases.HSSF.UserModel;
     using TestCases.SS.Formula;
+    using TestCases.SS.Util;
     using NPOI.SS.Formula.Constant;
     using System.IO;
     using System.Globalization;
+    using System.Text;
 
     /**
      * Test the low level formula Parser functionality. High level Tests are to
@@ -59,6 +61,61 @@ namespace TestCases.HSSF.Model
             Ptg[] result = HSSFFormulaParser.Parse(formula, null);
             ClassicAssert.IsNotNull(result, "Ptg array should not be null");
             return result;
+        }
+        [Test]
+        public void TestLowerCaseFunctionNamesWithTurkishCulture()
+        {
+            // In tr-TR, "i".ToUpper() is the dotted "İ", so "min" must not become "MİN"
+            CultureInfo originalCulture = System.Threading.Thread.CurrentThread.CurrentCulture;
+            try
+            {
+                System.Threading.Thread.CurrentThread.CurrentCulture = CultureInfo.CreateSpecificCulture("tr-TR");
+
+                Ptg[] ptgs = ParseFormula("min(A1:A3)");
+                ClassicAssert.AreEqual("MIN", ((AbstractFunctionPtg)ptgs[ptgs.Length - 1]).Name);
+
+                ptgs = ParseFormula("index(A1:B2,1,1)");
+                ClassicAssert.AreEqual("INDEX", ((AbstractFunctionPtg)ptgs[ptgs.Length - 1]).Name);
+            }
+            finally
+            {
+                System.Threading.Thread.CurrentThread.CurrentCulture = originalCulture;
+            }
+        }
+        [Test]
+        public void TestLowerCaseAnalysisToolPakNamesWithTurkishCulture()
+        {
+            // AnalysisToolPak has its own lookup: "iferror" must not become "İFERROR" in tr-TR
+            CultureInfo originalCulture = System.Threading.Thread.CurrentThread.CurrentCulture;
+            try
+            {
+                System.Threading.Thread.CurrentThread.CurrentCulture = CultureInfo.CreateSpecificCulture("tr-TR");
+
+                NPOI.SS.Formula.Functions.FreeRefFunction function = NPOI.SS.Formula.Atp.AnalysisToolPak.instance.FindFunction("iferror");
+                ClassicAssert.IsNotNull(function);
+                ClassicAssert.AreSame(NPOI.SS.Formula.Atp.AnalysisToolPak.instance.FindFunction("IFERROR"), function);
+            }
+            finally
+            {
+                System.Threading.Thread.CurrentThread.CurrentCulture = originalCulture;
+            }
+        }
+        [Test]
+        public void TestLowerCaseDivisionErrorLiteralWithTurkishCulture()
+        {
+            // In tr-TR, "div".ToUpper() is "DİV", so "#div/0!" must be read with the invariant culture
+            CultureInfo originalCulture = System.Threading.Thread.CurrentThread.CurrentCulture;
+            try
+            {
+                System.Threading.Thread.CurrentThread.CurrentCulture = CultureInfo.CreateSpecificCulture("tr-TR");
+
+                Ptg[] ptgs = ParseFormula("#div/0!");
+                ClassicAssert.AreEqual("#DIV/0!", ((ErrPtg)ptgs[0]).ToFormulaString());
+            }
+            finally
+            {
+                System.Threading.Thread.CurrentThread.CurrentCulture = originalCulture;
+            }
         }
         [Test]
         public void TestSimpleFormula()
@@ -700,6 +757,42 @@ namespace TestCases.HSSF.Model
             //  2^200% -> 2 not 1.6E58
             expClss = new Type[] { typeof(IntPtg), typeof(IntPtg), typeof(PercentPtg), typeof(PowerPtg), };
             ConfirmTokenClasses("2^200%", expClss);
+
+            // negation binds tighter than '^': -2^2 is (-2)^2 = 4, not -(2^2)
+            Ptg[] ptgs = ConfirmTokenClasses("-2^2", typeof(NumberPtg), typeof(IntPtg), typeof(PowerPtg));
+            ClassicAssert.AreEqual(-2, ((NumberPtg)ptgs[0]).Value, 0.0);
+            ConfirmTokenClasses("-A1^2", typeof(RefPtg), typeof(UnaryMinusPtg), typeof(IntPtg), typeof(PowerPtg));
+            ConfirmTokenClasses("-(2^2)", typeof(IntPtg), typeof(IntPtg), typeof(PowerPtg), typeof(ParenthesisPtg), typeof(UnaryMinusPtg));
+            ConfirmTokenClasses("-2^2^3", typeof(NumberPtg), typeof(IntPtg), typeof(PowerPtg), typeof(IntPtg), typeof(PowerPtg));
+
+            // '%' binds tighter than '^' (and the sign is applied outside the percent, as before)
+            ConfirmTokenClasses("-2%^2", typeof(IntPtg), typeof(PercentPtg), typeof(UnaryMinusPtg), typeof(IntPtg), typeof(PowerPtg));
+
+            // a sign in the exponent is part of the exponent
+            ptgs = ConfirmTokenClasses("2^-2", typeof(IntPtg), typeof(NumberPtg), typeof(PowerPtg));
+            ClassicAssert.AreEqual(-2, ((NumberPtg)ptgs[1]).Value, 0.0);
+        }
+
+        [Test]
+        public void TestNegationBindsTighterThanPower()
+        {
+            HSSFWorkbook wb = new HSSFWorkbook();
+            ICell cell = wb.CreateSheet().CreateRow(0).CreateCell(0);
+            cell.Row.CreateCell(1).SetCellValue(2);
+            HSSFFormulaEvaluator fe = new HSSFFormulaEvaluator(wb);
+
+            Utils.AssertDouble(fe, cell, "-2^2", 4);
+            Utils.AssertDouble(fe, cell, "-B1^2", 4);
+            Utils.AssertDouble(fe, cell, "-SUM(2)^2", 4);
+            Utils.AssertDouble(fe, cell, "10+-B1^2", 14);
+            Utils.AssertDouble(fe, cell, "-2^2^3", 64);
+            Utils.AssertDouble(fe, cell, "2^-2^2", 0.0625);
+            Utils.AssertDouble(fe, cell, "-2%^2", 0.0004, 1e-15);
+
+            // binary minus is below '^', and parentheses are respected
+            Utils.AssertDouble(fe, cell, "0-2^2", -4);
+            Utils.AssertDouble(fe, cell, "-(2^2)", -4);
+            Utils.AssertDouble(fe, cell, "2^-2", 0.25);
         }
 
         /* package */
@@ -1804,5 +1897,93 @@ namespace TestCases.HSSF.Model
             wb.Close();
         }
 
+        private static string Nest(string open, int depth, string inner, string close)
+        {
+            StringBuilder sb = new StringBuilder();
+            sb.Insert(0, open, depth);
+            sb.Append(inner);
+            sb.Insert(sb.Length, close, depth);
+            return sb.ToString();
+        }
+
+        [Test]
+        public void TestDeeplyNestedFormulaIsRejected()
+        {
+            int depth = 20000;
+            string[] formulas = {
+                Nest("(", depth, "1", ")"),
+                Nest("ABS(", depth, "1", ")"),
+                Nest("-", depth, "1", ""),
+                Nest("+", depth, "1", ""),
+                Nest("SUM(1,(", depth, "1", "))"),
+                Nest("-(ABS(", depth, "1", "))"),
+            };
+            foreach (string formula in formulas)
+            {
+                FormulaParseException e = Assert.Throws<FormulaParseException>(() => ParseFormula(formula));
+                Assert.That(e.Message, Does.Contain("more than " + FormulaParser.DefaultMaxNestingDepth + " levels"));
+            }
+            // the space could be an intersection operator, so the parser goes back to it after the error
+            Assert.Throws<FormulaParseException>(() => ParseFormula("A1 " + Nest("(", depth, "1", ")")));
+            Assert.Throws<FormulaParseException>(() => ParseFormula(Nest("(A1 ", depth, "1", ")")));
+        }
+
+        [Test]
+        public void TestNestingDepthLimit()
+        {
+            int max = FormulaParser.DefaultMaxNestingDepth;
+            Assert.That(max, Is.EqualTo(128));
+            Assert.That(FormulaParser.MaxNestingDepth, Is.EqualTo(max));
+
+            Assert.That(ParseFormula(Nest("(", max, "1", ")")), Has.Length.EqualTo(max + 1));
+            Assert.That(ParseFormula(Nest("ABS(", max, "1", ")")), Has.Length.EqualTo(max + 1));
+            Assert.That(ParseFormula(Nest("-", max, "A1", "")), Has.Length.EqualTo(max + 1));
+            Assert.That(ParseFormula(Nest("-(", max / 2, "A1", ")")), Has.Length.EqualTo(max + 1));
+
+            Assert.Throws<FormulaParseException>(() => ParseFormula(Nest("(", max + 1, "1", ")")));
+            Assert.Throws<FormulaParseException>(() => ParseFormula(Nest("ABS(", max + 1, "1", ")")));
+            Assert.Throws<FormulaParseException>(() => ParseFormula(Nest("-", max + 1, "A1", "")));
+            Assert.Throws<FormulaParseException>(() => ParseFormula(Nest("ABS(", max, "-1", ")")));
+            Assert.Throws<FormulaParseException>(() => ParseFormula(Nest("-(", max / 2, "ABS(A1)", ")")));
+        }
+
+        [Test]
+        public void TestSiblingExpressionsGetTheFullNestingDepth()
+        {
+            int max = FormulaParser.DefaultMaxNestingDepth;
+            string full = Nest("(", max, "1", ")");
+            Assert.That(ParseFormula(full + "+" + full), Has.Length.EqualTo(2 * max + 3));
+
+            string arg = Nest("(", max - 1, "1", ")");
+            Assert.That(ParseFormula("SUM(" + arg + "," + arg + "," + arg + ")"), Has.Length.EqualTo(3 * max + 1));
+            Assert.Throws<FormulaParseException>(() => ParseFormula("SUM(" + arg + "," + full + ")"));
+        }
+
+        [Test]
+        [NonParallelizable]
+        public void TestCustomMaxNestingDepth()
+        {
+            int original = FormulaParser.MaxNestingDepth;
+            Assert.Throws<ArgumentOutOfRangeException>(() => FormulaParser.MaxNestingDepth = -1);
+            Assert.That(FormulaParser.MaxNestingDepth, Is.EqualTo(original));
+            try
+            {
+                FormulaParser.MaxNestingDepth = 2;
+                Assert.That(ParseFormula("ABS((1))"), Has.Length.EqualTo(3));
+                Assert.That(ParseFormula("SUM((1),(2),-A1)"), Has.Length.EqualTo(7));
+                Assert.Throws<FormulaParseException>(() => ParseFormula("ABS(((1)))"));
+
+                FormulaParser.MaxNestingDepth = 0;
+                Assert.That(ParseFormula("1+2"), Has.Length.EqualTo(3));
+                Assert.Throws<FormulaParseException>(() => ParseFormula("(1)"));
+
+                FormulaParser.MaxNestingDepth = original + 1;
+                Assert.That(ParseFormula(Nest("(", original + 1, "1", ")")), Has.Length.EqualTo(original + 2));
+            }
+            finally
+            {
+                FormulaParser.MaxNestingDepth = original;
+            }
+        }
     }
 }

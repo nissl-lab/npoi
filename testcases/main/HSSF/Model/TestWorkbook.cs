@@ -150,13 +150,36 @@ namespace TestCases.HSSF.Model
 
             record.EngineId = (/*setter*/100);
             ClassicAssert.AreEqual(100, record.EngineId);
-            ClassicAssert.IsTrue(wb.ForceFormulaRecalculation);
+            ClassicAssert.IsFalse(wb.ForceFormulaRecalculation);
+
+            wb.ForceFormulaRecalculation = false; // keeps the EngineId
+            ClassicAssert.AreEqual(100, iwb.RecalcId.EngineId);
 
             wb.ForceFormulaRecalculation = (/*setter*/true); // resets the EngineId flag to zero
             ClassicAssert.AreEqual(0, record.EngineId);
+            ClassicAssert.IsTrue(wb.ForceFormulaRecalculation);
+
+            wb.ForceFormulaRecalculation = false;
+            ClassicAssert.IsNull(iwb.FindFirstRecordBySid(RecalcIdRecord.sid));
             ClassicAssert.IsFalse(wb.ForceFormulaRecalculation);
 
             wb.Close();
+        }
+
+        [Test]
+        public void TestForceFormulaRecalculationIsSaved()
+        {
+            using HSSFWorkbook wb1 = new HSSFWorkbook();
+            wb1.CreateSheet("Sheet1").CreateRow(0).CreateCell(0).SetCellFormula("1+1");
+            wb1.ForceFormulaRecalculation = true;
+
+            using HSSFWorkbook wb2 = HSSFTestDataSamples.WriteOutAndReadBack(wb1);
+            ClassicAssert.IsTrue(wb2.ForceFormulaRecalculation);
+            wb2.ForceFormulaRecalculation = false;
+
+            using HSSFWorkbook wb3 = HSSFTestDataSamples.WriteOutAndReadBack(wb2);
+            ClassicAssert.IsFalse(wb3.ForceFormulaRecalculation);
+            ClassicAssert.AreEqual("1+1", wb3.GetSheetAt(0).GetRow(0).GetCell(0).CellFormula);
         }
     }
 

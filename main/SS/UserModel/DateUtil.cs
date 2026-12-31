@@ -61,6 +61,8 @@ namespace NPOI.SS.UserModel
         // for format which start with "[DBNum1]" or "[DBNum2]" or "[DBNum3]" could be a Chinese date
         private static Regex date_ptrn5 = new Regex("^\\[DBNum(1|2|3)\\]", RegexOptions.Compiled);
 
+        private static readonly Regex WHITESPACE_PATTERN = new Regex(@"\s+", RegexOptions.Compiled);
+
         /// <summary>
         /// Given a Calendar, return the number of days since 1899/12/31.
         /// </summary>
@@ -918,6 +920,12 @@ namespace NPOI.SS.UserModel
 
 
         /// <summary>
+        /// The serial number of the last date Excel supports, 9999-12-31, in the 1900 date system.
+        /// Excel's date functions report a date serial beyond it, or below 0, as #NUM!.
+        /// </summary>
+        public const int MAX_EXCEL_DATE_SERIAL = 2958465;
+
+        /// <summary>
         /// Given a double, Checks if it Is a valid Excel date.
         /// </summary>
         /// <param name="value">the double value.</param>
@@ -932,5 +940,32 @@ namespace NPOI.SS.UserModel
             return value > -Double.Epsilon && value <= maxDate;
         }
 
+        public static double? ParseDateTime(string str)
+        {
+            if(string.IsNullOrWhiteSpace(str))
+                return null;
+
+            string normalized = WHITESPACE_PATTERN.Replace(str.Trim(), " ");
+            if(!DateTime.TryParse(normalized, CultureInfo.CurrentCulture, DateTimeStyles.NoCurrentDateDefault, out DateTime dt))
+                return null;
+
+            bool hasDate = dt.Date != DateTime.MinValue.Date;
+            bool hasTime = dt.TimeOfDay != TimeSpan.Zero;
+
+            if(!hasDate && !hasTime && dt != DateTime.MinValue)
+                return null;
+
+            double tm = 0;
+            if(hasDate)
+            {
+                tm = GetExcelDate(dt.Date);
+            }
+            if(hasTime)
+            {
+                tm += 1.0 * dt.TimeOfDay.TotalSeconds / SECONDS_PER_DAY;
+            }
+
+            return tm;
+        }
     }
 }

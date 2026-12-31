@@ -109,9 +109,8 @@ namespace NPOI.HSSF.UserModel
                 IEvaluationCell evalCell = evalSheet.GetCell(ec.RowIndex, ec.ColumnIndex);
 
                 if(evalCell != null && (evalCell.IsPartOfArrayFormulaGroup || ec.IsArraymode) 
-                    && result is ArrayFunction)
-
-                return ((IArrayFunction) result).EvaluateArray(args, ec.RowIndex, ec.ColumnIndex);
+                    && result is IArrayFunction func)
+                    return func.EvaluateArray(args, ec.RowIndex, ec.ColumnIndex);
 
                 return result.Evaluate(args, ec.RowIndex, ec.ColumnIndex);
             }
