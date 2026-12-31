@@ -402,6 +402,64 @@ namespace TestCases.SS.Formula.Functions
             Util.Utils.AssertDouble(fe, cell, "SUMIFS(A1:A3,A1:A3,\"<>a\")", 1);
         }
 
+        /// <summary>
+        /// A criteria that is a blank cell is treated as 0: the example with the empty cell A8 of
+        /// Microsoft's MAXIFS article. The expected values are from Excel, see POI GitHub PR 1774
+        /// </summary>
+        [Test]
+        public void TestBlankCriteriaIsZero()
+        {
+            HSSFWorkbook wb = new HSSFWorkbook();
+            ISheet sheet = wb.CreateSheet();
+            Util.Utils.AddRow(sheet, 0, "Weight", "Grade", "Class", "Level");
+            Util.Utils.AddRow(sheet, 1, 10, "b", "Business", 8);
+            Util.Utils.AddRow(sheet, 2, 1, "a", "Technical", 8);
+            Util.Utils.AddRow(sheet, 3, 100, "a", "Business", 8);
+            Util.Utils.AddRow(sheet, 4, 11, "b", "Technical", 0);
+            Util.Utils.AddRow(sheet, 5, 1, "a", "Technical", 8);
+            Util.Utils.AddRow(sheet, 6, 12, "b", "Business", 0);
+            HSSFFormulaEvaluator fe = new HSSFFormulaEvaluator(wb);
+            ICell cell = sheet.GetRow(0).CreateCell(5);
+            Util.Utils.AssertDouble(fe, cell, "MAXIFS(A2:A7,B2:B7,\"b\",D2:D7,A8)", 12);
+            Util.Utils.AssertDouble(fe, cell, "MINIFS(A2:A7,B2:B7,\"b\",D2:D7,A8)", 11);
+            Util.Utils.AssertDouble(fe, cell, "SUMIFS(A2:A7,B2:B7,\"b\",D2:D7,A8)", 23);
+            Util.Utils.AssertDouble(fe, cell, "COUNTIFS(B2:B7,\"b\",D2:D7,A8)", 2);
+            Util.Utils.AssertDouble(fe, cell, "AVERAGEIFS(A2:A7,B2:B7,\"b\",D2:D7,A8)", 11.5);
+            Util.Utils.AssertDouble(fe, cell, "COUNTIF(D2:D7,A8)", 2);
+            Util.Utils.AssertDouble(fe, cell, "SUMIF(D2:D7,A8,A2:A7)", 23);
+            Util.Utils.AssertDouble(fe, cell, "AVERAGEIF(D2:D7,A8,A2:A7)", 11.5);
+            // a blank cell in the range is not a 0
+            Util.Utils.AssertDouble(fe, cell, "COUNTIF(D2:D9,A8)", 2);
+            Util.Utils.AssertDouble(fe, cell, "COUNTIFS(D2:D9,A8)", 2);
+            Util.Utils.AssertDouble(fe, cell, "COUNTIF(A8:A9,A8)", 0);
+            Util.Utils.AssertDouble(fe, cell, "COUNTIFS(A8:A9,A8)", 0);
+        }
+
+        /// <summary>
+        /// A criteria that is left out is treated as 0, as a criteria that is a blank cell is
+        /// </summary>
+        [Test]
+        public void TestOmittedCriteriaIsZero()
+        {
+            HSSFWorkbook wb = new HSSFWorkbook();
+            ISheet sheet = wb.CreateSheet();
+            Util.Utils.AddRow(sheet, 0, 0, 5);
+            Util.Utils.AddRow(sheet, 1, "a", 7);
+            Util.Utils.AddRow(sheet, 2, 3, 11);
+            Util.Utils.AddRow(sheet, 3, 0, 13);
+            Util.Utils.AddRow(sheet, 4);
+            ICell cell = sheet.CreateRow(5).CreateCell(3);
+            HSSFFormulaEvaluator fe = new HSSFFormulaEvaluator(wb);
+            Util.Utils.AssertDouble(fe, cell, "COUNTIF(A1:A5,)", 2);
+            Util.Utils.AssertDouble(fe, cell, "COUNTIFS(A1:A5,)", 2);
+            Util.Utils.AssertDouble(fe, cell, "SUMIF(A1:A5,,B1:B5)", 18);
+            Util.Utils.AssertDouble(fe, cell, "SUMIFS(B1:B5,A1:A5,)", 18);
+            Util.Utils.AssertDouble(fe, cell, "AVERAGEIF(A1:A5,,B1:B5)", 9);
+            Util.Utils.AssertDouble(fe, cell, "AVERAGEIFS(B1:B5,A1:A5,)", 9);
+            Util.Utils.AssertDouble(fe, cell, "MINIFS(B1:B5,A1:A5,)", 5);
+            Util.Utils.AssertDouble(fe, cell, "MAXIFS(B1:B5,A1:A5,)", 13);
+        }
+
         [Test]
         public void TestCountifEmptyStringCriteria()
         {

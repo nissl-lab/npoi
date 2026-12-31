@@ -605,7 +605,7 @@ namespace NPOI.SS.Formula.Functions
         }
         /**
      * Creates a criteria predicate object for the supplied criteria arg
-     * @return <code>null</code> if the arg evaluates to blank.
+     * @return the predicate. A criteria arg that is a blank cell, or that is left out, is treated as 0
      */
         public static IMatchPredicate CreateCriteriaPredicate(ValueEval arg, int srcRowIndex, int srcColumnIndex)
         {
@@ -629,9 +629,9 @@ namespace NPOI.SS.Formula.Functions
             {
                 return new ErrorMatcher(errorEval.ErrorCode, CmpOp.OP_NONE);
             }
-            if(evaluatedCriteriaArg == BlankEval.instance)
+            if(evaluatedCriteriaArg == BlankEval.instance || evaluatedCriteriaArg == MissingArgEval.instance)
             {
-                return null;
+                return new NumberMatcher(0, CmpOp.OP_NONE);
             }
             throw new Exception("Unexpected type for criteria ("
                     + evaluatedCriteriaArg.GetType().Name + ")");
@@ -692,11 +692,6 @@ namespace NPOI.SS.Formula.Functions
         public override ValueEval Evaluate(int srcRowIndex, int srcColumnIndex, ValueEval arg0, ValueEval arg1)
         {
             IMatchPredicate mp = CreateCriteriaPredicate(arg1, srcRowIndex, srcColumnIndex);
-            if(mp == null)
-            {
-                // If the criteria arg is a reference to a blank cell, countif always returns zero.
-                return NumberEval.ZERO;
-            }
             double result = CountMatchingCellsInArea(arg0, mp);
             return new NumberEval(result);
         }
