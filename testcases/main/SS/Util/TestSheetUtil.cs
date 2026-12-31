@@ -107,6 +107,35 @@ namespace TestCases.SS.Util
             wb.Close();
         }
         [Test]
+        public void TestGetCellWidthWithoutFirstCellOfMergedRegion()
+        {
+            IWorkbook wb = new HSSFWorkbook();
+            ISheet sheet = wb.CreateSheet();
+            // the row has a cell in the merged region, but none in the first column of the region
+            ICell cell = sheet.CreateRow(1).CreateCell(2);
+            cell.SetCellValue("a text in a merged cell");
+            sheet.AddMergedRegion(CellRangeAddress.ValueOf("B2:D2"));
+
+            int charWidth = SheetUtil.GetDefaultCharWidth(wb);
+            DataFormatter formatter = new DataFormatter();
+            // there is no cell whose text could be measured for the merged region
+            ClassicAssert.AreEqual(-1.0, SheetUtil.GetCellWidth(cell, charWidth, formatter, true));
+            ClassicAssert.AreEqual(-1.0, SheetUtil.GetCellWidth(cell, charWidth, formatter, false));
+            ClassicAssert.AreEqual(-1.0, SheetUtil.GetColumnWidth(sheet, 2, true));
+            ClassicAssert.AreEqual(-1.0, SheetUtil.GetColumnWidth(sheet, 2, false));
+
+            double width = sheet.GetColumnWidth(2);
+            sheet.AutoSizeColumn(2, true);
+            ClassicAssert.AreEqual(width, sheet.GetColumnWidth(2));
+
+            // with a cell in the first column, that one is measured
+            sheet.GetRow(1).CreateCell(1).SetCellValue("first");
+            ClassicAssert.IsTrue(SheetUtil.GetCellWidth(cell, charWidth, formatter, true) > 0);
+            ClassicAssert.IsTrue(SheetUtil.GetColumnWidth(sheet, 2, true) > 0);
+
+            wb.Close();
+        }
+        [Test]
         public void testGetCellWidthNumber()
         {
             IWorkbook wb = new HSSFWorkbook();
