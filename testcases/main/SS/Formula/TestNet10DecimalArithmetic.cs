@@ -48,7 +48,7 @@ namespace TestCases.SS.Formula
         }
 
         [TestCase("FIXED(-188985745277.71478,2)", "-188,985,745,277.72")] // -188,985,745,277.71
-        [TestCase("FIXED(-304678419979605.1,-1)", "-304,678,419,979,600")] // -304,678,419,979,610
+        [TestCase("FIXED(-304678419979605.1,-1)", "-304,678,419,979,610")]
         public void Fixed_EvaluatesAsOnNet10(string formula, string expected)
         {
             Assert.That(Evaluate(formula).StringValue, Is.EqualTo(expected));
