@@ -45,6 +45,9 @@ namespace NPOI.SS.UserModel
         public const char LL_BRACKET_SYMBOL = '\ue017';
         public const char QUOTE_SYMBOL = '\ue009'; //add for C# DateTime format
 
+        /** Quoted text in a .NET pattern, its letters are not format codes */
+        private static readonly Regex quotedTextPattern = new Regex(@"'(?:\\.|[^'\\])*'", RegexOptions.Compiled);
+
         private static DecimalFormat format1digit = new DecimalFormat("0");
         private static DecimalFormat format2digits = new DecimalFormat("00");
 
@@ -61,6 +64,9 @@ namespace NPOI.SS.UserModel
 
         private double dateToBeFormatted;
 
+        /** Whether the pattern displays seconds but no fractional seconds */
+        private readonly bool roundToSecond;
+
         public ExcelStyleDateFormatter()
             : base()
         {
@@ -69,7 +75,7 @@ namespace NPOI.SS.UserModel
         public ExcelStyleDateFormatter(String pattern)
             : base(ProcessFormatPattern(pattern))
         {
-
+            roundToSecond = HasWholeSeconds(Pattern);
         }
 
 
@@ -77,14 +83,22 @@ namespace NPOI.SS.UserModel
                                    DateTimeFormatInfo formatSymbols)
             : base(ProcessFormatPattern(pattern), formatSymbols)
         {
-            
+            roundToSecond = HasWholeSeconds(Pattern);
         }
 
         public ExcelStyleDateFormatter(String pattern, CultureInfo locale)
             : base(ProcessFormatPattern(pattern), locale)
         {
-
+            roundToSecond = HasWholeSeconds(Pattern);
         }
+
+        private static bool HasWholeSeconds(string pattern)
+        {
+            string codes = quotedTextPattern.Replace(pattern, "");
+            return codes.Contains('s') &&
+                codes.IndexOfAny(new[] { 'f', 'F', L_BRACKET_SYMBOL, LL_BRACKET_SYMBOL }) < 0;
+        }
+
         private static string DateTimeMatchEvaluator(Match match)
         {
             return match.Groups[1].Value;
@@ -94,6 +108,20 @@ namespace NPOI.SS.UserModel
          * with our detection sequences
          */
         private static String ProcessFormatPattern(String f)
+        {
+            StringBuilder sb = new StringBuilder();
+            int start = 0;
+            foreach (Match literal in quotedTextPattern.Matches(f))
+            {
+                sb.Append(ProcessUnquotedText(f.Substring(start, literal.Index - start)));
+                sb.Append(literal.Value);
+                start = literal.Index + literal.Length;
+            }
+            sb.Append(ProcessUnquotedText(f.Substring(start)));
+            return sb.ToString();
+        }
+
+        private static String ProcessUnquotedText(String f)
         {
             String t = f.Replace("MMMMM", MMMMM_START_SYMBOL + "MMM" + MMMMM_TRUNCATE_SYMBOL);
             t = Regex.Replace(t, "\\[H]", (H_BRACKET_SYMBOL).ToString(), RegexOptions.IgnoreCase);
@@ -131,8 +159,7 @@ namespace NPOI.SS.UserModel
         {
             // Excel rounds the value to the nearest second when the format
             // displays seconds but no fractional seconds, e.g. "hh:mm:ss"
-            if (Pattern.Contains('s') &&
-                Pattern.IndexOfAny(new[] { 'f', 'F', L_BRACKET_SYMBOL, LL_BRACKET_SYMBOL }) < 0)
+            if (roundToSecond)
             {
                 date = date.AddMilliseconds(500);
                 date = date.AddMilliseconds(-date.Millisecond);

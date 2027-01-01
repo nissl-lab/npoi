@@ -106,6 +106,12 @@ namespace NPOI.SS.UserModel
         /** Pattern to find "AM/PM" marker */
         private static readonly string amPmPattern = "((A|P)[M/P]*)";
 
+        /** Quoted text, or an escaped character so that \" doesn't start quoted text */
+        private static readonly Regex quotedTextPattern = new Regex("\\\\.|\"([^\"]*)\"", RegexOptions.Compiled);
+
+        /** First candidate to stand for quoted text while a date format is converted, it's neither a letter nor whitespace */
+        private const char LITERAL_PLACEHOLDER = '\ue100';
+
         /** Pattern to find formats with condition ranges e.g. [>=100] */
         private static Regex rangeConditionalPattern = new Regex(".*\\[\\s*(>|>=|<|<=|=)\\s*[0-9]*\\.*[0-9].*", RegexOptions.Compiled);
 
@@ -560,15 +566,31 @@ namespace NPOI.SS.UserModel
 
         private FormatBase CreateDateFormat(string pformatStr, double cellValue)
         {
-            string formatStr = AdjustTo4DigitYearsIfConfigured(pformatStr);
+            string formatStr = pformatStr.Replace("\"/\"", "/"); // "/" is escaped for no reason in: mm"/"dd"/"yyyy
+            formatStr = formatStr.Replace("\"\"", "'");	// replace Excel quoting with Java style quoting
+
+            // Take the quoted text out, as its letters are not format codes, e.g. d" de "mmmm" de "yyyy
+            List<string> literals = new List<string>();
+            char placeholder = LITERAL_PLACEHOLDER;
+            while (formatStr.Contains(placeholder))
+            {
+                placeholder++; // the format itself has this character
+            }
+            formatStr = quotedTextPattern.Replace(formatStr, m =>
+            {
+                if (m.Value[0] == '\\')
+                    return m.Value;
+                literals.Add(m.Groups[1].Value);
+                return placeholder.ToString();
+            });
+
+            formatStr = AdjustTo4DigitYearsIfConfigured(formatStr);
             formatStr = formatStr.Replace("\\-", "-");
             formatStr = formatStr.Replace("\\,", ",");
             formatStr = formatStr.Replace("\\.", ".");
             formatStr = formatStr.Replace("\\ ", " ");
             formatStr = formatStr.Replace("\\/", "/");
             formatStr = formatStr.Replace(";@", "");
-            formatStr = formatStr.Replace("\"/\"", "/"); // "/" is escaped for no reason in: mm"/"dd"/"yyyy
-            formatStr = formatStr.Replace("\"\"", "'");	// replace Excel quoting with Java style quoting
             formatStr = formatStr.Replace("\\\\T", "'T'"); // Quote the T is iso8601 style dates
 
             bool hasAmPm = Regex.IsMatch(formatStr, amPmPattern);
@@ -709,6 +731,16 @@ namespace NPOI.SS.UserModel
                     }
                     sb.Append(c);
                 }
+            }
+            formatStr = sb.ToString();
+
+            // Put the quoted text back, as .NET literals
+            string[] parts = formatStr.Split(placeholder);
+            sb = new StringBuilder(parts[0]);
+            for (int i = 1; i < parts.Length; i++)
+            {
+                sb.Append('\'').Append(literals[i - 1].Replace("\\", "\\\\").Replace("'", "\\'")).Append('\'');
+                sb.Append(parts[i]);
             }
             formatStr = sb.ToString();
 
