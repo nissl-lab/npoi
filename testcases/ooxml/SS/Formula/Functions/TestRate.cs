@@ -176,11 +176,21 @@ namespace TestCases.SS.Formula.Functions
             AssertRate("RATE(10,-100,309.15)", 0.3000046771641615);
         }
 
-        // From the default guess, one of the searches ends at -100%, as the last payment offsets the future value.
-        [Test]
-        public void TestLastPaymentOffsetsFutureValue()
+        // The last payment offsets all or most of the future value, so the rate depends on the small terms. In the first
+        // formula, one of the searches ends at -100%.
+        [TestCase("RATE(6,-100,50,100)", 1.99165410140899)]
+        [TestCase("RATE(1,-7107550,1425.46,7106124.51)", 2.104583799158e-5)]
+        public void TestLastPaymentOffsetsFutureValue(string formula, double expected)
         {
-            AssertRate("RATE(6,-100,50,100)", 1.99165410140899);
+            AssertRate(formula, expected);
+        }
+
+        // Rates next to -100% are solutions, too, if the equation is 0 there
+        [TestCase("RATE(1,0,16777216,-1)", 1 / 16777216d - 1)]
+        [TestCase("RATE(1,0,1000000000,-1)", 1e-9 - 1)]
+        public void TestRateNextToMinusOne(string formula, double expected)
+        {
+            AssertRate(formula, expected);
         }
 
         // Next to -100%, the steps of the discounted search get tiny, although it is far from a root.
@@ -201,6 +211,8 @@ namespace TestCases.SS.Formula.Functions
         [TestCase("RATE(3,0,100)")]
         [TestCase("RATE(5,-100,0,100)")]
         [TestCase("RATE(4,-100,-1000,100)")]
+        [TestCase("RATE(5,-0.3,0,0.1+0.2)")]
+        [TestCase("RATE(1,-0.8,0.1+0.7,0,1)")]
         [TestCase("RATE(10,100,1000)")]
         [TestCase("RATE(0,-100,1000)")]
         [TestCase("RATE(180,-100,-50)")]
