@@ -693,6 +693,10 @@ namespace TestCases.SS.UserModel
             ClassicAssert.AreEqual("2024 a\\.b", formatter.FormatRawCellContents(date, -1, "yyyy\" a\\.b\""));
             ClassicAssert.AreEqual("2024 a\\-b\\ c", formatter.FormatRawCellContents(date, -1, "yyyy\" a\\-b\\ c\""));
             ClassicAssert.AreEqual("2024.03", formatter.FormatRawCellContents(date, -1, "yyyy\\.mm"));
+            // private use characters are kept, also those that could stand for quoted text during the conversion.
+            // 14 is a built-in date format, so the characters of the format string aren't checked
+            ClassicAssert.AreEqual("2024\ue100 a 03", formatter.FormatRawCellContents(date, 14, "yyyy\ue100\" a \"mm"));
+            ClassicAssert.AreEqual("2024\ue101 \ue100 03", formatter.FormatRawCellContents(date, 14, "yyyy\ue101\" \ue100 \"mm"));
 
             // the seconds are rounded because of the codes, not because of the letters in quoted text
             const double almostNextMinute = 45369.604162; // 2024-03-18 14:29:59.597

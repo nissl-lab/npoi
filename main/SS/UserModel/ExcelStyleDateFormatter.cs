@@ -64,6 +64,9 @@ namespace NPOI.SS.UserModel
 
         private double dateToBeFormatted;
 
+        /** Whether the pattern displays seconds but no fractional seconds */
+        private readonly bool roundToSecond;
+
         public ExcelStyleDateFormatter()
             : base()
         {
@@ -72,7 +75,7 @@ namespace NPOI.SS.UserModel
         public ExcelStyleDateFormatter(String pattern)
             : base(ProcessFormatPattern(pattern))
         {
-
+            roundToSecond = HasWholeSeconds(Pattern);
         }
 
 
@@ -80,14 +83,22 @@ namespace NPOI.SS.UserModel
                                    DateTimeFormatInfo formatSymbols)
             : base(ProcessFormatPattern(pattern), formatSymbols)
         {
-            
+            roundToSecond = HasWholeSeconds(Pattern);
         }
 
         public ExcelStyleDateFormatter(String pattern, CultureInfo locale)
             : base(ProcessFormatPattern(pattern), locale)
         {
-
+            roundToSecond = HasWholeSeconds(Pattern);
         }
+
+        private static bool HasWholeSeconds(string pattern)
+        {
+            string codes = quotedTextPattern.Replace(pattern, "");
+            return codes.Contains('s') &&
+                codes.IndexOfAny(new[] { 'f', 'F', L_BRACKET_SYMBOL, LL_BRACKET_SYMBOL }) < 0;
+        }
+
         private static string DateTimeMatchEvaluator(Match match)
         {
             return match.Groups[1].Value;
@@ -148,9 +159,7 @@ namespace NPOI.SS.UserModel
         {
             // Excel rounds the value to the nearest second when the format
             // displays seconds but no fractional seconds, e.g. "hh:mm:ss"
-            string codes = quotedTextPattern.Replace(Pattern, "");
-            if (codes.Contains('s') &&
-                codes.IndexOfAny(new[] { 'f', 'F', L_BRACKET_SYMBOL, LL_BRACKET_SYMBOL }) < 0)
+            if (roundToSecond)
             {
                 date = date.AddMilliseconds(500);
                 date = date.AddMilliseconds(-date.Millisecond);

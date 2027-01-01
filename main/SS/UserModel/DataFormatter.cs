@@ -109,7 +109,7 @@ namespace NPOI.SS.UserModel
         /** Quoted text, or an escaped character so that \" doesn't start quoted text */
         private static readonly Regex quotedTextPattern = new Regex("\\\\.|\"([^\"]*)\"", RegexOptions.Compiled);
 
-        /** Stands for quoted text while a date format is converted, it's neither a letter nor whitespace */
+        /** First candidate to stand for quoted text while a date format is converted, it's neither a letter nor whitespace */
         private const char LITERAL_PLACEHOLDER = '\ue100';
 
         /** Pattern to find formats with condition ranges e.g. [>=100] */
@@ -565,12 +565,17 @@ namespace NPOI.SS.UserModel
 
             // Take the quoted text out, as its letters are not format codes, e.g. d" de "mmmm" de "yyyy
             List<string> literals = new List<string>();
+            char placeholder = LITERAL_PLACEHOLDER;
+            while (formatStr.Contains(placeholder))
+            {
+                placeholder++; // the format itself has this character
+            }
             formatStr = quotedTextPattern.Replace(formatStr, m =>
             {
                 if (m.Value[0] == '\\')
                     return m.Value;
                 literals.Add(m.Groups[1].Value);
-                return LITERAL_PLACEHOLDER.ToString();
+                return placeholder.ToString();
             });
 
             formatStr = AdjustTo4DigitYearsIfConfigured(formatStr);
@@ -724,7 +729,7 @@ namespace NPOI.SS.UserModel
             formatStr = sb.ToString();
 
             // Put the quoted text back, as .NET literals
-            string[] parts = formatStr.Split(LITERAL_PLACEHOLDER);
+            string[] parts = formatStr.Split(placeholder);
             sb = new StringBuilder(parts[0]);
             for (int i = 1; i < parts.Length; i++)
             {
