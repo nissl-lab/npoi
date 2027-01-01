@@ -397,8 +397,11 @@ namespace NPOI.SS.UserModel
                 formatStr = formatStr.Replace("#", "");
             }
 
+            // An invalid date is formatted as a number, so it can't share the cached formatter of the valid dates
+            bool invalidDate = !DateUtil.IsValidExcelDate(cellValue) && DateUtil.IsADateFormat(formatIndex, formatStr);
+
             formats.TryGetValue(formatStr, out FormatBase format);
-            if (format != null)
+            if (format != null && !(invalidDate && format is ExcelStyleDateFormatter))
             {
                 return format;
             }
@@ -410,7 +413,10 @@ namespace NPOI.SS.UserModel
 
             // Build a formatter, and cache it
             format = CreateFormat(cellValue, formatIndex, formatStr);
-            formats[formatStr] = format;
+            if (!invalidDate)
+            {
+                formats[formatStr] = format;
+            }
             return format;
         }
 

@@ -554,6 +554,32 @@ namespace TestCases.SS.UserModel
             ClassicAssert.AreEqual("###############################################################################################################################################################################################################################################################",
                     df2.FormatRawCellContents(-1, -1, "mm/dd/yyyy"));
         }
+        [TestCase("h:mm", "9:00", -0.25)]
+        [TestCase("mm:ss.0", "00:00.0", -0.25)]
+        [TestCase("yyyy\\-mm\\-dd;@", "1899-12-31", 20240115)]
+        public void TestInvalidDatesBetweenValidDates(string format, string expected, double invalidDate)
+        {
+            CultureInfo culture = CultureInfo.GetCultureInfo("en-US");
+            using HSSFWorkbook wb = new HSSFWorkbook();
+            ICell cell = wb.CreateSheet().CreateRow(0).CreateCell(0);
+            cell.CellStyle = wb.CreateCellStyle();
+            cell.CellStyle.DataFormat = wb.CreateDataFormat().GetFormat(format);
+
+            foreach (bool emulateCSV in new bool[] { false, true })
+            {
+                cell.SetCellValue(invalidDate);
+                string expectedInvalid = new DataFormatter(culture, emulateCSV).FormatCellValue(cell);
+
+                DataFormatter formatter = new DataFormatter(culture, emulateCSV);
+                for (int i = 0; i < 2; i++)
+                {
+                    cell.SetCellValue(invalidDate);
+                    ClassicAssert.AreEqual(expectedInvalid, formatter.FormatCellValue(cell));
+                    cell.SetCellValue(0.375);
+                    ClassicAssert.AreEqual(expected, formatter.FormatCellValue(cell));
+                }
+            }
+        }
         [Test]
         public void TestEscapes()
         {
