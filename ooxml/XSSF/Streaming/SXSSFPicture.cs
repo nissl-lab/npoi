@@ -17,7 +17,9 @@
 
 namespace NPOI.XSSF.Streaming
 {
+    using System;
     using System.IO;
+    using NPOI.SS;
     using NPOI.SS.UserModel;
     using NPOI.SS.Util;
     using NPOI.Util;
@@ -161,12 +163,13 @@ namespace NPOI.XSSF.Streaming
             float w = 0;
             int col2 = anchor.Col1 - 1;
 
-            while (w <= scaledWidth)
+            while (w <= scaledWidth && col2 < SpreadsheetVersion.EXCEL2007.LastColumnIndex)
             {
                 w += GetColumnWidthInPixels(++col2);
             }
 
-            //assert(w > scaledWidth);
+            //if the picture doesn't fit, end it at the right edge of the sheet
+            scaledWidth = Math.Min(scaledWidth, w);
             double cw = GetColumnWidthInPixels(col2);
             double deltaW = w - scaledWidth;
             int dx2 = (int)(Units.EMU_PER_PIXEL * (cw - deltaW));
@@ -177,12 +180,13 @@ namespace NPOI.XSSF.Streaming
             double h = 0;
             int row2 = anchor.Row1 - 1;
 
-            while (h <= scaledHeight)
+            while (h <= scaledHeight && row2 < SpreadsheetVersion.EXCEL2007.LastRowIndex)
             {
                 h += GetRowHeightInPixels(++row2);
             }
 
-            //assert(h > scaledHeight);
+            //if the picture doesn't fit, end it at the bottom edge of the sheet
+            scaledHeight = Math.Min(scaledHeight, h);
             double ch = GetRowHeightInPixels(row2);
             double deltaH = h - scaledHeight;
             int dy2 = (int)(Units.EMU_PER_PIXEL * (ch - deltaH));

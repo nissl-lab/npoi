@@ -54,6 +54,54 @@ namespace TestCases.XSSF.UserModel
             wb.Close();
         }
 
+        protected override void AssertLastCellExtent(IPicture picture)
+        {
+            AssertExtent(picture, picture.ClientAnchor.Dx2, picture.ClientAnchor.Dy2);
+        }
+
+        /// <summary>
+        /// Checks the size of the drawing in EMUs, allowing for a rounding difference of one pixel.
+        /// </summary>
+        public static void AssertExtent(IPicture picture, long cx, long cy)
+        {
+            NPOI.OpenXmlFormats.Dml.CT_PositiveSize2D ext = ((XSSFPicture)picture).GetCTPicture().spPr.xfrm.ext;
+            Assert.That(ext.cx, Is.EqualTo(cx).Within(Units.EMU_PER_PIXEL));
+            Assert.That(ext.cy, Is.EqualTo(cy).Within(Units.EMU_PER_PIXEL));
+        }
+
+        [Test]
+        public void ResizeClipsExtentOnlyOnTheAxisThatDoesNotFit()
+        {
+            using XSSFWorkbook wb = new XSSFWorkbook();
+            int lastCol = wb.SpreadsheetVersion.LastColumnIndex;
+            IPicture unclipped = CreatePicture(wb.CreateSheet(), 0, 0);
+            unclipped.Resize();
+            long fullHeight = ((XSSFPicture)unclipped).GetCTPicture().spPr.xfrm.ext.cy;
+            IPicture pict = CreatePicture(wb.CreateSheet(), lastCol, 0);
+            pict.ClientAnchor.Dx1 = 10 * Units.EMU_PER_PIXEL;
+
+            pict.Resize();
+
+            Assert.That(pict.ClientAnchor.Col2, Is.EqualTo(lastCol));
+            AssertExtent(pict, pict.ClientAnchor.Dx2 - pict.ClientAnchor.Dx1, fullHeight);
+        }
+
+        [Test]
+        public void ResizeWithoutSheetFormatPr()
+        {
+            using XSSFWorkbook wb = new XSSFWorkbook();
+            IPicture expected = CreatePicture(wb.CreateSheet(), 1, 1);
+            expected.Resize();
+            XSSFSheet sheet = (XSSFSheet)wb.CreateSheet();
+            sheet.GetCTWorksheet().sheetFormatPr = null;
+            IPicture pict = CreatePicture(sheet, 1, 1);
+
+            AssertCompletes(() => pict.Resize());
+
+            Assert.That(pict.ClientAnchor.Row2, Is.EqualTo(expected.ClientAnchor.Row2));
+            Assert.That(pict.ClientAnchor.Dy2, Is.EqualTo(expected.ClientAnchor.Dy2));
+        }
+
 
         [Test]
         public void Create()

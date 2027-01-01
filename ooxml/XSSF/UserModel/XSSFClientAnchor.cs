@@ -301,29 +301,29 @@ lblforbreak:
             // start with width - offset, then keep adding column widths until the next one Puts us over w
             long wPos = cw - cell.colOff;
 
-            while (wPos < w)
+            while (wPos < w && c < SpreadsheetVersion.EXCEL2007.LastColumnIndex)
             {
                 c++;
                 cw = Units.ColumnWidthToEMU((int)sheet.GetColumnWidth(c));
                 wPos += cw;
             }
-            // now wPos >= w, so end column = c, now figure offset
+            // now wPos >= w or c is the last column, so end column = c, now figure offset
             c2.col = (c);
-            c2.colOff = (cw - (wPos - w));
+            c2.colOff = (cw - Math.Max(wPos - w, 0));
 
             int rh = Units.ToEMU(GetRowHeight(sheet, r));
             // start with height - offset, then keep adding row heights until the next one Puts us over h
             long hPos = rh - cell.rowOff;
 
-            while (hPos < h)
+            while (hPos < h && r < SpreadsheetVersion.EXCEL2007.LastRowIndex)
             {
                 r++;
                 rh = Units.ToEMU(GetRowHeight(sheet, r));
                 hPos += rh;
             }
-            // now hPos >= h, so end row = r, now figure offset
+            // now hPos >= h or r is the last row, so end row = r, now figure offset
             c2.row = (r);
-            c2.rowOff = (rh - (hPos - h));
+            c2.rowOff = (rh - Math.Max(hPos - h, 0));
 
             return c2;
         }
