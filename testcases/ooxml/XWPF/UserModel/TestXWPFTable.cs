@@ -149,6 +149,40 @@ namespace TestCases.XWPF.UserModel
         }
 
         [Test]
+        public void TestRevisionContentRoundTrip([Values("del", "ins", "moveFrom", "moveTo")] string nested)
+        {
+            const string ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+            var source = new XmlDocument();
+            source.LoadXml($"""
+                <w:tbl xmlns:w="{ns}">
+                  <w:ins w:id="1" w:author="editor">
+                    <w:bookmarkStart w:id="2" w:name="marker"/><w:bookmarkEnd w:id="2"/>
+                    <w:commentRangeStart w:id="3"/><w:commentRangeEnd w:id="3"/>
+                    <w:customXmlDelRangeStart w:id="4" w:author="editor"/><w:customXmlDelRangeEnd w:id="4"/>
+                    <w:customXmlInsRangeStart w:id="5" w:author="editor"/><w:customXmlInsRangeEnd w:id="5"/>
+                    <w:customXmlMoveFromRangeStart w:id="6" w:author="editor"/><w:customXmlMoveFromRangeEnd w:id="6"/>
+                    <w:customXmlMoveToRangeStart w:id="7" w:author="editor"/><w:customXmlMoveToRangeEnd w:id="7"/>
+                    <w:moveFromRangeStart w:id="8" w:name="movedFrom" w:author="editor"/><w:moveFromRangeEnd w:id="8"/>
+                    <w:moveToRangeStart w:id="9" w:name="movedTo" w:author="editor"/><w:moveToRangeEnd w:id="9"/>
+                    <w:permStart w:id="10"/>
+                    <w:{nested} w:id="11" w:author="editor">
+                      <w:commentRangeStart w:id="12"/><w:r><w:t>text</w:t></w:r><w:commentRangeEnd w:id="12"/>
+                    </w:{nested}>
+                  </w:ins>
+                </w:tbl>
+                """);
+            var namespaces = new XmlNamespaceManager(source.NameTable);
+            namespaces.AddNamespace("w", ns);
+            var saved = SerializeTable(CT_Tbl.Parse(source.DocumentElement, namespaces));
+
+            var expected = source.DocumentElement.FirstChild;
+            var actual = saved.GetElementsByTagName("tbl", ns)[0].FirstChild;
+            AssertMarkup(expected.ChildNodes, actual.ChildNodes);
+            AssertMarkup(expected.LastChild.ChildNodes, actual.LastChild.ChildNodes);
+            ClassicAssert.AreEqual("text", actual.InnerText);
+        }
+
+        [Test]
         public void TestTableItemsAddedWithoutElementNames()
         {
             const string wordprocessingNamespace = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
@@ -190,6 +224,28 @@ namespace TestCases.XWPF.UserModel
                 }
                 CollectionAssert.AreEqual(expected, actual);
             }
+        }
+
+        [TestCase(true, "commentRangeEnd")]
+        [TestCase(false, "commentRangeStart")]
+        public void TestRemoveFirstOfTwoItemsOfOneType(bool removeElementName, string expected)
+        {
+            var table = new CT_Tbl();
+            table.Items.Add(new CT_MarkupRange { id = "1" });
+            table.ItemsElementName.Add(ItemsChoiceType30.commentRangeStart);
+            table.Items.Add(new CT_MarkupRange { id = "1" });
+            table.ItemsElementName.Add(ItemsChoiceType30.commentRangeEnd);
+
+            table.Items.RemoveAt(0);
+            if (removeElementName)
+            {
+                table.ItemsElementName.RemoveAt(0);
+            }
+
+            // The start name fits the end marker's type, so a name left behind is used as it stands.
+            var saved = SerializeTable(table).GetElementsByTagName("tbl", "http://schemas.openxmlformats.org/wordprocessingml/2006/main")[0];
+            ClassicAssert.AreEqual(1, saved.ChildNodes.Count);
+            ClassicAssert.AreEqual(expected, saved.FirstChild.LocalName);
         }
 
         private static XmlDocument SerializeTable(CT_Tbl table)

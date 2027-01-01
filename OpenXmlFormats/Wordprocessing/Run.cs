@@ -2344,108 +2344,209 @@ namespace NPOI.OpenXmlFormats.Wordprocessing
             XmlHelper.WriteAttribute(sw, "w:date", this.date);
             XmlHelper.WriteAttribute(sw, "w:id", this.id, true);
             sw.Write('>');
-            foreach (object o in this.Items)
-            {
-                if (o is CT_Func func)
-                    func.Write(sw, "func");
-                else if (o is CT_SSubSup sup)
-                    sup.Write(sw, "sSubSup");
-                else if (o is CT_TrackChange change)
-                    change.Write(sw, "customXmlInsRangeStart");
-                else if (o is CT_Acc acc)
-                    acc.Write(sw, "acc");
-                else if (o is CT_Bar bar)
-                    bar.Write(sw, "bar");
-                else if (o is CT_BorderBox box)
-                    box.Write(sw, "borderBox");
-                else if (o is CT_Box ctBox)
-                    ctBox.Write(sw, "box");
-                else if (o is CT_D d)
-                    d.Write(sw, "d");
-                else if (o is CT_EqArr arr)
-                    arr.Write(sw, "eqArr");
-                else if (o is CT_F f)
-                    f.Write(sw, "f");
-                else if (o is CT_GroupChr chr)
-                    chr.Write(sw, "groupChr");
-                else if (o is CT_LimLow low)
-                    low.Write(sw, "limLow");
-                else if (o is CT_M m)
-                    m.Write(sw, "m");
-                else if (o is CT_Nary nary)
-                    nary.Write(sw, "nary");
-                else if (o is CT_OMath math)
-                    math.Write(sw, "oMath");
-                else if (o is CT_OMathPara para)
-                    para.Write(sw, "oMathPara");
-                else if (o is CT_Phant phant)
-                    phant.Write(sw, "phant");
-                else if (o is CT_R r)
-                    r.Write(sw, "r");
-                else if (o is CT_Rad rad)
-                    rad.Write(sw, "rad");
-                else if (o is CT_SPre pre)
-                    pre.Write(sw, "sPre");
-                else if (o is CT_SSub sub)
-                    sub.Write(sw, "sSub");
-                else if (o is CT_SSup sSup)
-                    sSup.Write(sw, "sSup");
-                else if (o is CT_MarkupRange range)
-                    range.Write(sw, "bookmarkEnd");
-                else if (o is CT_Bookmark bookmark)
-                    bookmark.Write(sw, "bookmarkStart");
-                else if (o is CT_MarkupRange markupRange)
-                    markupRange.Write(sw, "commentRangeEnd");
-                else if (o is CT_MarkupRange ctMarkupRange)
-                    ctMarkupRange.Write(sw, "commentRangeStart");
-                else if (o is CT_CustomXmlRun run)
-                    run.Write(sw, "customXml");
-                else if (o is CT_Markup markup)
-                    markup.Write(sw, "customXmlDelRangeEnd");
-                else if (o is CT_TrackChange trackChange)
-                    trackChange.Write(sw, "customXmlDelRangeStart");
-                else if (o is CT_Markup ctMarkup)
-                    ctMarkup.Write(sw, "customXmlInsRangeEnd");
-                else if (o is CT_LimUpp upp)
-                    upp.Write(sw, "limUpp");
-                else if (o is CT_Markup markup1)
-                    markup1.Write(sw, "customXmlMoveFromRangeEnd");
-                else if (o is CT_TrackChange ctTrackChange)
-                    ctTrackChange.Write(sw, "customXmlMoveFromRangeStart");
-                else if (o is CT_Markup ctMarkup1)
-                    ctMarkup1.Write(sw, "customXmlMoveToRangeEnd");
-                else if (o is CT_TrackChange change1)
-                    change1.Write(sw, "customXmlMoveToRangeStart");
-                else if (o is CT_RunTrackChange runTrackChange)
-                    runTrackChange.Write(sw, "del");
-                else if (o is CT_RunTrackChange ctRunTrackChange)
-                    ctRunTrackChange.Write(sw, "ins");
-                else if (o is CT_RunTrackChange trackChange1)
-                    trackChange1.Write(sw, "moveFrom");
-                else if (o is CT_MarkupRange range1)
-                    range1.Write(sw, "moveFromRangeEnd");
-                else if (o is CT_MoveBookmark moveBookmark)
-                    moveBookmark.Write(sw, "moveFromRangeStart");
-                else if (o is CT_RunTrackChange runTrackChange1)
-                    runTrackChange1.Write(sw, "moveTo");
-                else if (o is CT_MarkupRange markupRange1)
-                    markupRange1.Write(sw, "moveToRangeEnd");
-                else if (o is CT_MoveBookmark ctMoveBookmark)
-                    ctMoveBookmark.Write(sw, "moveToRangeStart");
-                else if (o is CT_Perm perm)
-                    perm.Write(sw, "permEnd");
-                else if (o is CT_PermStart start)
-                    start.Write(sw, "permStart");
-                else if (o is CT_ProofErr err)
-                    err.Write(sw, "proofErr");
-                else if (o is CT_R ctR)
-                    ctR.Write(sw, "r");
-                else if (o is CT_SdtRun sdtRun)
-                    sdtRun.Write(sw, "sdt");
-                else if (o is CT_SmartTagRun tagRun)
-                    tagRun.Write(sw, "smartTag");
-            }
+            ChoiceNames.WriteAll(sw, this.Items, this.ItemsElementName, WriteItem);
             sw.WriteEndW(nodeName);
+        }
+
+        private static bool WriteItem(StreamWriter sw, object o, ItemsChoiceType6? kind)
+        {
+            if (o is CT_Func func)
+            {
+                func.Write(sw, "func");
+            }
+            else if (o is CT_SSubSup sup)
+            {
+                sup.Write(sw, "sSubSup");
+            }
+            else if (o is CT_TrackChange change && (kind is null or ItemsChoiceType6.customXmlInsRangeStart))
+            {
+                change.Write(sw, "customXmlInsRangeStart");
+            }
+            else if (o is CT_Acc acc)
+            {
+                acc.Write(sw, "acc");
+            }
+            else if (o is CT_Bar bar)
+            {
+                bar.Write(sw, "bar");
+            }
+            else if (o is CT_BorderBox box)
+            {
+                box.Write(sw, "borderBox");
+            }
+            else if (o is CT_Box ctBox)
+            {
+                ctBox.Write(sw, "box");
+            }
+            else if (o is CT_D d)
+            {
+                d.Write(sw, "d");
+            }
+            else if (o is CT_EqArr arr)
+            {
+                arr.Write(sw, "eqArr");
+            }
+            else if (o is CT_F f)
+            {
+                f.Write(sw, "f");
+            }
+            else if (o is CT_GroupChr chr)
+            {
+                chr.Write(sw, "groupChr");
+            }
+            else if (o is CT_LimLow low)
+            {
+                low.Write(sw, "limLow");
+            }
+            else if (o is CT_M m)
+            {
+                m.Write(sw, "m");
+            }
+            else if (o is CT_Nary nary)
+            {
+                nary.Write(sw, "nary");
+            }
+            else if (o is CT_OMath math)
+            {
+                math.Write(sw, "oMath");
+            }
+            else if (o is CT_OMathPara para)
+            {
+                para.Write(sw, "oMathPara");
+            }
+            else if (o is CT_Phant phant)
+            {
+                phant.Write(sw, "phant");
+            }
+            else if (o is CT_R r)
+            {
+                r.Write(sw, "r");
+            }
+            else if (o is CT_Rad rad)
+            {
+                rad.Write(sw, "rad");
+            }
+            else if (o is CT_SPre pre)
+            {
+                pre.Write(sw, "sPre");
+            }
+            else if (o is CT_SSub sub)
+            {
+                sub.Write(sw, "sSub");
+            }
+            else if (o is CT_SSup sSup)
+            {
+                sSup.Write(sw, "sSup");
+            }
+            else if (o is CT_MarkupRange range && (kind is null or ItemsChoiceType6.bookmarkEnd))
+            {
+                range.Write(sw, "bookmarkEnd");
+            }
+            else if (o is CT_Bookmark bookmark && (kind is null or ItemsChoiceType6.bookmarkStart))
+            {
+                bookmark.Write(sw, "bookmarkStart");
+            }
+            else if (o is CT_MarkupRange markupRange && (kind is null or ItemsChoiceType6.commentRangeEnd))
+            {
+                markupRange.Write(sw, "commentRangeEnd");
+            }
+            else if (o is CT_MarkupRange ctMarkupRange && (kind is null or ItemsChoiceType6.commentRangeStart))
+            {
+                ctMarkupRange.Write(sw, "commentRangeStart");
+            }
+            else if (o is CT_CustomXmlRun run)
+            {
+                run.Write(sw, "customXml");
+            }
+            else if (o is CT_Markup markup && (kind is null or ItemsChoiceType6.customXmlDelRangeEnd))
+            {
+                markup.Write(sw, "customXmlDelRangeEnd");
+            }
+            else if (o is CT_TrackChange trackChange && (kind is null or ItemsChoiceType6.customXmlDelRangeStart))
+            {
+                trackChange.Write(sw, "customXmlDelRangeStart");
+            }
+            else if (o is CT_Markup ctMarkup && (kind is null or ItemsChoiceType6.customXmlInsRangeEnd))
+            {
+                ctMarkup.Write(sw, "customXmlInsRangeEnd");
+            }
+            else if (o is CT_LimUpp upp)
+            {
+                upp.Write(sw, "limUpp");
+            }
+            else if (o is CT_Markup markup1 && (kind is null or ItemsChoiceType6.customXmlMoveFromRangeEnd))
+            {
+                markup1.Write(sw, "customXmlMoveFromRangeEnd");
+            }
+            else if (o is CT_TrackChange ctTrackChange && (kind is null or ItemsChoiceType6.customXmlMoveFromRangeStart))
+            {
+                ctTrackChange.Write(sw, "customXmlMoveFromRangeStart");
+            }
+            else if (o is CT_Markup ctMarkup1 && (kind is null or ItemsChoiceType6.customXmlMoveToRangeEnd))
+            {
+                ctMarkup1.Write(sw, "customXmlMoveToRangeEnd");
+            }
+            else if (o is CT_TrackChange change1 && (kind is null or ItemsChoiceType6.customXmlMoveToRangeStart))
+            {
+                change1.Write(sw, "customXmlMoveToRangeStart");
+            }
+            else if (o is CT_RunTrackChange runTrackChange && (kind is null or ItemsChoiceType6.del))
+            {
+                runTrackChange.Write(sw, "del");
+            }
+            else if (o is CT_RunTrackChange ctRunTrackChange && (kind is null or ItemsChoiceType6.ins))
+            {
+                ctRunTrackChange.Write(sw, "ins");
+            }
+            else if (o is CT_RunTrackChange trackChange1 && (kind is null or ItemsChoiceType6.moveFrom))
+            {
+                trackChange1.Write(sw, "moveFrom");
+            }
+            else if (o is CT_MarkupRange range1 && (kind is null or ItemsChoiceType6.moveFromRangeEnd))
+            {
+                range1.Write(sw, "moveFromRangeEnd");
+            }
+            else if (o is CT_MoveBookmark moveBookmark && (kind is null or ItemsChoiceType6.moveFromRangeStart))
+            {
+                moveBookmark.Write(sw, "moveFromRangeStart");
+            }
+            else if (o is CT_RunTrackChange runTrackChange1 && (kind is null or ItemsChoiceType6.moveTo))
+            {
+                runTrackChange1.Write(sw, "moveTo");
+            }
+            else if (o is CT_MarkupRange markupRange1 && (kind is null or ItemsChoiceType6.moveToRangeEnd))
+            {
+                markupRange1.Write(sw, "moveToRangeEnd");
+            }
+            else if (o is CT_MoveBookmark ctMoveBookmark && (kind is null or ItemsChoiceType6.moveToRangeStart))
+            {
+                ctMoveBookmark.Write(sw, "moveToRangeStart");
+            }
+            else if (o is CT_Perm perm && (kind is null or ItemsChoiceType6.permEnd))
+            {
+                perm.Write(sw, "permEnd");
+            }
+            else if (o is CT_PermStart start && (kind is null or ItemsChoiceType6.permStart))
+            {
+                start.Write(sw, "permStart");
+            }
+            else if (o is CT_ProofErr err)
+            {
+                err.Write(sw, "proofErr");
+            }
+            else if (o is CT_SdtRun sdtRun)
+            {
+                sdtRun.Write(sw, "sdt");
+            }
+            else if (o is CT_SmartTagRun tagRun)
+            {
+                tagRun.Write(sw, "smartTag");
+            }
+            else
+            {
+                return false;
+            }
+            return true;
         }
 
         [XmlElement("acc", typeof(CT_Acc), Namespace = "http://schemas.openxmlformats.org/officeDocument/2006/math", Order = 0)]
@@ -2510,6 +2611,10 @@ namespace NPOI.OpenXmlFormats.Wordprocessing
             }
         }
 
+        /// <summary>
+        /// The element name of each item in <see cref="Items"/>, matched by index.
+        /// Several names can share one item type, so add, insert and remove entries in both lists together.
+        /// </summary>
         [XmlElement("ItemsElementName", Order = 1)]
         [XmlIgnore]
         public List<ItemsChoiceType6> ItemsElementName

@@ -14,7 +14,8 @@ namespace NPOI.OpenXmlFormats.Wordprocessing
     internal static class ChoiceNames
     {
         // An item list and its element-name list are both public, so a caller can change one without the other.
-        // An item without a name, or with a name that does not fit its type, is written with the tag its type selects, so no item is dropped.
+        // An item without a name, or with a name that does not fit its type, is written with the tag its type selects.
+        // A name that moved to another item of the same type cannot be told from a correct one and is used as it stands.
         internal static void WriteAll<T>(StreamWriter sw, ArrayList items, List<T> names, Func<StreamWriter, object, T?, bool> write) where T : struct
         {
             for (var i = 0; i < items.Count; i++)
@@ -534,6 +535,10 @@ namespace NPOI.OpenXmlFormats.Wordprocessing
             }
         }
 
+        /// <summary>
+        /// The element name of each item in <see cref="Items"/>, matched by index.
+        /// Several names can share one item type, so add, insert and remove entries in both lists together.
+        /// </summary>
         [XmlElement("ItemsElementName", Order = 1)]
         [XmlIgnore]
         public List<ItemsChoiceType30> ItemsElementName
@@ -618,6 +623,10 @@ namespace NPOI.OpenXmlFormats.Wordprocessing
             }
         }
 
+        /// <summary>
+        /// The element name of each item in <see cref="Items1"/>, matched by index.
+        /// Several names can share one item type, so add, insert and remove entries in both lists together.
+        /// </summary>
         [XmlElement("Items1ElementName", Order = 5)]
         [XmlIgnore]
         public List<Items1ChoiceType> Items1ElementName
@@ -3858,6 +3867,10 @@ namespace NPOI.OpenXmlFormats.Wordprocessing
             }
         }
 
+        /// <summary>
+        /// The element name of each item in <see cref="Items"/>, matched by index.
+        /// Several names can share one item type, so add, insert and remove entries in both lists together.
+        /// </summary>
         [XmlElement("ItemsElementName", Order = 2)]
         [XmlIgnore]
         public List<ItemsChoiceTableCellType> ItemsElementName
@@ -6129,6 +6142,10 @@ namespace NPOI.OpenXmlFormats.Wordprocessing
             }
         }
 
+        /// <summary>
+        /// The element name of each item in <see cref="Items"/>, matched by index.
+        /// Several names can share one item type, so add, insert and remove entries in both lists together.
+        /// </summary>
         [XmlElement("ItemsElementName", Order = 3)]
         [XmlIgnore]
         public List<ItemsChoiceTableRowType> ItemsElementName
