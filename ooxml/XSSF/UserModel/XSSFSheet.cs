@@ -3408,6 +3408,11 @@ namespace NPOI.XSSF.UserModel
         /// these rows (ie. merged 2 cells on a row to be Shifted).
         /// </para>
         /// </summary>
+        /// <remarks>
+        /// This method shifts cells but does not move or resize Excel table ranges.
+        /// When relocating or resizing a table, update its <see cref="XSSFTable.CellReferences"/>
+        /// after the shift and before evaluating formulas or saving the workbook.
+        /// </remarks>
         /// <param name="startRow">the row to start Shifting</param>
         /// <param name="endRow">the row to end Shifting</param>
         /// <param name="n">the number of rows to shift</param>
@@ -3427,6 +3432,11 @@ namespace NPOI.XSSF.UserModel
         /// these columns (ie. merged 2 cells on a column to be Shifted).
         /// </para>
         /// </summary>
+        /// <remarks>
+        /// This method shifts cells but does not move or resize Excel table ranges.
+        /// When relocating or resizing a table, update its <see cref="XSSFTable.CellReferences"/>
+        /// after the shift and before evaluating formulas or saving the workbook.
+        /// </remarks>
         /// <param name="startColumn">the column to start Shifting</param>
         /// <param name="endColumn">the column to end Shifting</param>
         /// <param name="n">the number of column to shift</param>
@@ -3445,6 +3455,11 @@ namespace NPOI.XSSF.UserModel
         /// these rows (ie. merged 2 cells on a row to be Shifted).
         /// </para>
         /// </summary>
+        /// <remarks>
+        /// This method shifts cells but does not move or resize Excel table ranges.
+        /// When relocating or resizing a table, update its <see cref="XSSFTable.CellReferences"/>
+        /// after the shift and before evaluating formulas or saving the workbook.
+        /// </remarks>
         /// <param name="startRow">the row to start Shifting</param>
         /// <param name="endRow">the row to end Shifting</param>
         /// <param name="n">the number of rows to shift</param>
@@ -3481,6 +3496,11 @@ namespace NPOI.XSSF.UserModel
         /// these columns (ie. merged 2 cells on a column to be Shifted).
         /// </para>
         /// </summary>
+        /// <remarks>
+        /// This method shifts cells but does not move or resize Excel table ranges.
+        /// When relocating or resizing a table, update its <see cref="XSSFTable.CellReferences"/>
+        /// after the shift and before evaluating formulas or saving the workbook.
+        /// </remarks>
         /// <param name="startColumn">the column to start Shifting</param>
         /// <param name="endColumn">the column to end Shifting</param>
         /// <param name="n">the number of columns to shift</param>

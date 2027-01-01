@@ -760,6 +760,7 @@ namespace NPOI.SS.Formula
             // Do NOT return before done reading all the structured reference tokens from the input stream.
             // Throwing exceptions is okay.
             int savePtr0 = _pointer;
+            int startPtr = _pointer - StringUtil.CharCount(look);
             GetChar();
 
             bool isTotalsSpec = false;
@@ -902,6 +903,7 @@ namespace NPOI.SS.Formula
 
             // Done reading from input stream
             // Ok to return now
+            int endPtr = _pointer - StringUtil.CharCount(look);
 
             if (isTotalsSpec && tbl.TotalsRowCount == 0)
             {
@@ -1021,6 +1023,10 @@ namespace NPOI.SS.Formula
             CellReference bottomRight = new CellReference(actualEndRow, actualEndCol);
             SheetIdentifier sheetIden = new SheetIdentifier(null, new NameIdentifier(sheetName, true));
             Ptg ptg = _book.Get3DReferencePtg(new AreaReference(topLeft, bottomRight, _ssVersion), sheetIden);
+            if (ptg is Area3DPxg area)
+            {
+                area.StructuredReference = tableName + _formulaString.Substring(startPtr, endPtr - startPtr).TrimEnd();
+            }
             return new ParseNode(ptg);
         }
 

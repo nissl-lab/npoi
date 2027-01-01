@@ -115,6 +115,12 @@ namespace NPOI.SS.Formula.PTG
             set { lastSheetName = value; }
         }
 
+        /// <summary>
+        /// The text of the structured reference this area was parsed from, such as Table1[[#Totals],[col]],
+        /// or null if it was written as a cell reference.
+        /// </summary>
+        internal string StructuredReference { get; set; }
+
         public String Format2DRefAsString()
         {
             return FormatReferenceAsString();

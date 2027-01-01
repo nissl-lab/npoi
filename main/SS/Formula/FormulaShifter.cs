@@ -248,6 +248,12 @@ namespace NPOI.SS.Formula
         private Ptg AdjustPtg(Ptg ptg, int currentExternSheetIx)
         {
             //return AdjustPtgDueToRowMove(ptg, currentExternSheetIx);
+            if (ptg is Area3DPxg { StructuredReference: not null })
+            {
+                // refers to a table by name, not to the cells being shifted
+                return null;
+            }
+
             switch (_mode)
             {
                 case ShiftMode.RowMove:

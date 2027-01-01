@@ -65,6 +65,14 @@ workbook.Write(output, leaveOpen: true);
 Use HSSFWorkbook and an .xls filename for binary Excel output. Changing the
 extension alone does not convert the workbook's format.
 
+## Relocate an XLSX table
+
+When XSSFSheet.ShiftRows or ShiftColumns moves cells, the Excel table's
+range does not move automatically. Update XSSFTable.CellReferences to match
+the relocated or resized cells before evaluating structured-reference formulas
+or writing the workbook. For example, after moving a table from B3:D7 down
+two rows, set its range to B5:D9.
+
 ## Read an XLS or XLSX workbook
 
 ```csharp
