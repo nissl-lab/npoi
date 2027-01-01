@@ -176,6 +176,20 @@ namespace TestCases.SS.Formula.Functions
             AssertRate("RATE(10,-100,309.15)", 0.3000046771641615);
         }
 
+        // From the default guess, one of the searches ends at -100%, as the last payment offsets the future value.
+        [Test]
+        public void TestLastPaymentOffsetsFutureValue()
+        {
+            AssertRate("RATE(6,-100,50,100)", 1.99165410140899);
+        }
+
+        // Next to -100%, the steps of the discounted search get tiny, although it is far from a root.
+        [Test]
+        public void TestGuessNextToMinusOne()
+        {
+            AssertRate("RATE(1,0,100,-110,0,-0.999999999)", 0.1);
+        }
+
         // A final payment in the other direction adds a second valid rate, here -94% and -42%.
         [TestCase("RATE(36,1669.04,-10000,-100,1)", 0.1999992849468583)]
         [TestCase("RATE(20,2080.35,-10000,-5000)", 0.20000022595130712)]
@@ -184,6 +198,9 @@ namespace TestCases.SS.Formula.Functions
             AssertRate(formula, expected);
         }
 
+        [TestCase("RATE(3,0,100)")]
+        [TestCase("RATE(5,-100,0,100)")]
+        [TestCase("RATE(4,-100,-1000,100)")]
         [TestCase("RATE(10,100,1000)")]
         [TestCase("RATE(0,-100,1000)")]
         [TestCase("RATE(180,-100,-50)")]

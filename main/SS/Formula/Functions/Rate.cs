@@ -88,15 +88,19 @@ namespace NPOI.SS.Formula.Functions
         /// <returns>rate of interest per period or NaN if the solution didn't converge</returns>
         static double CalculateRate(double nper, double pmt, double pv, double fv, double type, double guess)
         {
+            // If money flows in only one direction, nothing offsets it: only a rate of -100% makes the function 0.
+            if(Math.Min(pmt, Math.Min(pv, fv)) >= 0 || Math.Max(pmt, Math.Max(pv, fv)) <= 0)
+                return double.NaN;
+
             // Newton's method can step over the root next to the guess, to another root or to a rate below -100%,
             // which is not a solution. Discounting the function keeps its roots but changes its slope, so search
             // with both forms and return the root closer to the guess.
             double rate = FindRoot(nper, pmt, pv, fv, type, guess, false);
             double discountedRate = FindRoot(nper, pmt, pv, fv, type, guess, true);
 
-            bool isValid = rate > -1;
+            bool isValid = IsRoot(rate, nper, pmt, pv, fv, type);
             // If no rate fits, the discounted search can run off to a huge rate, where its function rounds to 0.
-            bool isDiscountedValid = discountedRate > -1 && discountedRate < 1e10;
+            bool isDiscountedValid = discountedRate < 1e10 && IsRoot(discountedRate, nper, pmt, pv, fv, type);
 
             if(isValid && isDiscountedValid)
                 return Math.Abs(discountedRate - guess) < Math.Abs(rate - guess) ? discountedRate : rate;
@@ -125,6 +129,32 @@ namespace NPOI.SS.Formula.Functions
         }
 
         /// <summary>
+        /// Whether the function, without discounting, is 0 at a rate above -100%, compared to the size of its terms.
+        /// Small steps alone don't show that: where the slope is steep, they are small far from a root, too.
+        /// </summary>
+        private static bool IsRoot(double rate, double nper, double pmt, double pv, double fv, double type)
+        {
+            // If the last payment offsets the future value, -100% is a root, which the steps only approach.
+            if(!(rate > -1 + 1e-7))
+                return false;
+            double balance = pv * Math.Pow(1 + rate, nper);
+            double payments = pmt * (1 + rate * type) * Annuity(rate, nper);
+            double size = Math.Abs(balance) + Math.Abs(payments) + Math.Abs(fv);
+            // false if the terms overflow, as the quotient is NaN then
+            return Math.Abs(balance + payments + fv) / size < Tolerance;
+        }
+
+        /// <summary>
+        /// ((1+rate)^nper-1)/rate, as a series if the rate is close to 0, where this is 0/0
+        /// </summary>
+        private static double Annuity(double rate, double nper)
+        {
+            if(Math.Abs(rate) < 1e-7)
+                return nper + nper * (nper - 1) / 2 * rate * (1 + (nper - 2) / 3 * rate);
+            return (Math.Pow(1 + rate, nper) - 1) / rate;
+        }
+
+        /// <summary>
         /// The value of the function that the rate is a root of, divided by its derivative.
         /// With <paramref name="discounted"/>, the function is first divided by (1+rate)^nper, discounting it to the present.
         /// </summary>
@@ -132,19 +162,8 @@ namespace NPOI.SS.Formula.Functions
         {
             double growth = Math.Pow(1 + rate, nper);
             double growthSlope = nper * Math.Pow(1 + rate, nper - 1);
-            double annuity;
-            double annuitySlope;
-            if(Math.Abs(rate) < 1e-7)
-            {
-                // ((1+rate)^nper-1)/rate and its derivative, as a series: 0/0 at a rate of 0
-                annuitySlope = nper * (nper - 1) / 2;
-                annuity = nper + annuitySlope * rate * (1 + (nper - 2) / 3 * rate);
-            }
-            else
-            {
-                annuity = (growth - 1) / rate;
-                annuitySlope = (growthSlope - annuity) / rate;
-            }
+            double annuity = Annuity(rate, nper);
+            double annuitySlope = Math.Abs(rate) < 1e-7 ? nper * (nper - 1) / 2 : (growthSlope - annuity) / rate;
             double due = 1 + rate * type;
             double value = pv * growth + pmt * due * annuity + fv;
             double slope = pv * growthSlope + pmt * (type * annuity + due * annuitySlope);
