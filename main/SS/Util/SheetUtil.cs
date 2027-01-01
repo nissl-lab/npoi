@@ -542,6 +542,12 @@ namespace NPOI.SS.Util
                 }
             }
 
+            if (cell == null)
+            {
+                // the row has no cell in the first column of the merged region, so there is nothing to measure
+                return -1;
+            }
+
             IFont font = wb.GetFontAt(cell.CellStyle.FontIndex);
             using SKFont windowsFont = UseEstimatedColumnWidths ? null : IFont2Font(font);
 
@@ -835,6 +841,12 @@ namespace NPOI.SS.Util
                 }
                 cell = row.GetCell(region.FirstColumn);
                 colspan = 1 + region.LastColumn - region.FirstColumn;
+            }
+
+            if (cell == null)
+            {
+                // the row has no cell in the first column of the merged region, so there is nothing to measure
+                return -1;
             }
 
             IFont font = wb.GetFontAt(cell.CellStyle.FontIndex);
