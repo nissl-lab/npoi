@@ -115,6 +115,14 @@ namespace NPOI.Util
         /// <see href="http://msdn.microsoft.com/en-us/library/dd910765(v=office.12).aspx">[MS-OSHARED] - 2.2.1.6 FixedPoint</see>
         public static int DoubleToFixedPoint(double floatPoint)
         {
+            // Round the signed 16.16 value as a whole so the fraction can carry into the integer part.
+            double rounded = Math.Round(floatPoint * 65536d, MidpointRounding.ToEven);
+            if (rounded >= int.MinValue && rounded <= int.MaxValue)
+            {
+                return (int)rounded;
+            }
+
+            // Preserve the existing behavior for values that cannot be represented.
             double fractionalPart = floatPoint % 1d;
             double integralPart = floatPoint - fractionalPart;
             int i = (int)Math.Floor(integralPart);
