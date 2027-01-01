@@ -62,13 +62,13 @@ namespace TestCases.SS.Formula.Functions
         }
 
         // https://wiki.documentfoundation.org/Documentation/Calc_Functions/RATE
-        [Ignore("LibreOffice and Excel return #!NUM, but POI and NumPy return a result")]
+        // LibreOffice and Excel return #NUM!, but POI and NumPy return a rate below -100%
         [Test]
         public void TestLibreOfficeInfeasibleSolution()
         {
             IRow row = _sheet.CreateRow(6);
             ICell cell = row.CreateCell(0);
-            Utils.AssertDouble(_formulaEvaluator, cell, "RATE(3,10,900,1,0,0.5)", -0.7634, 0.0001);
+            Utils.AssertError(_formulaEvaluator, cell, "RATE(3,10,900,1,0,0.5)", FormulaError.NUM);
         }
 
 
@@ -140,6 +140,67 @@ namespace TestCases.SS.Formula.Functions
             IRow row = _sheet.CreateRow(11);
             ICell cell = row.CreateCell(0);
             Utils.AssertDouble(_formulaEvaluator, cell, "RATE(360.0,6.56,-2000.0)", 0.0009480170844060, 0.000001);
+        }
+
+        // The expected rates were calculated with 40 digits.
+        [TestCase("RATE(20,-100,0,5000)", 0.08795351472632425)]
+        [TestCase("RATE(30,-50,0,10000)", 0.11025595900197558)]
+        [TestCase("RATE(10,-100,0,1500)", 0.08732052177993979)]
+        [TestCase("RATE(10,-100,0,1500,1)", 0.07256740210925882)]
+        [TestCase("RATE(36,-500,0,20000)", 0.005930358348505216)]
+        [TestCase("RATE(20,-100,-500,5000)", 0.05583229456327924)]
+        [TestCase("RATE(360,-4177.55,250000)", 0.016666679975065953)]
+        public void TestSavingsPlansAndLongLoans(string formula, double expected)
+        {
+            AssertRate(formula, expected);
+        }
+
+        // From testRate in POI's TestDepreciationFunctions
+        [TestCase("RATE(48,-200,8000)", 0.007701472488202044)]
+        [TestCase("RATE(360,-1000,150000)", 0.005850253376759662)]
+        [TestCase("RATE(12,-100,1000,0,1)", 0.035031530362276943)]
+        [TestCase("RATE(5,-100,1000)", -0.19401852018873172)]
+        [TestCase("RATE(120,-1,120.0001)", -1.3774096967678602E-08)]
+        [TestCase("RATE(10,-100,1000)", 0.0)]
+        [TestCase("RATE(10,-100,1000,0,0,0)", 0.0)]
+        [TestCase("RATE(12,-100,1000,0,0,0)", 0.029228540769133695)]
+        public void TestAccuracyAndZeroGuess(string formula, double expected)
+        {
+            AssertRate(formula, expected);
+        }
+
+        // From the default guess of 10%, Newton's method steps over this rate to one below -100%.
+        [Test]
+        public void TestRateFarAboveGuess()
+        {
+            AssertRate("RATE(10,-100,309.15)", 0.3000046771641615);
+        }
+
+        // A final payment in the other direction adds a second valid rate, here -94% and -42%.
+        [TestCase("RATE(36,1669.04,-10000,-100,1)", 0.1999992849468583)]
+        [TestCase("RATE(20,2080.35,-10000,-5000)", 0.20000022595130712)]
+        public void TestTwoValidRates(string formula, double expected)
+        {
+            AssertRate(formula, expected);
+        }
+
+        [TestCase("RATE(10,100,1000)")]
+        [TestCase("RATE(0,-100,1000)")]
+        [TestCase("RATE(180,-100,-50)")]
+        [TestCase("RATE(24,-100,-50,0,1)")]
+        [TestCase("RATE(240,-2.17,192.08,287775.49,0,0)")]
+        [TestCase("RATE(3,-250,250,-50,1)")]
+        [TestCase("RATE(6,-100,100,-100,1)")]
+        public void TestNoSolution(string formula)
+        {
+            ICell cell = _sheet.CreateRow(12).CreateCell(0);
+            Utils.AssertError(_formulaEvaluator, cell, formula, FormulaError.NUM);
+        }
+
+        private void AssertRate(string formula, double expected)
+        {
+            ICell cell = _sheet.CreateRow(12).CreateCell(0);
+            Utils.AssertDouble(_formulaEvaluator, cell, formula, expected, 1e-12);
         }
     }
 }
