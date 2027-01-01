@@ -624,19 +624,54 @@ namespace TestCases.XWPF.UserModel
         public void TestCompatSettingsAreKeptWhenSaved()
         {
             using XWPFDocument doc1 = XWPFTestDataSamples.OpenSampleDocument("WordReplaceCRLF.docx");
-            string compatSettings = GetCompatXml(doc1);
-            StringAssert.Contains("w:name=\"compatibilityMode\" w:uri=\"http://schemas.microsoft.com/office/word\" w:val=\"15\"", compatSettings);
+            List<(string name, string uri, string val)> compatSettings = GetCompatSettings(doc1);
+            ClassicAssert.Contains(("compatibilityMode", "http://schemas.microsoft.com/office/word", "15"), compatSettings);
 
             using XWPFDocument doc2 = XWPFTestDataSamples.WriteOutAndReadBack(doc1);
-            StringAssert.EndsWith(compatSettings, GetCompatXml(doc2));
+            CollectionAssert.AreEqual(compatSettings, GetCompatSettings(doc2));
         }
 
-        private static string GetCompatXml(XWPFDocument doc)
+        [Test]
+        public void TestCompatSettingWithAnotherPrefixForTheSameNamespaceIsRead()
+        {
+            string wordprocessingNs = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+            XmlDocument xml = new XmlDocument();
+            xml.LoadXml(
+                "<wp:compatSetting wp:name=\"compatibilityMode\" wp:uri=\"http://schemas.microsoft.com/office/word\" wp:val=\"15\""
+                + " xmlns:wp=\"" + wordprocessingNs + "\"/>");
+
+            CT_CompatSetting parsed = CT_CompatSetting.Parse(xml.DocumentElement, null);
+
+            ClassicAssert.AreEqual("compatibilityMode", parsed.name);
+            ClassicAssert.AreEqual("http://schemas.microsoft.com/office/word", parsed.uri);
+            ClassicAssert.AreEqual("15", parsed.val);
+
+            using MemoryStream written = new MemoryStream();
+            using (StreamWriter sw = new StreamWriter(written, new UTF8Encoding(false), 1024, true))
+            {
+                parsed.Write(sw, "compatSetting");
+            }
+            written.Position = 0;
+            xml.LoadXml("<w:compat xmlns:w=\"" + wordprocessingNs + "\">"
+                + new StreamReader(written, new UTF8Encoding(false)).ReadToEnd() + "</w:compat>");
+            CT_CompatSetting roundTripped = CT_CompatSetting.Parse(xml.DocumentElement.FirstChild, null);
+
+            ClassicAssert.AreEqual(parsed.name, roundTripped.name);
+            ClassicAssert.AreEqual(parsed.uri, roundTripped.uri);
+            ClassicAssert.AreEqual(parsed.val, roundTripped.val);
+        }
+
+        private static List<(string name, string uri, string val)> GetCompatSettings(XWPFDocument doc)
         {
             using Stream stream = doc.Package.GetPartsByContentType(XWPFRelation.SETTINGS.ContentType)[0].GetInputStream();
             XmlDocument xml = new XmlDocument();
             xml.Load(stream);
-            return xml.GetElementsByTagName("w:compat")[0].InnerXml;
+            XmlNode compat = xml.GetElementsByTagName("w:compat")[0];
+            return compat.ChildNodes.Cast<XmlNode>()
+                .Where(node => node.NodeType == XmlNodeType.Element && node.LocalName == "compatSetting")
+                .Select(node => CT_CompatSetting.Parse(node, null))
+                .Select(setting => (setting.name, setting.uri, setting.val))
+                .ToList();
         }
     }
 }

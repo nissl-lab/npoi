@@ -6126,9 +6126,9 @@ namespace NPOI.OpenXmlFormats.Wordprocessing
                 return null;
             CT_CompatSetting ctObj = new CT_CompatSetting();
 
-            ctObj.name = XmlHelper.ReadString(node.Attributes["w:name"]);
-            ctObj.uri = XmlHelper.ReadString(node.Attributes["w:uri"]);
-            ctObj.val = XmlHelper.ReadString(node.Attributes["w:val"]);
+            ctObj.name = XmlHelper.ReadString(node.Attributes["name", node.NamespaceURI]);
+            ctObj.uri = XmlHelper.ReadString(node.Attributes["uri", node.NamespaceURI]);
+            ctObj.val = XmlHelper.ReadString(node.Attributes["val", node.NamespaceURI]);
 
             return ctObj;
         }
