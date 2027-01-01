@@ -340,5 +340,95 @@ namespace NPOI.XWPF.UserModel
             onoff.val = repeat;
             //onoff.setVal(WMLHelper.BooleanToSTOnOff(repeat));
         }
+
+        /// <summary>
+        /// Gets all dropdowns across all cells in this row, in column order.
+        /// Supports normal cells (XWPFTableCell) and cell-wrapping content controls (XWPFSDTCell / CT_SdtCell).
+        /// </summary>
+        public IList<XWPFDropDownInfo> GetDropDowns()
+        {
+            List<XWPFDropDownInfo> results = [];
+            List<ICell>iCells = GetTableICells();
+            int sdtOrdinal = 0;
+            foreach (ICell cell in iCells)
+            {
+                AddCellDropDowns(cell, ref sdtOrdinal, results);
+            }
+
+            return results;
+        }
+
+        /// <summary>
+        /// Gets all dropdowns in the cell at the specified column index (including cell-wrapping SDTs).
+        /// </summary>
+        public IList<XWPFDropDownInfo> GetDropDowns(int cellIndex)
+        {
+            List<XWPFDropDownInfo> results = [];
+            List<ICell> iCells = GetTableICells();
+            if(cellIndex < 0 || cellIndex >= iCells.Count)
+            {
+                return results;
+            }
+
+            ICell targetCell = iCells[cellIndex];
+            int sdtOrdinal = 0;
+            if(targetCell is XWPFSDTCell)
+            {
+                for(int i = 0; i < cellIndex; i++)
+                {
+                    if(iCells[i] is XWPFSDTCell)
+                    {
+                        sdtOrdinal++;
+                    }
+                }
+            }
+
+            AddCellDropDowns(targetCell, ref sdtOrdinal, results);
+            
+            return results;
+        }
+
+        private void AddCellDropDowns(ICell cell, ref int sdtOrdinal, List<XWPFDropDownInfo> results)
+        {
+            if(cell is XWPFTableCell tableCell)
+            {
+                results.AddRange(tableCell.GetDropDowns());
+            }
+            else if(cell is XWPFSDTCell)
+            {
+                CT_SdtCell ctSdtCell = GetSdtCellByOrdinal(sdtOrdinal++);
+                if(ctSdtCell != null &&
+                   XWPFParagraph.TryCreateSdtDropDownInfo(ctSdtCell.sdtPr, ctSdtCell.sdtContent, out XWPFDropDownInfo info))
+                {
+                    results.Add(info);
+                }
+            }
+        }
+
+        private CT_SdtCell GetSdtCellByOrdinal(int ordinal)
+        {
+            if(ctRow?.Items == null)
+            {
+                return null;
+            }
+
+            int current = 0;
+            foreach (object cell in ctRow.Items)
+            {
+                if(cell is not CT_SdtCell sdtCell)
+                {
+                    continue;
+                }
+
+                if(current == ordinal)
+                {
+                    return sdtCell;
+                }
+
+                current++;
+            }
+
+            return null;
+        }
     }
 }

@@ -14,12 +14,15 @@
    See the License for the specific language governing permissions and
    limitations under the License.
 ==================================================================== */
+
+using NPOI.XWPF.Model;
+
 namespace NPOI.XWPF.UserModel
 {
     using System;
     using System.Collections.Generic;
     using NPOI.OpenXmlFormats.Wordprocessing;
-    using System.Text; 
+    using System.Text;
     using Cysharp.Text;
     using NPOI.Util;
     using System.Collections;
@@ -1963,6 +1966,157 @@ namespace NPOI.XWPF.UserModel
                 var indent = GetCTInd(true);
                 indent.rightChars= value.ToString();
             }
+        }
+
+        /// <summary>
+        /// Extracts dropdowns info (both modern Content Controls and legacy Form Fields) in this paragraph.
+        /// </summary>
+        public IList<XWPFDropDownInfo> GetDropDowns()
+        {
+            List<XWPFDropDownInfo> results = [];
+            // 1. Modern Content Controls (<w:p><w:sdt>...)
+            foreach(CT_SdtRun sdt in paragraph.Items?.OfType<CT_SdtRun>() ?? [])
+            {
+                if(TryCreateSdtDropDownInfo(sdt.sdtPr, sdt.sdtContent, out XWPFDropDownInfo info))
+                {
+                    results.Add(info);
+                }
+            }
+
+            // 2. Legacy Form Fields (<w:p><w:r><w:fldChar><w:ffData><w:ddList>...)
+            foreach(CT_R run in paragraph.Items?.OfType<CT_R>() ?? [])
+            {
+                foreach(CT_FldChar fldChar in run.Items?.OfType<CT_FldChar>() ?? [])
+                {
+                    if(fldChar.ffData != null && TryCreateLegacyDropDownInfo(fldChar.ffData, out XWPFDropDownInfo info))
+                    {
+                        results.Add(info);
+                    }
+                }
+            }
+
+            return results;
+        }
+
+        internal static bool TryCreateLegacyDropDownInfo(CT_FFData ffData, out XWPFDropDownInfo info)
+        {
+            info = null;
+            CT_FFDDList ddl = ffData?.Items?.OfType<CT_FFDDList>().FirstOrDefault();
+            if(ddl?.listEntry == null || ddl.listEntry.Count == 0)
+            {
+                return false;
+            }
+
+            List<string> options = ddl.listEntry.Select(e => e.val).ToList();
+            string name = ffData.Items?.OfType<CT_FFName>().FirstOrDefault()?.val;
+            // 'result' holds user's selection; '@default' holds initial selection; defaults to index "0"
+            string rawIndex = ddl.result?.val ?? ddl.@default?.val ?? "0";
+            string selectedValue = null;
+            bool isSelected = false;
+            if(int.TryParse(rawIndex, out int index) && index >= 0 && index < options.Count)
+            {
+                selectedValue = options[index];
+                isSelected = true;
+            }
+
+            info = new XWPFDropDownInfo {
+                Tag = name,
+                Title = name,
+                SelectedValue = selectedValue,
+                IsSelected = isSelected,
+                Options = options
+            };
+
+            return true;
+        }
+
+        internal static bool TryCreateSdtDropDownInfo(CT_SdtPr sdtPr, object sdtContent, out XWPFDropDownInfo info)
+        {
+            info = null;
+            if(sdtPr == null)
+            {
+                return false;
+            }
+
+            CT_SdtDropDownList ddList = null;
+            CT_SdtComboBox comboBox = null;
+            bool isPlaceholder = false;
+            string tag = null;
+            string title = null;
+            int count = Math.Min(sdtPr.Items?.Count ?? 0, sdtPr.ItemsElementName?.Count ?? 0);
+            for(int i = 0; i < count; i++)
+            {
+                object item = sdtPr.Items[i];
+                string elementName = sdtPr.ItemsElementName[i].ToString();
+                if(item is CT_SdtDropDownList dl)
+                {
+                    ddList = dl;
+                }
+                else if(item is CT_SdtComboBox cb)
+                {
+                    comboBox = cb;
+                }
+                else if(elementName == "showingPlcHdr" && item is CT_OnOff onOff)
+                {
+                    isPlaceholder = !onOff.valSpecified || onOff.val;
+                }
+                else if(elementName == "tag" && item is CT_String tagStr)
+                {
+                    tag = tagStr.val;
+                }
+                else if(elementName == "alias" && item is CT_String aliasStr)
+                {
+                    title = aliasStr.val;
+                }
+            }
+
+            if(ddList == null && comboBox == null)
+            {
+                return false;
+            }
+
+            List<CT_SdtListItem> listItems = ddList?.listItem ?? comboBox?.listItem;
+            List<string> options = listItems?.Select(li => li.displayText ?? li.value).ToList() ?? [];
+            string contentText = ExtractSdtContentText(sdtContent);
+
+            info = new XWPFDropDownInfo {
+                Tag = tag,
+                Title = title,
+                IsSelected = !isPlaceholder,
+                SelectedValue = isPlaceholder ? null : contentText,
+                Options = options
+            };
+
+            return true;
+        }
+
+        private static string ExtractSdtContentText(object sdtContent)
+        {
+            if(sdtContent is CT_SdtContentRun { Items: not null } runContent)
+            {
+                return string.Concat(runContent.Items.OfType<CT_R>()
+                    .SelectMany(r => r.Items.OfType<CT_Text>())
+                    .Select(t => t.Value));
+            }
+
+            if(sdtContent is CT_SdtContentBlock { Items: not null } blockContent)
+            {
+                return string.Concat(blockContent.Items.OfType<CT_P>()
+                    .SelectMany(p => p.Items.OfType<CT_R>())
+                    .SelectMany(r => r.Items.OfType<CT_Text>())
+                    .Select(t => t.Value));
+            }
+
+            if(sdtContent is CT_SdtContentCell { Items: not null } cellContent)
+            {
+                return string.Concat(cellContent.Items.OfType<CT_Tc>()
+                    .SelectMany(tc => tc.Items.OfType<CT_P>())
+                    .SelectMany(p => p.Items.OfType<CT_R>())
+                    .SelectMany(r => r.Items.OfType<CT_Text>())
+                    .Select(t => t.Value));
+            }
+
+            return string.Empty;
         }
     }
 
