@@ -200,7 +200,7 @@ namespace NPOI.OpenXml4Net.OPC.Internal
             }
 
             /* Default content type */
-            String extensionToDelete = partName.Extension;
+            String extensionToDelete = partName.Extension.ToLowerInvariant();
             bool deleteDefaultContentTypeFlag = true;
             if (this.container != null)
             {

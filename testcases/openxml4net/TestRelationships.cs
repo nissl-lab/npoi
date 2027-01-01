@@ -522,6 +522,43 @@ namespace TestCases.OpenXml4Net.OPC
             }
         }
 
+        [TestCase("en-US")]
+        [TestCase("tr-TR")]
+        public void TestRemoveLastPartWithUpperCaseExtension(string culture)
+        {
+            CultureInfo originalCulture = Thread.CurrentThread.CurrentCulture;
+            try
+            {
+                Thread.CurrentThread.CurrentCulture = CultureInfo.CreateSpecificCulture(culture);
+
+                using MemoryStream stream = new MemoryStream();
+                OPCPackage pkg = OPCPackage.Create(stream);
+                PackagePartName first = PackagingUriHelper.CreatePartName("/media/image1.GIF");
+                PackagePartName second = PackagingUriHelper.CreatePartName("/media/image2.gif");
+                pkg.CreatePart(first, "image/gif");
+                pkg.CreatePart(second, "image/gif");
+
+                // the default is kept as long as another part uses it, and removed with the last one
+                pkg.RemovePart(second);
+                StringAssert.Contains("Extension=\"gif\"", SaveAndReadContentTypes(pkg));
+                pkg.RemovePart(first);
+                StringAssert.DoesNotContain("Extension=\"gif\"", SaveAndReadContentTypes(pkg));
+            }
+            finally
+            {
+                Thread.CurrentThread.CurrentCulture = originalCulture;
+            }
+        }
+
+        private static string SaveAndReadContentTypes(OPCPackage pkg)
+        {
+            using MemoryStream saved = new MemoryStream();
+            pkg.Save(saved);
+            using ZipFile zip = new ZipFile(new MemoryStream(saved.ToArray()));
+            using StreamReader reader = new StreamReader(zip.GetInputStream(zip.GetEntry("[Content_Types].xml")));
+            return reader.ReadToEnd();
+        }
+
         private static byte[] CreatePackage(Dictionary<string, string> entries)
         {
             using MemoryStream stream = new MemoryStream();
