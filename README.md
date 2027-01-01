@@ -20,6 +20,13 @@ What's NPOI
 ===================
 This project is the .NET version of Apache POI project. With NPOI, you can read/write Office 2003/2007 files very easily.<br />
 
+<a href="https://trendshift.io/repositories/2110?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-2110" target="_blank" rel="noopener noreferrer">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://trendshift.io/api/badge/repositories/2110?theme=dark"/>
+    <img src="https://trendshift.io/api/badge/repositories/2110" alt="nissl-lab/npoi | Trendshift" width="250" height="55"/>
+  </picture>
+</a>
+
 Documentation
 ============
 
