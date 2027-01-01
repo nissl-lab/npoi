@@ -409,7 +409,7 @@ namespace TestCases.SS.Formula.Functions
         [Test]
         public void TestBlankCriteriaIsZero()
         {
-            HSSFWorkbook wb = new HSSFWorkbook();
+            using HSSFWorkbook wb = new HSSFWorkbook();
             ISheet sheet = wb.CreateSheet();
             Util.Utils.AddRow(sheet, 0, "Weight", "Grade", "Class", "Level");
             Util.Utils.AddRow(sheet, 1, 10, "b", "Business", 8);
@@ -441,7 +441,7 @@ namespace TestCases.SS.Formula.Functions
         [Test]
         public void TestOmittedCriteriaIsZero()
         {
-            HSSFWorkbook wb = new HSSFWorkbook();
+            using HSSFWorkbook wb = new HSSFWorkbook();
             ISheet sheet = wb.CreateSheet();
             Util.Utils.AddRow(sheet, 0, 0, 5);
             Util.Utils.AddRow(sheet, 1, "a", 7);
@@ -458,6 +458,29 @@ namespace TestCases.SS.Formula.Functions
             Util.Utils.AssertDouble(fe, cell, "AVERAGEIFS(B1:B5,A1:A5,)", 9);
             Util.Utils.AssertDouble(fe, cell, "MINIFS(B1:B5,A1:A5,)", 5);
             Util.Utils.AssertDouble(fe, cell, "MAXIFS(B1:B5,A1:A5,)", 13);
+        }
+
+        /// <summary>
+        /// A blank or omitted criteria counts the same cells as a criteria of 0. Excel gives 2 for all of these
+        /// </summary>
+        [TestCase("COUNTIF(A1:A6,0)")]
+        [TestCase("COUNTIF(A1:A6,B9)")]
+        [TestCase("COUNTIF(A1:A6,)")]
+        [TestCase("COUNTIFS(A1:A6,0)")]
+        [TestCase("COUNTIFS(A1:A6,B9)")]
+        [TestCase("COUNTIFS(A1:A6,)")]
+        public void TestBlankCriteriaInMixedRange(string formula)
+        {
+            using HSSFWorkbook wb = new HSSFWorkbook();
+            ISheet sheet = wb.CreateSheet();
+            Util.Utils.AddRow(sheet, 0, 0);
+            Util.Utils.AddRow(sheet, 1, "0");
+            Util.Utils.AddRow(sheet, 2, false);
+            sheet.CreateRow(3).CreateCell(0).CellFormula = "\"\"";
+            sheet.CreateRow(4).CreateCell(0, CellType.Blank);
+            Util.Utils.AddRow(sheet, 5, 1);
+            ICell cell = sheet.GetRow(0).CreateCell(3);
+            Util.Utils.AssertDouble(new HSSFFormulaEvaluator(wb), cell, formula, 2);
         }
 
         [Test]
