@@ -903,17 +903,17 @@ namespace NPOI.OpenXmlFormats.Dml.Chart
                 XmlHelper.WriteAttribute(sw, "differentFirst", this.differentFirst);
             sw.Write('>');
             if (this.oddHeader != null)
-                sw.WriteElementAndContent("oddHeader", this.oddHeader);
+                sw.WriteElementAndContent("c:oddHeader", this.oddHeader);
             if (this.oddFooter != null)
-                sw.WriteElementAndContent("oddFooter", this.oddFooter);
+                sw.WriteElementAndContent("c:oddFooter", this.oddFooter);
             if (this.evenHeader != null)
-                sw.WriteElementAndContent("evenHeader", this.evenHeader);
+                sw.WriteElementAndContent("c:evenHeader", this.evenHeader);
             if (this.evenFooter != null)
-                sw.WriteElementAndContent("evenFooter", this.evenFooter);
+                sw.WriteElementAndContent("c:evenFooter", this.evenFooter);
             if (this.firstHeader != null)
-                sw.WriteElementAndContent("firstHeader", this.firstHeader);
+                sw.WriteElementAndContent("c:firstHeader", this.firstHeader);
             if (this.firstFooter != null)
-                sw.WriteElementAndContent("firstFooter", this.firstFooter);
+                sw.WriteElementAndContent("c:firstFooter", this.firstFooter);
             sw.WriteEndElement("c", nodeName);
         }
 
@@ -4209,7 +4209,7 @@ namespace NPOI.OpenXmlFormats.Dml.Chart
             XmlHelper.WriteAttribute(sw, "idx", this.idx, true);
             sw.Write('>');
             if (this.v != null)
-                sw.WriteElementAndContent("c:v", XmlHelper.EncodeXml(this.v));
+                sw.WriteElementAndContent("c:v", this.v);
             sw.WriteEndElement("c", nodeName);
         }
 
@@ -6867,7 +6867,7 @@ namespace NPOI.OpenXmlFormats.Dml.Chart
             if (this.strRef != null)
                 this.strRef.Write(sw, "strRef");
             if (this.v != null)
-                sw.WriteElementAndContent("c:v", XmlHelper.EncodeXml(this.v));
+                sw.WriteElementAndContent("c:v", this.v);
             sw.WriteEndElement("c", nodeName);
         }
 
@@ -8373,7 +8373,7 @@ namespace NPOI.OpenXmlFormats.Dml.Chart
             sw.WriteStart("c", nodeName);
             sw.Write('>');
             if (this.name != null)
-                sw.WriteElementAndContent("name", this.name);
+                sw.WriteElementAndContent("c:name", this.name);
             if (this.spPr != null)
                 this.spPr.Write(sw, "c:spPr");
             if (this.trendlineType != null)
