@@ -64,7 +64,7 @@ namespace NPOI.SS.Format
         /// CellFormatter defined here. The CellFormat.GENERAL_FORMAT CellFormat
         /// no longer uses the SIMPLE_NUMBER CellFormatter.
         /// Note that the simpleValue()/SIMPLE_NUMBER CellFormatter format
-        /// ("#" for integer values, and "#.#" for floating-point values) is
+        /// ("0" for integer values, and "0.#" for floating-point values) is
         /// different from the 'General' format for numbers ("#" for integer
         /// values and "#.#########" for floating-point values).
         /// </summary>
@@ -89,8 +89,8 @@ namespace NPOI.SS.Format
                 {
                     double num;
                     double.TryParse(value.ToString(), out num);
-                    cf = (num % 1.0 == 0) ? new CellNumberFormatter(locale, "#") :
-                    new CellNumberFormatter(locale, "#.#");
+                    cf = (num % 1.0 == 0) ? new CellNumberFormatter(locale, "0") :
+                    new CellNumberFormatter(locale, "0.#");
                 }
                 else
                 {
@@ -979,6 +979,10 @@ namespace NPOI.SS.Format
                 if (resultCh != '0' && resultCh != groupingSeparator[0])
                     break;
             }
+            // An integer part of zero is insignificant too, only a '0' placeholder shows it: "??" shows 0 as
+            // two spaces and "#.00" shows 0.5 as ".50". Fractions and scientific notation do show the 0.
+            if (exponent == null && slash == null && strip == pos && pos >= 0 && result[pos] == '0')
+                strip++;
 
             //ListIterator<Special> it = numSpecials.ListIterator(numSpecials.Count);
             bool followWithGroupingSeparator = false;
@@ -1070,7 +1074,7 @@ namespace NPOI.SS.Format
         /**
          * {@inheritDoc}
          * <p/>
-         * For a number, this is <tt>"#"</tt> for integer values, and <tt>"#.#"</tt>
+         * For a number, this is <tt>"0"</tt> for integer values, and <tt>"0.#"</tt>
          * for floating-point values.
          */
         public override void SimpleValue(StringBuilder toAppendTo, Object value)

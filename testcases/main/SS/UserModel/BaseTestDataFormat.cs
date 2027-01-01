@@ -18,6 +18,7 @@
 using NPOI.SS.UserModel;
 using System.Collections.Generic;
 using System;
+using System.Globalization;
 using NUnit.Framework;using NUnit.Framework.Legacy;
 using NPOI.HSSF.UserModel;
 namespace TestCases.SS.UserModel
@@ -214,10 +215,28 @@ namespace TestCases.SS.UserModel
 
             ClassicAssert.AreEqual(pound + "   12,345", formatter.FormatCellValue(pve));
             ClassicAssert.AreEqual("-" + pound + "   12,345", formatter.FormatCellValue(nve));
-            // TODO Fix this to not have an extra 0 at the end
-            //assertEquals(pound+"   -  ", formatter.formatCellValue(zero)); 
+            ClassicAssert.AreEqual(pound + "   -", formatter.FormatCellValue(zero));
 
             wb.Close();
+        }
+
+        /**
+         * POI bug 62242: a zero in Excel's Accounting and Comma Style formats is a minus, without a 0 after it
+         */
+        [TestCase(43, "1,234.50", "-")]
+        [TestCase(44, "$   1,234.50", "$   -")]
+        public void TestZeroInBuiltinAccountingFormats(int formatIndex, string expectedPositive, string expectedZero)
+        {
+            using IWorkbook wb = _testDataProvider.CreateWorkbook();
+            DataFormatter formatter = new DataFormatter(CultureInfo.GetCultureInfo("en-US"));
+            ICell cell = wb.CreateSheet().CreateRow(0).CreateCell(0);
+            cell.CellStyle = wb.CreateCellStyle();
+            cell.CellStyle.DataFormat = (short)formatIndex;
+
+            cell.SetCellValue(1234.5);
+            ClassicAssert.AreEqual(expectedPositive, formatter.FormatCellValue(cell));
+            cell.SetCellValue(0);
+            ClassicAssert.AreEqual(expectedZero, formatter.FormatCellValue(cell));
         }
 
 
