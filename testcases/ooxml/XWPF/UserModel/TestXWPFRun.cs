@@ -836,6 +836,46 @@ namespace TestCases.XWPF.UserModel
             ClassicAssert.IsTrue(run.IsCapitalized);
         }
 
+        [TestCase(ST_FFTextType.regular)]
+        [TestCase(ST_FFTextType.number)]
+        [TestCase(ST_FFTextType.currentDate)]
+        public void TestTypeOfTextFormFieldIsSaved(ST_FFTextType type)
+        {
+            CT_FFTextInput input = new CT_FFTextInput();
+            input.type.val = type;
+            input.@default.val = "5";
+            CT_FldChar begin = p.CreateRun().GetCTR().AddNewFldChar();
+            begin.fldCharType = ST_FldCharType.begin;
+            begin.ffData = new CT_FFData
+            {
+                Items = new object[] { input },
+                ItemsElementName = new FFDataItemsType[] { FFDataItemsType.textInput }
+            };
+
+            using XWPFDocument reopened = XWPFTestDataSamples.WriteOutAndReadBack(doc);
+            CT_FldChar saved = (CT_FldChar) reopened.Paragraphs[0].Runs[0].GetCTR().Items[0];
+            CT_FFTextInput savedInput = (CT_FFTextInput) saved.ffData.Items[0];
+            ClassicAssert.AreEqual(type, savedInput.type.val);
+            ClassicAssert.AreEqual("5", savedInput.@default.val);
+        }
+
+        // typeField can be null, for example after input.type = null.
+        [Test]
+        public void TestTextFormFieldWithoutTypeIsSaved()
+        {
+            CT_FldChar begin = p.CreateRun().GetCTR().AddNewFldChar();
+            begin.fldCharType = ST_FldCharType.begin;
+            begin.ffData = new CT_FFData
+            {
+                Items = new object[] { new CT_FFTextInput { type = null } },
+                ItemsElementName = new FFDataItemsType[] { FFDataItemsType.textInput }
+            };
+
+            using XWPFDocument reopened = XWPFTestDataSamples.WriteOutAndReadBack(doc);
+            CT_FldChar saved = (CT_FldChar) reopened.Paragraphs[0].Runs[0].GetCTR().Items[0];
+            ClassicAssert.AreEqual(ST_FFTextType.regular, ((CT_FFTextInput) saved.ffData.Items[0]).type.val);
+        }
+
         [Test]
         public void TestReplaceTextKeepsStoredCaseOfCapsRun()
         {

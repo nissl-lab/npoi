@@ -1029,7 +1029,7 @@ namespace NPOI.OpenXmlFormats.Wordprocessing
         {
             sw.WriteStartW(nodeName);
             sw.Write('>');
-            if (this.typeField == null)
+            if (this.typeField != null)
                 this.typeField.Write(sw, "type");
             if (this.defaultField != null)
                 this.defaultField.Write(sw, "default");
