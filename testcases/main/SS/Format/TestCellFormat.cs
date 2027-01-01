@@ -777,9 +777,47 @@ namespace TestCases.SS.Format
             ClassicAssert.AreEqual(" $   - ", cfDft.Apply((0)).Text);
             // TODO Fix the exception this incorrectly triggers
             //ClassicAssert.AreEqual(" $   - ",  cfUS.Apply((0)).Text);
-            // TODO Fix these to not have an incorrect bonus 0 on the end 
-            //ClassicAssert.AreEqual(" "+pound+"   -  ", cfUK.Apply((0)).Text);
-            //ClassicAssert.AreEqual(" -    "+euro+"  ", cfFR.Apply((0)).Text);
+            // "-"?? is the minus and a space for each '?' (POI bug 62242)
+            ClassicAssert.AreEqual(" " + pound + "   -   ", cfUK.Apply((0)).Text);
+            ClassicAssert.AreEqual(" -     " + euro + "  ", cfFR.Apply((0)).Text);
+        }
+
+        /**
+         * POI bug 62242: for an integer part of zero '?' shows a space and '#' shows nothing, only '0' shows the 0
+         */
+        [TestCase("_ * #,##0.00_ ;_ * \\-#,##0.00_ ;_ * \"-\"??_ ;_ @_", 0, "    -   ")]
+        [TestCase("_-[$\u00A3-809]* \"-\"??_-", 0, " \u00A3   -   ")]
+        [TestCase("_-[$\u00A3-809]* \"-\"??_-a", 0, " \u00A3   -   a")]
+        [TestCase("??", 0, "  ")]
+        [TestCase("??", 5, " 5")]
+        [TestCase("?,???", 0, "     ")]
+        [TestCase("?,???", 1000, "1,000")]
+        [TestCase("?.??", 0.5, " .5 ")]
+        [TestCase("#", 0, "")]
+        [TestCase("#,###", 0, "")]
+        [TestCase("#.00", 0.5, ".50")]
+        [TestCase("0", 0, "0")]
+        [TestCase("0.00", 0.5, "0.50")]
+        // fractions show the 0
+        [TestCase("# ?/?", 0, "0    ")]
+        [TestCase("?/?", 0, "0/1")]
+        public void TestIntegerPartOfZero(string format, double value, string expected)
+        {
+            ClassicAssert.AreEqual(expected, CellFormat.GetInstance(format).Apply(value).Text);
+        }
+
+        /**
+         * A value that does not meet the condition of a format part is shown without the format
+         */
+        [TestCase(0, "0")]
+        [TestCase(0.5, "0.5")]
+        [TestCase(-3, "-3")]
+        public void TestValueOutsideTheCondition(double value, string expected)
+        {
+            CellFormatResult result = new CellFormatPart("[>5]0.00").Apply(value);
+
+            ClassicAssert.IsFalse(result.Applies);
+            ClassicAssert.AreEqual(expected, result.Text);
         }
 
         [Test]
