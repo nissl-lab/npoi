@@ -97,15 +97,15 @@ namespace NPOI.SS.Util
             // Get the source / new row
             IRow newRow = targetSheet.GetRow(targetRowIndex);
             IRow sourceRow = sourceSheet.GetRow(sourceRowIndex);
+            if (sourceRow == null)
+                throw new ArgumentNullException("source row doesn't exist");
 
-            // If the row exist in destination, push down all rows by 1 else create a new row
+            // If the row exist in destination, replace it
             if (newRow != null)
             {
                 targetSheet.RemoveRow(newRow);
             }
             newRow = targetSheet.CreateRow(targetRowIndex);
-            if (sourceRow == null)
-                throw new ArgumentNullException("source row doesn't exist");
             // Loop through source columns to add to new row
             for (int i = sourceRow.FirstCellNum; i < sourceRow.LastCellNum; i++)
             {
