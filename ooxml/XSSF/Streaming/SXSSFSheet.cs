@@ -838,8 +838,7 @@ namespace NPOI.XSSF.Streaming
         //TODO: test
         public void GroupRow(int fromRow, int toRow)
         {
-            var groupRows = _rows.Where(kvp => kvp.Key >= fromRow && kvp.Key <= toRow + 1).Select(r => r.Value);
-            foreach (SXSSFRow row in groupRows)
+            foreach (SXSSFRow row in GetRowsInWindow(fromRow, toRow))
             {
                 int level = row.OutlineLevel + 1;
                 row.OutlineLevel = level;
@@ -851,6 +850,11 @@ namespace NPOI.XSSF.Streaming
             }
 
             SetWorksheetOutlineLevelRow();
+        }
+
+        private IEnumerable<SXSSFRow> GetRowsInWindow(int fromRow, int toRow)
+        {
+            return _rows.Where(kvp => kvp.Key >= fromRow && kvp.Key <= toRow).Select(kvp => kvp.Value);
         }
 
         /**
@@ -1314,7 +1318,15 @@ namespace NPOI.XSSF.Streaming
 
         public void UngroupRow(int fromRow, int toRow)
         {
+            // _sh only has the rows of a template workbook, not the ones in the window.
             _sh.UngroupRow(fromRow, toRow);
+            foreach (SXSSFRow row in GetRowsInWindow(fromRow, toRow))
+            {
+                row.OutlineLevel = Math.Max(0, row.OutlineLevel - 1);
+            }
+
+            // _sh has just counted the levels of its own rows only.
+            SetWorksheetOutlineLevelRow();
         }
 
         public bool IsDate1904()
