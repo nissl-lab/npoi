@@ -138,7 +138,7 @@ namespace NPOI.SS.Formula.Functions {
             }
 
             if (valuesCount <= 0)
-                throw new EvaluationException(ErrorEval.VALUE_INVALID);
+                throw new EvaluationException(ErrorEval.DIV_ZERO);
             return sum / valuesCount;
         }
 

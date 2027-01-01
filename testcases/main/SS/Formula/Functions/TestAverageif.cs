@@ -103,7 +103,7 @@ namespace TestCases.SS.Formula.Functions {
                 EvalFactory.CreateAreaEval("A2:A5", a2a5),
                 new StringEval("<95000"),
             };
-            ClassicAssert.AreEqual(ErrorEval.VALUE_INVALID, InvokeAverageif(args, EC));
+            ClassicAssert.AreEqual(ErrorEval.DIV_ZERO, InvokeAverageif(args, EC));
 
             // "=AVERAGEIF(A2:A5,">250000",B2:B5)"
             args = new ValueEval[]
