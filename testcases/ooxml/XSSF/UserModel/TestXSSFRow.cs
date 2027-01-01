@@ -21,6 +21,7 @@ using System.IO;
 using System.Linq;
 using NPOI.SS;
 using NPOI.SS.UserModel;
+using NPOI.SS.Util;
 using NPOI.XSSF;
 using NPOI.XSSF.UserModel;
 using NUnit.Framework;using NUnit.Framework.Legacy;
@@ -405,6 +406,281 @@ namespace TestCases.XSSF.UserModel
             // The raw element count is what leaked; PhysicalNumberOfCells cannot see it.
             ClassicAssert.AreEqual(cellsBefore, row.GetCTRow().SizeOfCArray());
             ClassicAssert.AreEqual(1, row.PhysicalNumberOfCells);
+        }
+
+        [Test]
+        public void TestMoveCell()
+        {
+            using XSSFWorkbook workbook = new XSSFWorkbook();
+            ISheet sheet = workbook.CreateSheet();
+            IRow row = sheet.CreateRow(0);
+            IRow rowB = sheet.CreateRow(1);
+            ICell cellA2 = rowB.CreateCell(0);
+            ICell cellB1 = row.CreateCell(1);
+            ICell cellC1 = row.CreateCell(2);
+            ICell cellD1 = row.CreateCell(3);
+
+            // Occupied target, including the cell's own column
+            Assert.Throws<ArgumentException>(() => row.MoveCell(cellB1, 3));
+            Assert.Throws<ArgumentException>(() => row.MoveCell(cellB1, 1));
+            // Not a cell of this row
+            Assert.Throws<ArgumentException>(() => row.MoveCell(cellA2, 5));
+            Assert.Throws<ArgumentException>(() => row.MoveCell(null, 5));
+            CollectionAssert.AreEqual(new ICell[] { cellB1, cellC1, cellD1 }, row.Cells);
+
+            row.MoveCell(cellB1, 5);
+            ClassicAssert.IsNull(row.GetCell(1));
+            ClassicAssert.AreSame(cellB1, row.GetCell(5));
+            ClassicAssert.AreEqual(5, cellB1.ColumnIndex);
+            ClassicAssert.AreEqual("F1", cellB1.Address.FormatAsString());
+            ClassicAssert.AreEqual(2, row.FirstCellNum);
+            ClassicAssert.AreEqual(6, row.LastCellNum);
+            CollectionAssert.AreEqual(new ICell[] { cellC1, cellD1, cellB1 }, row.Cells);
+
+            // The bounds stay right when a cell is created after a move
+            row.CreateCell(8);
+            ClassicAssert.AreEqual(2, row.FirstCellNum);
+            ClassicAssert.AreEqual(9, row.LastCellNum);
+
+            row.MoveCell(row.GetCell(8), 0);
+            ClassicAssert.AreEqual(0, row.FirstCellNum);
+            ClassicAssert.AreEqual(6, row.LastCellNum);
+
+            // A removed cell no longer belongs to the row, even if its column is in use again
+            row.RemoveCell(cellC1);
+            Assert.Throws<ArgumentException>(() => row.MoveCell(cellC1, 10));
+            ICell newC1 = row.CreateCell(2);
+            Assert.Throws<ArgumentException>(() => row.MoveCell(cellC1, 10));
+            ClassicAssert.AreSame(newC1, row.GetCell(2));
+        }
+
+        [Test]
+        public void TestMoveCellOutOfRangeLeavesRowUnchanged()
+        {
+            using XSSFWorkbook workbook = new XSSFWorkbook();
+            IRow row = workbook.CreateSheet().CreateRow(0);
+            ICell cell = row.CreateCell(1);
+            cell.SetCellValue("kept");
+            int lastColumn = SpreadsheetVersion.EXCEL2007.LastColumnIndex;
+
+            Assert.Throws<ArgumentException>(() => row.MoveCell(cell, -1));
+            Assert.Throws<ArgumentException>(() => row.MoveCell(cell, lastColumn + 1));
+            ClassicAssert.AreSame(cell, row.GetCell(1));
+            ClassicAssert.AreEqual("B1", cell.Address.FormatAsString());
+            ClassicAssert.AreEqual(1, row.PhysicalNumberOfCells);
+            ClassicAssert.AreEqual(1, row.FirstCellNum);
+            ClassicAssert.AreEqual(2, row.LastCellNum);
+
+            row.MoveCell(cell, lastColumn);
+            ClassicAssert.AreSame(cell, row.GetCell(lastColumn));
+            ClassicAssert.AreEqual("kept", cell.StringCellValue);
+        }
+
+        [Test]
+        public void TestMoveCellKeepsContentAfterSaveAndReload()
+        {
+            using XSSFWorkbook workbook = new XSSFWorkbook();
+            IRow row = workbook.CreateSheet().CreateRow(0);
+            ICellStyle style = workbook.CreateCellStyle();
+            style.DataFormat = workbook.CreateDataFormat().GetFormat("0.000");
+
+            ICell text = row.CreateCell(0);
+            text.SetCellValue("text");
+            ICell number = row.CreateCell(1);
+            number.SetCellValue(1.5);
+            number.CellStyle = style;
+            ICell formula = row.CreateCell(2);
+            formula.SetCellFormula("B1*2");
+            formula.SetCellValue(3.0);
+            row.CreateCell(3).SetCellValue(true);
+
+            row.MoveCell(text, 6);
+            row.MoveCell(number, 5);
+            row.MoveCell(formula, 0);
+
+            AssertMovedContent(row);
+            using XSSFWorkbook reloaded = XSSFTestDataSamples.WriteOutAndReadBack(workbook);
+            AssertMovedContent(reloaded.GetSheetAt(0).GetRow(0));
+        }
+
+        private static void AssertMovedContent(IRow row)
+        {
+            CollectionAssert.AreEqual(new int[] { 0, 3, 5, 6 }, row.Cells.Select(c => c.ColumnIndex));
+            ClassicAssert.AreEqual("B1*2", row.GetCell(0).CellFormula);
+            ClassicAssert.AreEqual(3.0, row.GetCell(0).NumericCellValue);
+            ClassicAssert.IsTrue(row.GetCell(3).BooleanCellValue);
+            ClassicAssert.AreEqual(1.5, row.GetCell(5).NumericCellValue);
+            ClassicAssert.AreEqual("0.000", row.GetCell(5).CellStyle.GetDataFormatString());
+            ClassicAssert.AreEqual("text", row.GetCell(6).StringCellValue);
+        }
+
+        /**
+         * The r attribute of a cell is optional. Cells without it are positioned by their order in the
+         * file, so the cells next to a moved one need an explicit reference.
+         */
+        [Test]
+        public void TestMoveCellInRowWithoutCellReferences()
+        {
+            using XSSFWorkbook workbook = new XSSFWorkbook();
+            XSSFRow row = (XSSFRow)workbook.CreateSheet().CreateRow(0);
+            for (int i = 0; i < 3; i++)
+            {
+                row.CreateCell(i).SetCellValue(i);
+                row.GetCTRow().GetCArray(i).r = null;
+            }
+
+            row.MoveCell(row.GetCell(0), 4);
+
+            using XSSFWorkbook reloaded = XSSFTestDataSamples.WriteOutAndReadBack(workbook);
+            IRow row2 = reloaded.GetSheetAt(0).GetRow(0);
+            CollectionAssert.AreEqual(new int[] { 1, 2, 4 }, row2.Cells.Select(c => c.ColumnIndex));
+            CollectionAssert.AreEqual(new double[] { 1, 2, 0 }, row2.Cells.Select(c => c.NumericCellValue));
+        }
+
+        [TestCase(1)] // the master cell
+        [TestCase(2)] // a cell that only refers to the group
+        public void TestMoveSharedFormulaCell(int columnToMove)
+        {
+            // B3:D3 share a formula, B3 is the master
+            using XSSFWorkbook workbook = XSSFTestDataSamples.OpenSampleWorkbook("49872.xlsx");
+            IRow row = workbook.GetSheetAt(0).GetRow(2);
+            string[] formulas = { "B1+B2", "C1+C2", "D1+D2" };
+            CollectionAssert.AreEqual(formulas, new int[] { 1, 2, 3 }.Select(i => row.GetCell(i).CellFormula));
+            double value = row.GetCell(columnToMove).NumericCellValue;
+            string oldReference = row.GetCell(columnToMove).Address.FormatAsString();
+            ClassicAssert.IsTrue(workbook.GetCalculationChain().GetCTCalcChain().c.Exists(c => c.r == oldReference));
+
+            row.MoveCell(row.GetCell(columnToMove), 10);
+
+            ClassicAssert.IsFalse(workbook.GetCalculationChain().GetCTCalcChain().c.Exists(c => c.r == oldReference));
+            int[] columns = { 1, 2, 3 };
+            columns[columnToMove - 1] = 10;
+            CollectionAssert.AreEqual(formulas, columns.Select(i => row.GetCell(i).CellFormula));
+
+            using XSSFWorkbook reloaded = XSSFTestDataSamples.WriteOutAndReadBack(workbook);
+            IRow row2 = reloaded.GetSheetAt(0).GetRow(2);
+            CollectionAssert.AreEqual(formulas, columns.Select(i => row2.GetCell(i).CellFormula));
+            ClassicAssert.AreEqual(value, row2.GetCell(10).NumericCellValue);
+            ClassicAssert.IsNull(row2.GetCell(columnToMove));
+        }
+
+        [Test]
+        public void TestMoveSharedFormulaMasterIntoGapWithCreateMissingCellPolicy()
+        {
+            // B3:D3 share a formula, B3 is the master
+            using XSSFWorkbook workbook = XSSFTestDataSamples.OpenSampleWorkbook("49872.xlsx");
+            IRow row = workbook.GetSheetAt(0).GetRow(2);
+            row.RemoveCell(row.GetCell(2));
+            workbook.MissingCellPolicy = MissingCellPolicy.CREATE_NULL_AS_BLANK;
+            ICell master = row.GetCell(1);
+            int cellCount = row.PhysicalNumberOfCells;
+
+            row.MoveCell(master, 2);
+
+            ClassicAssert.AreEqual(cellCount, row.PhysicalNumberOfCells);
+            ClassicAssert.AreSame(master, row.GetCell(2));
+            ClassicAssert.AreEqual("B1+B2", row.GetCell(2).CellFormula);
+            ClassicAssert.AreEqual("D1+D2", row.GetCell(3).CellFormula);
+        }
+
+        [Test]
+        public void TestMoveSharedFormulaMasterWithArrayFormulaInItsRange()
+        {
+            // B3:D3 share a formula, B3 is the master
+            using XSSFWorkbook workbook = XSSFTestDataSamples.OpenSampleWorkbook("49872.xlsx");
+            ISheet sheet = workbook.GetSheetAt(0);
+            IRow row = sheet.GetRow(2);
+            row.RemoveCell(row.GetCell(2));
+            row.RemoveCell(row.GetCell(3));
+            sheet.SetArrayFormula("C1:D1*2", CellRangeAddress.ValueOf("C3:D3"));
+
+            row.MoveCell(row.GetCell(1), 10);
+
+            ClassicAssert.AreEqual("B1+B2", row.GetCell(10).CellFormula);
+            ClassicAssert.AreEqual("C1:D1*2", row.GetCell(3).CellFormula);
+        }
+
+        [Test]
+        public void TestMoveCellKeepsStyleInheritedFromColumn()
+        {
+            using XSSFWorkbook workbook = new XSSFWorkbook();
+            ISheet sheet = workbook.CreateSheet();
+            ICellStyle style = workbook.CreateCellStyle();
+            style.DataFormat = workbook.CreateDataFormat().GetFormat("0.000");
+            sheet.SetDefaultColumnStyle(1, style);
+            IRow row = sheet.CreateRow(0);
+            ICell cell = row.CreateCell(1);
+            cell.SetCellValue(1.5);
+            ClassicAssert.AreEqual("0.000", cell.CellStyle.GetDataFormatString());
+
+            row.MoveCell(cell, 5);
+
+            ClassicAssert.AreEqual("0.000", cell.CellStyle.GetDataFormatString());
+            using XSSFWorkbook reloaded = XSSFTestDataSamples.WriteOutAndReadBack(workbook);
+            ClassicAssert.AreEqual("0.000", reloaded.GetSheetAt(0).GetRow(0).GetCell(5).CellStyle.GetDataFormatString());
+        }
+
+        [Test]
+        public void TestMoveSingleCellArrayFormula()
+        {
+            using XSSFWorkbook workbook = new XSSFWorkbook();
+            ISheet sheet = workbook.CreateSheet();
+            sheet.SetArrayFormula("SUM(A2:A3*B2:B3)", CellRangeAddress.ValueOf("C1"));
+            IRow row = sheet.GetRow(0);
+            ICell cell = row.GetCell(2);
+            cell.SetCellValue(7.0);
+
+            row.MoveCell(cell, 4);
+            // The old position is an ordinary cell again
+            row.CreateCell(2).SetCellValue("plain");
+
+            using XSSFWorkbook reloaded = XSSFTestDataSamples.WriteOutAndReadBack(workbook);
+            foreach (IRow r in new IRow[] { row, reloaded.GetSheetAt(0).GetRow(0) })
+            {
+                ClassicAssert.IsTrue(r.GetCell(4).IsPartOfArrayFormulaGroup);
+                ClassicAssert.AreEqual("E1", r.GetCell(4).ArrayFormulaRange.FormatAsString());
+                ClassicAssert.AreEqual("SUM(A2:A3*B2:B3)", r.GetCell(4).CellFormula);
+                ClassicAssert.AreEqual(7.0, r.GetCell(4).NumericCellValue);
+                ClassicAssert.IsFalse(r.GetCell(2).IsPartOfArrayFormulaGroup);
+                ClassicAssert.AreEqual("plain", r.GetCell(2).StringCellValue);
+            }
+        }
+
+        [Test]
+        public void TestMoveCellCannotChangePartOfArrayFormula()
+        {
+            using XSSFWorkbook workbook = new XSSFWorkbook();
+            ISheet sheet = workbook.CreateSheet();
+            sheet.SetArrayFormula("A2:B2*2", CellRangeAddress.ValueOf("C1:D1"));
+            IRow row = sheet.GetRow(0);
+
+            Assert.Throws<InvalidOperationException>(() => row.MoveCell(row.GetCell(2), 5));
+            Assert.Throws<InvalidOperationException>(() => row.MoveCell(row.GetCell(3), 5));
+
+            ClassicAssert.IsNull(row.GetCell(5));
+            ClassicAssert.AreEqual("A2:B2*2", row.GetCell(2).CellFormula);
+            ClassicAssert.AreEqual("C1:D1", row.GetCell(3).ArrayFormulaRange.FormatAsString());
+        }
+
+        [Test]
+        public void TestMoveCellIntoGapOfArrayFormulaRange()
+        {
+            using XSSFWorkbook workbook = new XSSFWorkbook();
+            ISheet sheet = workbook.CreateSheet();
+            sheet.SetArrayFormula("A2:B2*2", CellRangeAddress.ValueOf("C1:D1"));
+            // Files may leave out cells of an array formula range
+            ((XSSFRow)sheet.GetRow(0)).GetCTRow().c.RemoveAt(1);
+            using XSSFWorkbook reloaded = new XSSFWorkbook();
+            XSSFSheet sheet2 = (XSSFSheet)reloaded.CreateSheet();
+            XSSFRow row = new XSSFRow(((XSSFRow)sheet.GetRow(0)).GetCTRow(), sheet2);
+            ICell cell = row.CreateCell(0);
+            cell.SetCellValue("kept");
+
+            Assert.Throws<InvalidOperationException>(() => row.MoveCell(cell, 3));
+
+            ClassicAssert.AreSame(cell, row.GetCell(0));
+            ClassicAssert.IsNull(row.GetCell(3));
+            ClassicAssert.AreEqual("kept", cell.StringCellValue);
         }
 
     }
