@@ -508,9 +508,9 @@ namespace NPOI.OpenXml4Net.OPC
             if (other is PackagePartName name)
             {
                 // String.equals() is compatible with our compareTo(), but cheaper
-                return this.partNameURI.OriginalString.ToLower().Equals
+                return this.partNameURI.OriginalString.ToLowerInvariant().Equals
                 (
-                    name.partNameURI.OriginalString.ToLower()
+                    name.partNameURI.OriginalString.ToLowerInvariant()
                 );
             }
             else
@@ -522,7 +522,7 @@ namespace NPOI.OpenXml4Net.OPC
 
         public override int GetHashCode()
         {
-            return this.partNameURI.OriginalString.ToLower().GetHashCode();
+            return this.partNameURI.OriginalString.ToLowerInvariant().GetHashCode();
         }
 
 
@@ -579,8 +579,8 @@ namespace NPOI.OpenXml4Net.OPC
 
             return Compare
             (
-                obj1.URI.OriginalString.ToLower(),
-                obj2.URI.OriginalString.ToLower()
+                obj1.URI.OriginalString.ToLowerInvariant(),
+                obj2.URI.OriginalString.ToLowerInvariant()
             );
         }
 

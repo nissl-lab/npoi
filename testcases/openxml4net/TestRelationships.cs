@@ -15,13 +15,18 @@
    limitations under the License.
 ==================================================================== */
 
+using ICSharpCode.SharpZipLib.Zip;
 using NPOI.Util;
 using NPOI.OpenXml4Net.OPC;
 using System;
 using NUnit.Framework;using NUnit.Framework.Legacy;
 using TestCases.OpenXml4Net;
+using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
+using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
 using NPOI.XWPF.UserModel;
 namespace TestCases.OpenXml4Net.OPC
 {
@@ -463,6 +468,113 @@ namespace TestCases.OpenXml4Net.OPC
             ClassicAssert.IsTrue(foundTheme1, "Theme1 not found in " + Arrays.ToString(p.GetParts().ToArray()));
         }
 
+        [Test]
+        public void TestOpenPackageWithTurkishCulture()
+        {
+            // In tr-TR, "I".ToLower() is the dotless "ı", so "Internal" and ".GIF" must not become "ınternal" and ".gıf"
+            byte[] file = CreatePackage(new Dictionary<string, string>
+            {
+                { "[Content_Types].xml",
+                    "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
+                    + "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>"
+                    + "<Default Extension=\"xml\" ContentType=\"application/xml\"/>"
+                    + "<Default Extension=\"gif\" ContentType=\"image/gif\"/>"
+                    + "</Types>" },
+                { "_rels/.rels",
+                    "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+                    + "<Relationship Id=\"rId1\" Type=\"" + PackageRelationshipTypes.CORE_DOCUMENT + "\""
+                    + " Target=\"xl/workbook.xml\" TargetMode=\"Internal\"/>"
+                    + "</Relationships>" },
+                { "xl/workbook.xml", "<workbook/>" },
+                { "xl/media/image1.GIF", "GIF89a" },
+            });
+
+            CultureInfo originalCulture = Thread.CurrentThread.CurrentCulture;
+            try
+            {
+                Thread.CurrentThread.CurrentCulture = CultureInfo.CreateSpecificCulture("en-US");
+                PackagePartName upperCaseName = PackagingUriHelper.CreatePartName("/xl/media/image1.GIF");
+                Dictionary<PackagePartName, string> names = new Dictionary<PackagePartName, string>
+                {
+                    { upperCaseName, "image1" }
+                };
+
+                Thread.CurrentThread.CurrentCulture = CultureInfo.CreateSpecificCulture("tr-TR");
+
+                // the hash code must not depend on the culture either
+                ClassicAssert.IsTrue(names.ContainsKey(upperCaseName));
+                ClassicAssert.IsTrue(names.ContainsKey(PackagingUriHelper.CreatePartName("/xl/media/image1.gif")));
+
+                OPCPackage pkg = OPCPackage.Open(new MemoryStream(file));
+                PackageRelationship rel = pkg.GetRelationshipsByType(PackageRelationshipTypes.CORE_DOCUMENT).GetRelationship(0);
+                ClassicAssert.AreEqual(TargetMode.Internal, rel.TargetMode);
+
+                PackagePart image = pkg.GetPart(PackagingUriHelper.CreatePartName("/xl/media/image1.GIF"));
+                ClassicAssert.IsNotNull(image);
+                ClassicAssert.AreEqual("image/gif", image.ContentType);
+
+                ClassicAssert.AreEqual("image/gif", ContentTypes.GetContentTypeFromFileExtension("thumbnail.GIF"));
+                ClassicAssert.AreEqual(PackagingUriHelper.CreatePartName("/xl/media/image1.gif"), image.PartName);
+            }
+            finally
+            {
+                Thread.CurrentThread.CurrentCulture = originalCulture;
+            }
+        }
+
+        [TestCase("en-US")]
+        [TestCase("tr-TR")]
+        public void TestRemoveLastPartWithUpperCaseExtension(string culture)
+        {
+            CultureInfo originalCulture = Thread.CurrentThread.CurrentCulture;
+            try
+            {
+                Thread.CurrentThread.CurrentCulture = CultureInfo.CreateSpecificCulture(culture);
+
+                using MemoryStream stream = new MemoryStream();
+                OPCPackage pkg = OPCPackage.Create(stream);
+                PackagePartName first = PackagingUriHelper.CreatePartName("/media/image1.GIF");
+                PackagePartName second = PackagingUriHelper.CreatePartName("/media/image2.gif");
+                pkg.CreatePart(first, "image/gif");
+                pkg.CreatePart(second, "image/gif");
+
+                // the default is kept as long as another part uses it, and removed with the last one
+                pkg.RemovePart(second);
+                StringAssert.Contains("Extension=\"gif\"", SaveAndReadContentTypes(pkg));
+                pkg.RemovePart(first);
+                StringAssert.DoesNotContain("Extension=\"gif\"", SaveAndReadContentTypes(pkg));
+            }
+            finally
+            {
+                Thread.CurrentThread.CurrentCulture = originalCulture;
+            }
+        }
+
+        private static string SaveAndReadContentTypes(OPCPackage pkg)
+        {
+            using MemoryStream saved = new MemoryStream();
+            pkg.Save(saved);
+            using ZipFile zip = new ZipFile(new MemoryStream(saved.ToArray()));
+            using StreamReader reader = new StreamReader(zip.GetInputStream(zip.GetEntry("[Content_Types].xml")));
+            return reader.ReadToEnd();
+        }
+
+        private static byte[] CreatePackage(Dictionary<string, string> entries)
+        {
+            using MemoryStream stream = new MemoryStream();
+            using (ZipOutputStream zip = new ZipOutputStream(stream))
+            {
+                zip.IsStreamOwner = false;
+                foreach (KeyValuePair<string, string> entry in entries)
+                {
+                    byte[] content = Encoding.UTF8.GetBytes(entry.Value);
+                    zip.PutNextEntry(new ZipEntry(entry.Key));
+                    zip.Write(content, 0, content.Length);
+                    zip.CloseEntry();
+                }
+            }
+            return stream.ToArray();
+        }
+
     }
 }
-

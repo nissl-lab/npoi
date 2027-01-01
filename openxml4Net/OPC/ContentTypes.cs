@@ -99,7 +99,7 @@ namespace NPOI.OpenXml4Net.OPC
         public static String GetContentTypeFromFileExtension(String filename)
         {
             String extension = filename.Substring(filename.LastIndexOf('.') + 1)
-                    .ToLower();
+                    .ToLowerInvariant();
             if (extension.Equals(EXTENSION_JPG_1)
                     || extension.Equals(EXTENSION_JPG_2))
                 return IMAGE_JPEG;
