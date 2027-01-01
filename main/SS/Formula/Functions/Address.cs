@@ -114,8 +114,8 @@ namespace NPOI.SS.Formula.Functions
                 {
                     // R1C1 style: Excel puts the row and column numbers themselves in brackets for
                     // the relative parts, e.g. ADDRESS(2,3,4,FALSE) is R[2]C[3]
-                    AppendR1C1Part(sb, 'R', row, pAbsRow);
-                    AppendR1C1Part(sb, 'C', col, pAbsCol);
+                    AppendR1C1Part(sb, 'R', row, pAbsRow, SpreadsheetVersion.EXCEL2007.MaxRows);
+                    AppendR1C1Part(sb, 'C', col, pAbsCol, SpreadsheetVersion.EXCEL2007.MaxColumns);
                 }
 
                 return new StringEval(sb.ToString());
@@ -127,14 +127,24 @@ namespace NPOI.SS.Formula.Functions
             }
         }
 
-        private static void AppendR1C1Part(StringBuilder sb, char prefix, int value, bool absolute)
+        /// <summary>
+        /// Appends the row or column part of an R1C1 style reference. An absolute part has to be between
+        /// 1 and <paramref name="max"/>. A relative part is an offset, so it can be zero or negative, but
+        /// it has to be smaller than <paramref name="max"/> in either direction.
+        /// </summary>
+        private static void AppendR1C1Part(StringBuilder sb, char prefix, int value, bool absolute, int max)
         {
+            if (absolute ? value < 1 || value > max : value <= -max || value >= max)
+            {
+                throw new EvaluationException(ErrorEval.VALUE_INVALID);
+            }
+
             sb.Append(prefix);
             if (absolute)
             {
                 sb.Append(value);
             }
-            else
+            else if (value != 0) // Excel writes an offset of zero without brackets, e.g. RC[3]
             {
                 sb.Append('[').Append(value).Append(']');
             }
