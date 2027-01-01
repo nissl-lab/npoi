@@ -199,8 +199,7 @@ namespace NPOI.POIFS.FileSystem
 
             for (int i = 0; i < _marked_offset_count; i++)
             {
-                _data.MoveNext();
-                _buffer = _data.Current;
+                NextBlock();
                 _current_offset += _buffer.Remain;
             }
 
@@ -210,8 +209,7 @@ namespace NPOI.POIFS.FileSystem
             if (_current_offset != _marked_offset)
             {
                 // Grab the right block
-                _data.MoveNext();
-                _buffer = _data.Current;
+                NextBlock();
                 _current_block_count++;
 
                 // Skip to the right place in it
@@ -279,6 +277,22 @@ namespace NPOI.POIFS.FileSystem
             }
         }
 
+        /// <summary>
+        /// Makes the next block of the document the current one.
+        /// </summary>
+        /// <exception cref="IOException">if there are fewer blocks than the declared size needs</exception>
+        private void NextBlock()
+        {
+            // Unlike next() in Java, MoveNext() does not throw at the end. Without this check the
+            // used up block stays the current one, and ReadFully() never gets any further.
+            if (!_data.MoveNext())
+            {
+                throw new IOException("The document ends after " + _current_offset
+                    + " bytes, but its declared size is " + _document_size + " bytes");
+            }
+            _buffer = _data.Current;
+        }
+
         public override void ReadFully(byte[] buf, int off, int len)
         {
             if (len < 0)
@@ -293,11 +307,8 @@ namespace NPOI.POIFS.FileSystem
                 // if (_buffer == null || _buffer.remaining() == 0)
                 if (_buffer == null || _buffer.Remain == 0)
                 {
+                    NextBlock();
                     _current_block_count++;
-                    //_buffer = _data.next();
-                    _data.MoveNext();
-                    _buffer = _data.Current;
-
                 }
 
                 int limit = Math.Min(len - read, _buffer.Remain);

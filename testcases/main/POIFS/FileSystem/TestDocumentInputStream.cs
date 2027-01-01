@@ -29,9 +29,13 @@
 using System;
 using System.Collections;
 using System.IO;
+using System.Text;
+using System.Threading.Tasks;
 
 using NUnit.Framework;using NUnit.Framework.Legacy;
 
+using NPOI.HSSF.UserModel;
+using NPOI.POIFS.Common;
 using NPOI.POIFS.FileSystem;
 using NPOI.Util;
 using NPOI.POIFS.Storage;
@@ -629,6 +633,83 @@ namespace TestCases.POIFS.FileSystem
             {
                 npoifs.Close();
             }
+        }
+
+        /**
+         * A damaged or hostile file can declare a size that its blocks do not hold. Reading past
+         * the last block has to fail. It used to go on forever, see GitHub issue 1844.
+         */
+        [TestCase(100, 4000)]     // in the mini stream
+        [TestCase(5000, 100000)]  // in blocks of its own
+        public void TestReadPastTheLastBlock(int length, int declaredSize)
+        {
+            byte[] data = new byte[length];
+            new Random(1844).NextBytes(data);
+
+            byte[] damaged = CreateFile("Document", new MemoryStream(data), declaredSize);
+            NPOIFSFileSystem fs = new NPOIFSFileSystem(new MemoryStream(damaged));
+            DocumentInputStream stream = fs.Root.CreateDocumentInputStream("Document");
+            ClassicAssert.AreEqual(declaredSize, stream.Available());
+
+            byte[] read = new byte[length];
+            stream.ReadFully(read);
+            ClassicAssert.AreEqual(data, read);
+
+            Assert.That(ErrorOf(() => stream.ReadFully(new byte[stream.Available()])), Is.InstanceOf<IOException>());
+            Assert.That(ErrorOf(() => stream.Read()), Is.InstanceOf<IOException>());
+            fs.Close();
+        }
+
+        /**
+         * The same when opening a workbook whose second half is missing.
+         */
+        [Test]
+        public void TestOpenWorkbookWithMissingBlocks()
+        {
+            HSSFWorkbook workbook = new HSSFWorkbook();
+            workbook.CreateSheet();
+            byte[] records = workbook.GetBytes();
+            int available = records.Length / 2 / POIFSConstants.SMALL_BLOCK_SIZE * POIFSConstants.SMALL_BLOCK_SIZE;
+
+            byte[] damaged = CreateFile("Workbook", new MemoryStream(records, 0, available), records.Length);
+            Assert.That(ErrorOf(() => new HSSFWorkbook(new MemoryStream(damaged))),
+                Is.InstanceOf<RecordFormatException>().With.InnerException.InstanceOf<IOException>());
+        }
+
+        /** A file with one document, whose directory entry declares another size than the content has. */
+        private static byte[] CreateFile(string name, Stream content, int declaredSize)
+        {
+            MemoryStream output = new MemoryStream();
+            NPOIFSFileSystem fs = new NPOIFSFileSystem();
+            fs.CreateDocument(content, name);
+            fs.WriteFileSystem(output);
+            fs.Close();
+
+            const int sizeOffset = 0x78;
+            byte[] file = output.ToArray();
+            int entry = Encoding.Unicode.GetString(file).IndexOf(name + "\0", StringComparison.Ordinal) * 2;
+            ClassicAssert.Greater(entry, 0);
+            LittleEndian.PutInt(file, entry + sizeOffset, declaredSize);
+            return file;
+        }
+
+        /** The error of an action, which also has to end: an endless loop fails the test. */
+        private static Exception ErrorOf(Action action)
+        {
+            Task<Exception> task = Task.Run(() =>
+            {
+                try
+                {
+                    action();
+                    return null;
+                }
+                catch (Exception e)
+                {
+                    return e;
+                }
+            });
+            ClassicAssert.IsTrue(task.Wait(TimeSpan.FromSeconds(20)), "still reading after 20 seconds");
+            return task.Result;
         }
     }
 }
