@@ -624,8 +624,6 @@ namespace NPOI.XSSF.UserModel
         internal void Shift(int n)
         {
             int rownum = RowNum + n;
-            Model.CalculationChain calcChain = ((XSSFWorkbook)_sheet.Workbook).GetCalculationChain();
-            int sheetId = (int)_sheet.sheet.sheetId;
             string msg = "Row[rownum=" + RowNum + "] contains cell(s) included in a multi-cell array formula. " +
                     "You cannot change part of an array.";
             foreach (ICell c in this)
@@ -634,12 +632,6 @@ namespace NPOI.XSSF.UserModel
                 if (cell.IsPartOfArrayFormulaGroup)
                 {
                     cell.NotifyArrayFormulaChanging(msg);
-                }
-
-                //remove the reference in the calculation chain
-                if (calcChain != null)
-                {
-                    calcChain.RemoveItem(sheetId, cell.GetReference());
                 }
 
                 CT_Cell CT_Cell = cell.GetCTCell();

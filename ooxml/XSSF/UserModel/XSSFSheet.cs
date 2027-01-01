@@ -5874,6 +5874,9 @@ namespace NPOI.XSSF.UserModel
 
             IEnumerable<CT_Shape> ctShapes = GetVMLDrawing(false)?.GetItems().OfType<CT_Shape>();
 
+            GetWorkbook().GetCalculationChain()?.RemoveItems(
+                (int) sheet.sheetId, cell => cell.Row >= startRow && cell.Row <= endRow);
+
             foreach(KeyValuePair<int, XSSFRow> rowDict in _rows)
             {
                 XSSFRow row = rowDict.Value;
@@ -5991,6 +5994,9 @@ namespace NPOI.XSSF.UserModel
             var sortedColumns = n < 0
                 ? new SortedDictionary<int, XSSFColumn>(_columns)
                 : new SortedDictionary<int, XSSFColumn>(_columns).Reverse();
+
+            GetWorkbook().GetCalculationChain()?.RemoveItems(
+                (int) sheet.sheetId, cell => cell.Column >= startColumn && cell.Column <= endColumn);
 
             foreach(KeyValuePair<int, XSSFColumn> columnDict in sortedColumns)
             {
