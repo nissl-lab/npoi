@@ -699,6 +699,7 @@ namespace NPOI.XSSF.UserModel
                     AddRelation(rp, clonedDg);
                 }
             }
+            clonedSheet.CloneTables();
             return clonedSheet;
         }
 
