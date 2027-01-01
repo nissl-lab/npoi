@@ -96,5 +96,37 @@ namespace TestCases.XSSF.Model
             int cnt3 = chain.GetCTCalcChain().c.Count;
             ClassicAssert.AreEqual(0, cnt3);
         }
+
+        [Test]
+        public void ShiftRowsRemovesOnlyShiftedCells()
+        {
+            XSSFWorkbook wb = XSSFTestDataSamples.OpenSampleWorkbook("TwoFunctions.xlsx");
+            CT_CalcChain chain = wb.GetCalculationChain().GetCTCalcChain();
+            chain.c[1].iSpecified = false;
+            chain.AddC(new CT_CalcCell { i = 2, iSpecified = true, r = "A5" });
+
+            wb.GetSheet("Sheet1").ShiftRows(4, 4, 1);
+
+            ClassicAssert.AreEqual(2, chain.c.Count);
+            ClassicAssert.AreEqual("A4", chain.c[0].r);
+            ClassicAssert.AreEqual(1, chain.c[0].i);
+            ClassicAssert.IsTrue(chain.c[0].iSpecified);
+            ClassicAssert.AreEqual("A5", chain.c[1].r);
+            ClassicAssert.AreEqual(2, chain.c[1].i);
+        }
+
+        [Test]
+        public void ShiftColumnsRemovesOnlyShiftedCells()
+        {
+            XSSFWorkbook wb = XSSFTestDataSamples.OpenSampleWorkbook("TwoFunctions.xlsx");
+            CT_CalcChain chain = wb.GetCalculationChain().GetCTCalcChain();
+            chain.AddC(new CT_CalcCell { i = 2, iSpecified = true, r = "A5" });
+
+            ((XSSFSheet) wb.GetSheet("Sheet1")).ShiftColumns(0, 0, 1);
+
+            ClassicAssert.AreEqual(1, chain.c.Count);
+            ClassicAssert.AreEqual("A5", chain.c[0].r);
+            ClassicAssert.AreEqual(2, chain.c[0].i);
+        }
     }
 }

@@ -603,9 +603,6 @@ namespace NPOI.XSSF.UserModel
         internal void Shift(int n)
         {
             int columnNum = ColumnNum + n;
-            CalculationChain calcChain =
-                ((XSSFWorkbook)_sheet.Workbook).GetCalculationChain();
-            int sheetId = (int)_sheet.sheet.sheetId;
             string msg = "Column[columnNum=" + ColumnNum + "] contains cell(s) " +
                 "included in a multi-cell array formula. You cannot change " +
                 "part of an array.";
@@ -618,9 +615,6 @@ namespace NPOI.XSSF.UserModel
                 {
                     cell.NotifyArrayFormulaChanging(msg);
                 }
-
-                //remove the reference in the calculation chain
-                calcChain?.RemoveItem(sheetId, cell.GetReference());
 
                 CT_Cell ctCell = cell.GetCTCell();
                 string r = new CellReference(cell.RowIndex, columnNum)

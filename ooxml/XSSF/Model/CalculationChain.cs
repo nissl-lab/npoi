@@ -20,6 +20,7 @@ using System.Collections.Generic;
 using System.IO;
 using NPOI.OpenXml4Net.OPC;
 using NPOI.OpenXmlFormats.Spreadsheet;
+using NPOI.SS.Util;
 using System.Xml;
 
 namespace NPOI.XSSF.Model
@@ -118,6 +119,39 @@ namespace NPOI.XSSF.Model
                     break;
                 }
             }
+        }
+
+        internal void RemoveItems(int sheetId, Predicate<CellAddress> match)
+        {
+            int id = -1;
+            bool removedSheetId = false;
+            List<CT_CalcCell> kept = new List<CT_CalcCell>();
+
+            foreach (CT_CalcCell cell in chain.c)
+            {
+                //If sheet Id  is omitted, it is assumed to be the same as the value of the previous cell.
+                if (cell.iSpecified)
+                {
+                    id = cell.i;
+                    removedSheetId = false;
+                }
+
+                if (id == sheetId && match(new CellAddress(cell.r)))
+                {
+                    removedSheetId |= cell.iSpecified;
+                    continue;
+                }
+
+                if (removedSheetId)
+                {
+                    cell.i = id;
+                    cell.iSpecified = true;
+                    removedSheetId = false;
+                }
+                kept.Add(cell);
+            }
+
+            chain.c = kept;
         }
     }
 }
