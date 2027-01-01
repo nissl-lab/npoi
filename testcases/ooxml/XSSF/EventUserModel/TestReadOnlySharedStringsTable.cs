@@ -32,6 +32,7 @@ namespace TestCases.XSSF.EventUserModel
     using NPOI.XSSF.Model;
     using NPOI.XSSF.UserModel;
     using NPOI.XSSF.EventUserModel;
+    using NPOI.XSSF.Extractor;
     using NUnit.Framework;
     using NPOI.OpenXmlFormats.Spreadsheet;
     using NUnit.Framework.Legacy;
@@ -109,6 +110,57 @@ namespace TestCases.XSSF.EventUserModel
 
             OPCPackage pkg = OPCPackage.Open(_ssTests.OpenResourceAsStream("noSharedStringTable.xlsx"));
             assertEmptySST(pkg);
+        }
+
+        [Test]
+        public void TestEmptyElements()
+        {
+            string xml = "<sst xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" count=\"5\" uniqueCount=\"5\">\n" +
+                "  <si><t>first</t></si>\n" +
+                "  <si/>\n" +
+                "  <si><t/></si>\n" +
+                "  <si>\n    <r><t/></r>\n    <r><t>rich</t></r>\n  </si>\n" +
+                "  <si><t>last</t></si>\n" +
+                "</sst>";
+
+            using OPCPackage pkg = OPCPackage.Open(_ssTests.OpenResourceAsStream("noSharedStringTable.xlsx"));
+            ReadOnlySharedStringsTable rtbl = new ReadOnlySharedStringsTable(pkg);
+            rtbl.ReadFrom(new MemoryStream(Encoding.UTF8.GetBytes(xml)));
+
+            CollectionAssert.AreEqual(new[] { "first", "", "", "rich", "last" }, rtbl.Items);
+        }
+
+        [Test]
+        public void TestCellsAfterEmptyString()
+        {
+            using MemoryStream stream = new MemoryStream();
+            using(XSSFWorkbook wb = new XSSFWorkbook())
+            {
+                var row = wb.CreateSheet("Sheet1").CreateRow(0);
+                row.CreateCell(0).SetCellValue("a");
+                row.CreateCell(1).SetCellValue("remove");
+                row.CreateCell(2).SetCellValue("b");
+                row.CreateCell(3).SetCellValue("c");
+                wb.Write(stream, true);
+            }
+
+            stream.Position = 0;
+            using OPCPackage pkg = OPCPackage.Open(stream);
+            PackagePart part = pkg.GetPartsByName(new Regex("/xl/sharedStrings.xml"))[0];
+            string xml;
+            using(StreamReader reader = new StreamReader(part.GetInputStream()))
+            {
+                xml = reader.ReadToEnd();
+            }
+            string changed = Regex.Replace(xml, "<si><t[^>]*>remove</t></si>", "<si/>");
+            ClassicAssert.AreNotEqual(xml, changed);
+            using(StreamWriter writer = new StreamWriter(part.GetOutputStream()))
+            {
+                writer.Write(changed);
+            }
+
+            XSSFEventBasedExcelExtractor extractor = new XSSFEventBasedExcelExtractor(pkg);
+            ClassicAssert.AreEqual("Sheet1\na\t\tb\tc\n", extractor.Text);
         }
 
         private void assertEmptySST(OPCPackage pkg)

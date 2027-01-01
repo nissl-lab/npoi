@@ -173,6 +173,11 @@ namespace NPOI.XSSF.EventUserModel
                     {
                         //begin element
                         StartElement(reader);
+                        // there is no end element for an empty tag, e.g. <si/>
+                        if(reader.IsEmptyElement)
+                        {
+                            EndElement(reader);
+                        }
                     }
                     else if(reader.NodeType == XmlNodeType.EndElement)
                     {
