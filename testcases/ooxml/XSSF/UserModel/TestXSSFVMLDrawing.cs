@@ -244,7 +244,8 @@ namespace TestCases.XSSF.UserModel
             ClassicAssert.AreEqual("_x0000_s232730", ((CT_Shape)vml.GetItems()[0]).spid);
             var id = vml.AllocateShapeId(1025);
             ClassicAssert.AreEqual(232731, id);
-            var ole = vml.newOleShape(new XSSFClientAnchor(0, 0, 0, 0, 0, 0, 2, 3),
+            using var workbook = new XSSFWorkbook();
+            var ole = vml.newOleShape((XSSFSheet)workbook.CreateSheet(), new XSSFClientAnchor(0, 0, 0, 0, 0, 0, 2, 3),
                 "rId1", "_x0000_s" + id);
             ClassicAssert.AreEqual("_x0000_s232731", ole.id);
             ClassicAssert.AreEqual("_x0000_s232732", vml.newCommentShape().id);

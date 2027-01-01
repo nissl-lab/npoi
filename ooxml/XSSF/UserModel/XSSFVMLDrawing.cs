@@ -346,7 +346,7 @@ namespace NPOI.XSSF.UserModel
             return _shapeId;
         }
 
-        internal CT_Shape newOleShape(XSSFClientAnchor anchor, string imageRelId, string shapeId)
+        internal CT_Shape newOleShape(XSSFSheet sheet, XSSFClientAnchor anchor, string imageRelId, string shapeId)
         {
             EnsureOleShapetype();
 
@@ -354,7 +354,28 @@ namespace NPOI.XSSF.UserModel
 
             shape.id = shapeId;
             shape.type = "#" + OLE_SHAPE_TYPE_ID;
-            shape.style = "position:absolute;margin-left:0;margin-top:0;width:72pt;height:72pt;z-index:1";
+            double ColumnPoints(int start, int end)
+            {
+                double pixels = 0;
+                for (int col = start; col < end; col++)
+                    pixels += sheet.GetColumnWidthInPixels(col);
+                return pixels * Units.EMU_PER_PIXEL / Units.EMU_PER_POINT;
+            }
+
+            double RowPoints(int start, int end)
+            {
+                double points = 0;
+                for (int row = start; row < end; row++)
+                    points += sheet.GetRow(row)?.HeightInPoints ?? sheet.DefaultRowHeightInPoints;
+                return points;
+            }
+
+            double left = ColumnPoints(0, anchor.Col1) + Units.ToPoints(anchor.Dx1);
+            double top = RowPoints(0, anchor.Row1) + Units.ToPoints(anchor.Dy1);
+            double width = ColumnPoints(anchor.Col1, anchor.Col2) + Units.ToPoints(anchor.Dx2 - anchor.Dx1);
+            double height = RowPoints(anchor.Row1, anchor.Row2) + Units.ToPoints(anchor.Dy2 - anchor.Dy1);
+            shape.style = FormattableString.Invariant(
+                $"position:absolute;margin-left:{left:0.###}pt;margin-top:{top:0.###}pt;width:{width:0.###}pt;height:{height:0.###}pt;z-index:1");
             shape.ole = "";
             shape.fillcolor = ("window [65]");
             shape.AddNewFill().color2 = ("window [65]");

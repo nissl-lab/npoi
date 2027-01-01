@@ -461,7 +461,10 @@ namespace NPOI.XSSF.UserModel
             XSSFWorkbook wb = sheet.Workbook as XSSFWorkbook;
             int sheetIndex = wb.GetSheetIndex(sheet);
             var vml = sheet.GetVMLDrawing(true);
-            long shapeId = vml.AllocateShapeId(checked((int)((sheetIndex + 1) * 1024 + NewShapeId())));
+            var drawingIds = GetDrawingShapeIds();
+            int shapeId = vml.AllocateShapeId(checked((int)((sheetIndex + 1) * 1024 + NewShapeId())));
+            while (drawingIds.Contains((uint)shapeId))
+                shapeId = vml.AllocateShapeId(checked(shapeId + 1));
 
             // add reference to OLE part
             PackagePartName olePN;
@@ -564,7 +567,7 @@ namespace NPOI.XSSF.UserModel
             {
                 vmlImgRel = vmlPart.AddRelationship(imgPN, TargetMode.Internal, PackageRelationshipTypes.IMAGE_PART);
             }
-            vml.newOleShape((XSSFClientAnchor)anchor, vmlImgRel?.Id, "_x0000_s" + shapeId);
+            vml.newOleShape(sheet, (XSSFClientAnchor)anchor, vmlImgRel?.Id, "_x0000_s" + shapeId);
 
             return shape;
         }
@@ -642,6 +645,40 @@ namespace NPOI.XSSF.UserModel
 
             // TODO: handle vflip/hflip
             return xfrm;
+        }
+
+        private HashSet<uint> GetDrawingShapeIds()
+        {
+            var ids = new HashSet<uint>();
+            void Add(uint? id)
+            {
+                if (id.HasValue)
+                    ids.Add(id.Value);
+            }
+
+            void AddGroup(CT_GroupShape group)
+            {
+                Add(group.nvGrpSpPr?.cNvPr?.id);
+                foreach (var shape in group.Shapes)
+                    Add(shape.nvSpPr?.cNvPr?.id);
+                foreach (var picture in group.Pictures)
+                    Add(picture.nvPicPr?.cNvPr?.id);
+                foreach (var connector in group.Connectors)
+                    Add(connector.nvCxnSpPr?.cNvPr?.id);
+                foreach (var child in group.Groups)
+                    AddGroup(child);
+            }
+
+            foreach (var anchor in drawing.CellAnchors)
+            {
+                Add(anchor.sp?.nvSpPr?.cNvPr?.id);
+                Add(anchor.picture?.nvPicPr?.cNvPr?.id);
+                Add(anchor.connector?.nvCxnSpPr?.cNvPr?.id);
+                Add(anchor.graphicFrame?.nvGraphicFramePr?.cNvPr?.id);
+                if (anchor.groupShape != null)
+                    AddGroup(anchor.groupShape);
+            }
+            return ids;
         }
 
         private long NewShapeId()

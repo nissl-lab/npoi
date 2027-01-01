@@ -340,6 +340,56 @@ namespace TestCases.SS.UserModel
             ClassicAssert.AreEqual(anchor.Dy2, objectAnchor.to.rowOff);
         }
 
+        [Test]
+        public void EmbedXSSF_SavesOleGeometry()
+        {
+            using var workbook = new XSSFWorkbook();
+            var sheet = (XSSFSheet)workbook.CreateSheet();
+            sheet.SetColumnWidth(0, 8 * 256);
+            sheet.SetColumnWidth(1, 16 * 256);
+            sheet.CreateRow(0).HeightInPoints = 24;
+            sheet.CreateRow(1).HeightInPoints = 36;
+            var drawing = sheet.CreateDrawingPatriarch();
+            int picture = workbook.AddPicture(GetSamplePng(), PictureType.PNG);
+            int first = workbook.AddOlePackage(Encoding.UTF8.GetBytes("one"), "one.txt", "one.txt", "one.txt");
+            int second = workbook.AddOlePackage(Encoding.UTF8.GetBytes("two"), "two.txt", "two.txt", "two.txt");
+            int px = Units.EMU_PER_PIXEL;
+            drawing.CreateObjectData(drawing.CreateAnchor(0, 0, 0, 0, 0, 0, 1, 1), first, picture);
+            drawing.CreateObjectData(drawing.CreateAnchor(2 * px, 4 * px, 6 * px, 8 * px, 1, 1, 2, 2), second, picture);
+
+            using var reopened = (XSSFWorkbook)XSSFTestDataSamples.WriteOutAndReadBack(workbook);
+            var shapes = ((XSSFSheet)reopened.GetSheetAt(0)).GetVMLDrawing(false).GetItems().OfType<CT_Shape>().ToList();
+            ClassicAssert.AreEqual(2, shapes.Count);
+            StringAssert.Contains("margin-left:0pt;margin-top:0pt;width:42.01pt;height:24pt", shapes[0].style);
+            StringAssert.Contains("margin-left:43.51pt;margin-top:27pt;width:87.02pt;height:39pt", shapes[1].style);
+        }
+
+        [Test]
+        public void EmbedXSSF_AvoidsExistingDrawingId()
+        {
+            using var workbook = new XSSFWorkbook();
+            var sheet = (XSSFSheet)workbook.CreateSheet();
+            var drawing = (XSSFDrawing)sheet.CreateDrawingPatriarch();
+            int picture = workbook.AddPicture(GetSamplePng(), PictureType.PNG);
+            drawing.CreatePicture(drawing.CreateAnchor(0, 0, 0, 0, 0, 0, 2, 2), picture);
+            drawing.GetCTDrawing().CellAnchors.Single().picture.nvPicPr.cNvPr.id = 1027;
+            for (int row = 0; row < 2; row++)
+            {
+                var comment = drawing.CreateCellComment(drawing.CreateAnchor(0, 0, 0, 0, 3, row, 5, row + 1));
+                comment.String = workbook.GetCreationHelper().CreateRichTextString("comment");
+                sheet.CreateRow(row).CreateCell(3).CellComment = comment;
+            }
+            int package = workbook.AddOlePackage(Encoding.UTF8.GetBytes("payload"), "a.txt", "a.txt", "a.txt");
+            drawing.CreateObjectData(drawing.CreateAnchor(0, 0, 0, 0, 0, 3, 2, 6), package, picture);
+
+            using var reopened = (XSSFWorkbook)XSSFTestDataSamples.WriteOutAndReadBack(workbook);
+            var saved = (XSSFSheet)reopened.GetSheetAt(0);
+            var anchors = saved.GetDrawingPatriarch().GetCTDrawing().CellAnchors;
+            var ids = anchors.Select(a => a.picture?.nvPicPr.cNvPr.id ?? a.sp.nvSpPr.cNvPr.id).ToArray();
+            Assert.That(ids, Is.EquivalentTo(new uint[] { 1027, 1028 }));
+            ClassicAssert.AreEqual(1028, saved.GetCTWorksheet().oleObjects.oleObject.Single().shapeId);
+        }
+
         static byte[] GetSamplePng()
         {
             var provider = XSSFITestDataProvider.instance;
