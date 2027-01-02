@@ -19,6 +19,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Text;
 
@@ -225,8 +226,10 @@ namespace NPOI.SS.Formula
                     TwoDEval twod = (TwoDEval) eval;
                     for(int i = 0; i < twod.Height; i++)
                     {
-                        ValueEval cellValue = twod.GetValue(i,  0);
-                        values.Add(cellValue);
+                        for(int j = 0; j < twod.Width; j++)
+                        {
+                            values.Add(twod.GetValue(i, j));
+                        }
                     }
                 }
             }
@@ -342,6 +345,11 @@ namespace NPOI.SS.Formula
                     if(valueList == null)
                         return true; // special case
 
+                    // Explicit lists store even numeric choices as text. Range lists retain their cell types.
+                    string[] explicitValues = context.Validation.ValidationConstraint.ExplicitListValues;
+                    bool matchNumericText = explicitValues != null && explicitValues.Length > 0
+                        && IsType(cell, CellType.Numeric);
+
                     // compare cell value to each item
                     foreach(ValueEval listVal in valueList)
                     {
@@ -388,9 +396,11 @@ namespace NPOI.SS.Formula
                             {
                                 return true;
                             }
-                            else
+                            if(matchNumericText
+                                && double.TryParse(((StringEval) comp).StringValue, NumberStyles.Float, CultureInfo.InvariantCulture, out double number)
+                                && number == cell.NumericCellValue)
                             {
-                                continue; // check the rest;
+                                return true;
                             }
                         }
                     }

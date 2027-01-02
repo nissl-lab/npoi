@@ -18,10 +18,13 @@
 namespace TestCases.SS.UserModel
 {
     using System;
+    using System.Collections.Generic;
 
     using NUnit.Framework;using NUnit.Framework.Legacy;
 
     using NPOI.SS;
+    using NPOI.SS.Formula;
+    using NPOI.SS.Formula.Eval;
     using NPOI.SS.Util;
     using NPOI.Util;
     using NPOI.SS.UserModel;
@@ -534,6 +537,103 @@ namespace TestCases.SS.UserModel
             Log("done !");
 
             wb = _testDataProvider.WriteOutAndReadBack(wb);
+        }
+
+        [TestCase("$C$1:$C$2", "c1,c2")]
+        [TestCase("$C$1:$E$1", "c1,d1,e1")]
+        [TestCase("$C$1:$E$2", "c1,d1,e1,c2,d2,e2")]
+        public void TestListValidationFromRange(string range, string expected)
+        {
+            using IWorkbook wb = _testDataProvider.CreateWorkbook();
+            ISheet sheet = wb.CreateSheet("Sheet1");
+            for (int r = 0; r < 2; r++)
+            {
+                IRow row = sheet.CreateRow(r);
+                for (int c = 2; c < 5; c++)
+                {
+                    row.CreateCell(c).SetCellValue((char) ('a' + c) + "" + (r + 1));
+                }
+            }
+            AddListValidation(sheet, sheet.GetDataValidationHelper().CreateFormulaListConstraint(range));
+
+            DataValidationEvaluator evaluator = CreateEvaluator(wb);
+            ICell cell = sheet.GetRow(0).CreateCell(0);
+            CellReference reference = new CellReference("Sheet1", 0, 0, false, false);
+
+            string[] expectedValues = expected.Split(',');
+            List<string> actualValues = new List<string>();
+            foreach (ValueEval value in evaluator.GetValidationValuesForCell(reference))
+            {
+                actualValues.Add(((StringEval) value).StringValue);
+            }
+            CollectionAssert.AreEqual(expectedValues, actualValues);
+
+            foreach (string value in expectedValues)
+            {
+                cell.SetCellValue(value);
+                ClassicAssert.IsTrue(evaluator.IsValidCell(reference), value);
+            }
+            cell.SetCellValue("other");
+            ClassicAssert.IsFalse(evaluator.IsValidCell(reference));
+        }
+
+        [Test]
+        [SetCulture("de-DE")]
+        public void TestExplicitListAcceptsNumericCells()
+        {
+            using IWorkbook original = _testDataProvider.CreateWorkbook();
+            ISheet sheet = original.CreateSheet("Sheet1");
+            AddListValidation(sheet, sheet.GetDataValidationHelper().CreateExplicitListConstraint(
+                new string[] { "Other", "0", "12000", "-1.5", "TRUE" }));
+
+            using IWorkbook wb = _testDataProvider.WriteOutAndReadBack(original);
+            sheet = wb.GetSheetAt(0);
+            DataValidationEvaluator evaluator = CreateEvaluator(wb);
+            ICell cell = sheet.CreateRow(0).CreateCell(0);
+            CellReference reference = new CellReference("Sheet1", 0, 0, false, false);
+            foreach (double value in new double[] { 0, 12000, -1.5 })
+            {
+                cell.SetCellValue(value);
+                ClassicAssert.IsTrue(evaluator.IsValidCell(reference), "Expected valid number: " + value);
+            }
+            cell.SetCellValue(-15);
+            ClassicAssert.IsFalse(evaluator.IsValidCell(reference));
+            cell.SetCellValue("12000");
+            ClassicAssert.IsTrue(evaluator.IsValidCell(reference));
+            cell.SetCellValue("other");
+            ClassicAssert.IsTrue(evaluator.IsValidCell(reference));
+            cell.SetCellValue(true);
+            ClassicAssert.IsFalse(evaluator.IsValidCell(reference));
+        }
+
+        [Test]
+        public void TestListFromRangeKeepsTextType()
+        {
+            using IWorkbook wb = _testDataProvider.CreateWorkbook();
+            ISheet sheet = wb.CreateSheet("Sheet1");
+            IRow row = sheet.CreateRow(0);
+            row.CreateCell(2).SetCellValue("12000");
+            AddListValidation(sheet, sheet.GetDataValidationHelper().CreateFormulaListConstraint("$C$1:$C$1"));
+
+            DataValidationEvaluator evaluator = CreateEvaluator(wb);
+            ICell cell = row.CreateCell(0);
+            CellReference reference = new CellReference("Sheet1", 0, 0, false, false);
+            cell.SetCellValue(12000);
+            ClassicAssert.IsFalse(evaluator.IsValidCell(reference));
+            cell.SetCellValue("12000");
+            ClassicAssert.IsTrue(evaluator.IsValidCell(reference));
+        }
+
+        private static void AddListValidation(ISheet sheet, IDataValidationConstraint constraint)
+        {
+            sheet.AddValidationData(sheet.GetDataValidationHelper().CreateValidation(constraint,
+                new CellRangeAddressList(0, 0, 0, 0)));
+        }
+
+        private static DataValidationEvaluator CreateEvaluator(IWorkbook wb)
+        {
+            return new DataValidationEvaluator(wb,
+                (IWorkbookEvaluatorProvider) wb.GetCreationHelper().CreateFormulaEvaluator());
         }
 
 
