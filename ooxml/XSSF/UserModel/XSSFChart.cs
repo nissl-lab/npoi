@@ -25,6 +25,7 @@ namespace NPOI.XSSF.UserModel
     using System;
     using System.IO;
     using System.Text;
+    using System.Text.RegularExpressions;
     using NPOI.OpenXmlFormats.Dml;
     using NPOI.XDDF.UserModel.Chart;
 
@@ -104,6 +105,76 @@ namespace NPOI.XSSF.UserModel
             PackagePart part = GetPackagePart();
             chartSpace.Save(part.GetOutputStream());
         }
+
+        /// <summary>
+        /// Replaces the content of this new chart with a copy of another chart.
+        /// </summary>
+        internal void CopyFrom(XSSFChart other)
+        {
+            using (MemoryStream ms = new MemoryStream())
+            {
+                other.chartSpace.Save(ms);
+                XmlDocument xml = ConvertStreamToXml(new MemoryStream(ms.ToArray()));
+                chartSpace = ChartSpaceDocument.Parse(xml, NamespaceManager).GetChartSpace();
+                chart = chartSpace.chart;
+            }
+
+            CopyRelations(other.GetPackagePart(), GetPackagePart(), new Dictionary<PackagePart, PackagePart>());
+        }
+
+        /// <summary>
+        /// Copies the parts that belong to a chart, such as its style and colors. Images can be shared.
+        /// </summary>
+        private static void CopyRelations(PackagePart from, PackagePart to, Dictionary<PackagePart, PackagePart> copies)
+        {
+            copies[from] = to;
+            if (!from.HasRelationships)
+            {
+                return;
+            }
+            foreach (PackageRelationship rel in from.Relationships)
+            {
+                if (rel.TargetMode == TargetMode.External)
+                {
+                    to.AddExternalRelationship(rel.TargetUri.OriginalString, rel.RelationshipType, rel.Id);
+                    continue;
+                }
+                PackagePart part = from.Package.GetPart(PackagingUriHelper.CreatePartName(rel.TargetUri));
+                if (part == null)
+                {
+                    continue;
+                }
+                if (rel.RelationshipType != PackageRelationshipTypes.IMAGE_PART)
+                {
+                    if (!copies.TryGetValue(part, out PackagePart copy))
+                    {
+                        copy = part.Package.CreatePart(GetUnusedName(part), part.ContentType);
+                        using (Stream input = part.GetInputStream())
+                        using (Stream output = copy.GetOutputStream())
+                        {
+                            input.CopyTo(output);
+                        }
+                        CopyRelations(part, copy, copies);
+                    }
+                    part = copy;
+                }
+                to.AddRelationship(part.PartName, TargetMode.Internal, rel.RelationshipType, rel.Id);
+            }
+        }
+
+        private static PackagePartName GetUnusedName(PackagePart part)
+        {
+            // for example "/xl/charts/style", a number and ".xml"
+            Match match = Regex.Match(part.PartName.Name, @"^(.*?)\d*(\.[^./]*)?$");
+            PackagePartName name;
+            int number = 1;
+            do
+            {
+                name = PackagingUriHelper.CreatePartName(match.Groups[1].Value + number++ + match.Groups[2].Value);
+            } while (part.Package.ContainPart(name));
+            return name;
+        }
+
         /// <summary>
         /// Returns the parent graphic frame.
         /// </summary>
