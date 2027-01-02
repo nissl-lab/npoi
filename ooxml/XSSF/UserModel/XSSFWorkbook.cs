@@ -696,7 +696,15 @@ namespace NPOI.XSSF.UserModel
                 IList<RelationPart> srcRels = (srcSheet.CreateDrawingPatriarch() as XSSFDrawing).RelationParts;
                 foreach (RelationPart rp in srcRels)
                 {
-                    AddRelation(rp, clonedDg);
+                    if (rp.DocumentPart is XSSFChart chart)
+                    {
+                        // Excel doesn't open a file with the same chart in two sheets
+                        clonedDg.CloneChart(chart, rp.Relationship.Id);
+                    }
+                    else
+                    {
+                        AddRelation(rp, clonedDg);
+                    }
                 }
             }
             clonedSheet.CloneTables();

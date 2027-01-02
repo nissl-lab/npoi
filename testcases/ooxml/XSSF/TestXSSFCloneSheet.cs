@@ -20,6 +20,7 @@ namespace TestCases.XSSF
     using System;
     using System.Collections.Generic;
     using System.IO;
+    using NPOI.OpenXml4Net.OPC;
     using NPOI.SS.UserModel;
     using NPOI.Util;
     using NPOI.XSSF;
@@ -137,6 +138,106 @@ namespace TestCases.XSSF
             wb.Close();
         }
     
+        [Test]
+        public void TestCloneSheetGivesTheCopyItsOwnCharts()
+        {
+            using (XSSFWorkbook wb = XSSFTestDataSamples.OpenSampleWorkbook("WithThreeCharts.xlsx"))
+            {
+                // the chart and its changes are copied, but later changes are for one sheet only
+                GetCharts(wb.GetSheetAt(1))[0].SetTitleText("Both");
+                ISheet cloned = wb.CloneSheet(1);
+                GetCharts(wb.GetSheetAt(1))[1].SetTitleText("Source");
+                GetCharts(cloned)[1].SetTitleText("Copy");
+
+                using (XSSFWorkbook wbBack = (XSSFWorkbook)XSSFTestDataSamples.WriteOutAndReadBack(wb))
+                {
+                    List<XSSFChart> source = GetCharts(wbBack.GetSheetAt(1));
+                    List<XSSFChart> copy = GetCharts(wbBack.GetSheetAt(3));
+                    ClassicAssert.AreEqual(2, source.Count);
+                    ClassicAssert.AreEqual(2, copy.Count);
+                    ClassicAssert.AreEqual("Both", source[0].TitleText.String);
+                    ClassicAssert.AreEqual("Both", copy[0].TitleText.String);
+                    StringAssert.EndsWith("Source", source[1].TitleText.String);
+                    StringAssert.EndsWith("Copy", copy[1].TitleText.String);
+
+                    // Excel doesn't open a file with the same chart in two sheets
+                    HashSet<string> partNames = new HashSet<string>();
+                    for (int i = 1; i < wbBack.NumberOfSheets; i++)
+                    {
+                        foreach (XSSFChart chart in GetCharts(wbBack.GetSheetAt(i)))
+                        {
+                            ClassicAssert.IsTrue(partNames.Add(chart.GetPackagePart().PartName.Name));
+                        }
+                    }
+                    ClassicAssert.AreEqual(5, partNames.Count);
+                }
+            }
+        }
+
+        [Test]
+        public void TestCloneSheetCopiesThePartsOfAChart()
+        {
+            const string shapesType = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/chartUserShapes";
+            using (XSSFWorkbook wb = XSSFTestDataSamples.OpenSampleWorkbook("chartTitle_noTitle.xlsx"))
+            {
+                // the sample has a style and colors, add shapes with a picture
+                PackagePart part = GetCharts(wb.GetSheetAt(0))[0].GetPackagePart();
+                PackagePart shapes = part.Package.CreatePart(
+                    PackagingUriHelper.CreatePartName("/xl/drawings/drawing7.xml"),
+                    "application/vnd.openxmlformats-officedocument.drawingml.chartshapes+xml");
+                using (StreamWriter writer = new StreamWriter(shapes.GetOutputStream()))
+                {
+                    writer.Write("<c:userShapes xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\"/>");
+                }
+                part.AddRelationship(shapes.PartName, TargetMode.Internal, shapesType, "rId9");
+                wb.AddPicture(new byte[] { 1, 2, 3 }, PictureType.PNG);
+                PackagePartName image = ((XSSFPictureData)wb.GetAllPictures()[0]).GetPackagePart().PartName;
+                shapes.AddRelationship(image, TargetMode.Internal, PackageRelationshipTypes.IMAGE_PART, "rId1");
+
+                wb.CloneSheet(0);
+                using (XSSFWorkbook wbBack = (XSSFWorkbook)XSSFTestDataSamples.WriteOutAndReadBack(wb))
+                {
+                    PackagePart source = GetCharts(wbBack.GetSheetAt(0))[0].GetPackagePart();
+                    PackagePart copy = GetCharts(wbBack.GetSheetAt(1))[0].GetPackagePart();
+                    ClassicAssert.AreEqual(3, source.Relationships.Size);
+                    ClassicAssert.AreEqual(3, copy.Relationships.Size);
+                    foreach (PackageRelationship rel in source.Relationships)
+                    {
+                        PackageRelationship copiedRel = copy.GetRelationship(rel.Id);
+                        ClassicAssert.AreEqual(rel.RelationshipType, copiedRel.RelationshipType);
+                        PackagePart target = source.GetRelatedPart(rel);
+                        PackagePart copiedTarget = copy.GetRelatedPart(copiedRel);
+                        ClassicAssert.AreNotEqual(target.PartName.Name, copiedTarget.PartName.Name);
+                        ClassicAssert.AreEqual(target.ContentType, copiedTarget.ContentType);
+                        CollectionAssert.AreEqual(IOUtils.ToByteArray(target.GetInputStream()),
+                            IOUtils.ToByteArray(copiedTarget.GetInputStream()));
+                    }
+
+                    PackagePart copiedShapes = copy.GetRelatedPart(copy.GetRelationship("rId9"));
+                    ClassicAssert.AreEqual(image.Name,
+                        copiedShapes.GetRelatedPart(copiedShapes.GetRelationship("rId1")).PartName.Name);
+                }
+            }
+        }
+
+        [Test]
+        public void TestRemoveTheChartOfAClonedSheet()
+        {
+            ISheet sheet = wb.GetSheetAt(0);
+            XSSFDrawing drawing = (XSSFDrawing)sheet.CreateDrawingPatriarch();
+            drawing.CreateChart(drawing.CreateAnchor(0, 0, 0, 0, 1, 1, 5, 10));
+
+            ISheet cloned = wb.CloneSheet(0);
+            ((XSSFDrawing)cloned.CreateDrawingPatriarch()).RemoveChart(GetCharts(cloned)[0]);
+            ClassicAssert.AreEqual(0, GetCharts(cloned).Count);
+            ClassicAssert.AreEqual(1, GetCharts(sheet).Count);
+        }
+
+        private static List<XSSFChart> GetCharts(ISheet sheet)
+        {
+            return ((XSSFDrawing)sheet.CreateDrawingPatriarch()).GetCharts();
+        }
+
         [Test]
         public void TestCloneSheetGivesTheCopyItsOwnTable()
         {

@@ -198,6 +198,21 @@ namespace NPOI.XSSF.UserModel
         }
 
         /// <summary>
+        /// Adds a copy of a chart of another drawing.
+        /// </summary>
+        /// <param name="chart">The chart to copy.</param>
+        /// <param name="relId">The relation id that the graphic frame of the chart uses.</param>
+        internal void CloneChart(XSSFChart chart, String relId)
+        {
+            XSSFChart clone = CreateRelationship(
+                XSSFRelation.CHART, XSSFFactory.GetInstance(), GetNewChartNumber(), true).DocumentPart as XSSFChart;
+            clone.CopyFrom(chart);
+            // both drawings have the same anchors, so RemoveChart needs the same frame
+            clone.SetGraphicFrame(chart.GetGraphicFrame());
+            AddRelation(relId, XSSFRelation.CHART, clone);
+        }
+
+        /// <summary>
         /// Removes chart.
         /// </summary>
         /// <param name="chart">The chart to be removed.</param>
