@@ -18,6 +18,7 @@
 using NPOI.Util;
 using NPOI.OpenXml4Net.OPC;
 using System;
+using System.Globalization;
 using NUnit.Framework;using NUnit.Framework.Legacy;
 using TestCases.OpenXml4Net;
 using System.IO;
@@ -37,6 +38,31 @@ namespace TestCases.OpenXml4Net.OPC
         "/xl/worksheets/sheet1.xml";
 
     private static POILogger logger = POILogFactory.GetLogger(typeof(TestPackageCoreProperties));
+
+        [Test]
+        public void TestRemoveExternalRelationship()
+        {
+            using OPCPackage pkg = OPCPackage.Create(new MemoryStream());
+            PackagePart part = pkg.CreatePart(PackagingUriHelper.CreatePartName(SHEET_WITH_COMMENTS), "application/xml");
+            CultureInfo culture = CultureInfo.CurrentCulture;
+            try
+            {
+                CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-US");
+                part.AddExternalRelationship("https://example.com/a", HYPERLINK_REL_TYPE, "Raa1");
+                part.AddExternalRelationship("https://example.com/b", HYPERLINK_REL_TYPE, "Rb1");
+
+                // "aa" comes after "b" in Danish, but the IDs don't depend on the culture
+                CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("da-DK");
+                part.RemoveRelationship("Rb1");
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = culture;
+            }
+
+            ClassicAssert.AreEqual(1, part.Relationships.Size);
+            ClassicAssert.AreEqual("https://example.com/a", part.GetRelationship("Raa1").TargetUri.OriginalString);
+        }
 
         /**
          * Test relationships are correctly loaded. This at the moment fails (as of r499)

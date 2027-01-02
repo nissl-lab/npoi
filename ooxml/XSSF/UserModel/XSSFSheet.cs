@@ -1664,6 +1664,7 @@ namespace NPOI.XSSF.UserModel
             Stream out1 = part.GetOutputStream();
             Write(out1);
             out1.Close();
+            RemoveUnusedHyperlinkRelations();
         }
 
         protected virtual OpenXmlFormats.Spreadsheet.CT_Drawing GetCTDrawing()
@@ -5079,6 +5080,29 @@ namespace NPOI.XSSF.UserModel
             catch(InvalidFormatException e)
             {
                 throw new POIXMLException(e);
+            }
+        }
+
+        /// <summary>
+        /// Remove the relationships of hyperlinks that were removed or got a new address, as they
+        /// would keep the old address in the file. Only do this after the sheet was written to its
+        /// package part, because what is in there until then can still refer to them.
+        /// </summary>
+        private void RemoveUnusedHyperlinkRelations()
+        {
+            PackagePart part = GetPackagePart();
+            if(!part.HasRelationships)
+            {
+                return;
+            }
+
+            HashSet<string> usedIds = new HashSet<string>(hyperlinks.Select(link => link.GetCTHyperlink().id));
+            foreach(PackageRelationship rel in part.GetRelationshipsByType(XSSFRelation.SHEET_HYPERLINKS.Relation))
+            {
+                if(!usedIds.Contains(rel.Id))
+                {
+                    part.RemoveRelationship(rel.Id);
+                }
             }
         }
 

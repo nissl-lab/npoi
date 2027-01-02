@@ -95,6 +95,17 @@ namespace TestCases.XSSF.Model
         }
 
         [Test]
+        public void ChangeLinkedFileName()
+        {
+            XSSFWorkbook wb = XSSFTestDataSamples.OpenSampleWorkbook("ref-56737.xlsx");
+            wb.ExternalLinksTable[0].LinkedFileName = "renamed.xlsx";
+            ClassicAssert.AreEqual("renamed.xlsx", wb.ExternalLinksTable[0].LinkedFileName);
+
+            wb = XSSFTestDataSamples.WriteOutAndReadBack(wb);
+            ClassicAssert.AreEqual("renamed.xlsx", wb.ExternalLinksTable[0].LinkedFileName);
+        }
+
+        [Test]
         public void readWithReferencesToTwoExternalBooks() {
             XSSFWorkbook wb = XSSFTestDataSamples.OpenSampleWorkbook("ref2-56737.xlsx");
 

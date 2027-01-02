@@ -17,11 +17,14 @@
 
 using TestCases.SS.UserModel;
 using System;
+using System.Collections.Generic;
+using System.IO;
 using NUnit.Framework;using NUnit.Framework.Legacy;
 using NPOI.SS.UserModel;
 using NPOI.OpenXml4Net.OPC;
 using NPOI.HSSF.UserModel;
 using NPOI.SS.Util;
+using NPOI.Util;
 using NPOI.XSSF.UserModel;
 using NPOI.XSSF;
 
@@ -352,6 +355,193 @@ namespace TestCases.XSSF.UserModel
             ClassicAssert.AreEqual("Sheet1", link.Address, "link target");
 
             wb.Close();
+        }
+
+        [Test]
+        public void TestChangeOrRemoveLoadedHyperlink()
+        {
+            XSSFWorkbook wb = new XSSFWorkbook();
+            ISheet sheet = wb.CreateSheet();
+            AddHyperlink(sheet, 0, "https://example.com/old").Location = "section";
+            AddHyperlink(sheet, 1, "https://example.com/removed");
+            AddHyperlink(sheet, 2, "https://example.com/removed-row");
+
+            XSSFWorkbook wb2 = XSSFTestDataSamples.WriteOutAndReadBack(wb);
+            sheet = wb2.GetSheetAt(0);
+            ClassicAssert.AreEqual("https://example.com/old#section", sheet.GetHyperlink(0, 0).Address);
+            sheet.GetHyperlink(0, 0).Address = "https://example.org/new";
+            sheet.GetRow(1).GetCell(0).RemoveHyperlink();
+            sheet.RemoveRow(sheet.GetRow(2));
+
+            XSSFWorkbook wb3 = XSSFTestDataSamples.WriteOutAndReadBack(wb2);
+            sheet = wb3.GetSheetAt(0);
+            ClassicAssert.AreEqual(1, ((XSSFSheet)sheet).NumHyperlinks);
+            ClassicAssert.AreEqual("https://example.org/new", sheet.GetHyperlink(0, 0).Address);
+            // the old addresses are not in the file anymore
+            CollectionAssert.AreEqual(new[] { "https://example.org/new" }, GetHyperlinkTargets(sheet));
+        }
+
+        [Test]
+        public void TestChangeAndRemoveHyperlinksWithTheSameRelation()
+        {
+            XSSFWorkbook wb = new XSSFWorkbook();
+            ISheet sheet = wb.CreateSheet();
+            XSSFHyperlink link = AddHyperlink(sheet, 0, "https://example.com/shared");
+            XSSFTestDataSamples.WriteOutAndReadBack(wb);
+            // copies of a hyperlink that was written use its relation
+            sheet.CreateRow(1).CreateCell(0).Hyperlink = new XSSFHyperlink(link);
+            sheet.CreateRow(2).CreateCell(0).Hyperlink = new XSSFHyperlink(link);
+
+            XSSFWorkbook wb2 = XSSFTestDataSamples.WriteOutAndReadBack(wb);
+            sheet = wb2.GetSheetAt(0);
+            CollectionAssert.AreEqual(new[] { "https://example.com/shared" }, GetHyperlinkTargets(sheet));
+            sheet.GetHyperlink(0, 0).Address = "https://example.org/new";
+            sheet.GetRow(1).GetCell(0).RemoveHyperlink();
+
+            XSSFWorkbook wb3 = XSSFTestDataSamples.WriteOutAndReadBack(wb2);
+            sheet = wb3.GetSheetAt(0);
+            ClassicAssert.AreEqual("https://example.org/new", sheet.GetHyperlink(0, 0).Address);
+            ClassicAssert.IsNull(sheet.GetHyperlink(1, 0));
+            ClassicAssert.AreEqual("https://example.com/shared", sheet.GetHyperlink(2, 0).Address);
+        }
+
+        [Test]
+        public void TestChangeHyperlinkAndCloneSheet()
+        {
+            XSSFWorkbook wb = new XSSFWorkbook();
+            AddHyperlink(wb.CreateSheet(), 0, "https://example.com/old");
+
+            XSSFWorkbook wb2 = XSSFTestDataSamples.WriteOutAndReadBack(wb);
+            wb2.GetSheetAt(0).GetHyperlink(0, 0).Address = "https://example.org/new";
+            ISheet cloned = wb2.CloneSheet(0);
+            ClassicAssert.AreEqual("https://example.org/new", cloned.GetHyperlink(0, 0).Address);
+            cloned.GetHyperlink(0, 0).Address = "https://example.org/clone";
+
+            XSSFWorkbook wb3 = XSSFTestDataSamples.WriteOutAndReadBack(wb2);
+            ClassicAssert.AreEqual("https://example.org/new", wb3.GetSheetAt(0).GetHyperlink(0, 0).Address);
+            ClassicAssert.AreEqual("https://example.org/clone", wb3.GetSheetAt(1).GetHyperlink(0, 0).Address);
+            CollectionAssert.AreEqual(new[] { "https://example.org/clone" }, GetHyperlinkTargets(wb3.GetSheetAt(1)));
+        }
+
+        [Test]
+        public void TestWriteTwiceKeepsOneHyperlinkRelation()
+        {
+            XSSFWorkbook wb = new XSSFWorkbook();
+            ISheet sheet = wb.CreateSheet();
+            XSSFHyperlink link = AddHyperlink(sheet, 0, "https://example.com/one");
+
+            XSSFTestDataSamples.WriteOutAndReadBack(wb);
+            String relId = link.GetCTHyperlink().id;
+            XSSFTestDataSamples.WriteOutAndReadBack(wb);
+            ClassicAssert.AreEqual(relId, link.GetCTHyperlink().id);
+            CollectionAssert.AreEqual(new[] { "https://example.com/one" }, GetHyperlinkTargets(sheet));
+
+            link.Address = "https://example.com/two";
+            XSSFWorkbook wb2 = XSSFTestDataSamples.WriteOutAndReadBack(wb);
+            ClassicAssert.AreEqual("https://example.com/two", wb2.GetSheetAt(0).GetHyperlink(0, 0).Address);
+            CollectionAssert.AreEqual(new[] { "https://example.com/two" }, GetHyperlinkTargets(wb2.GetSheetAt(0)));
+        }
+
+        [Test]
+        public void TestSetLocationBeforeAddress()
+        {
+            XSSFWorkbook wb = new XSSFWorkbook();
+            AddHyperlink(wb.CreateSheet(), 0, "https://example.com/old").Location = "section";
+
+            XSSFWorkbook wb2 = XSSFTestDataSamples.WriteOutAndReadBack(wb);
+            XSSFHyperlink link = (XSSFHyperlink)wb2.GetSheetAt(0).GetHyperlink(0, 0);
+            link.Location = "Top";
+            link.Address = "https://example.org/new";
+
+            // unlike the location of the old address, the new one is kept
+            XSSFWorkbook wb3 = XSSFTestDataSamples.WriteOutAndReadBack(wb2);
+            ClassicAssert.AreEqual("https://example.org/new#Top", wb3.GetSheetAt(0).GetHyperlink(0, 0).Address);
+
+            // also if it is the same as that of the address before
+            link.Location = "section";
+            link.Address = "https://example.org/newer";
+            wb3 = XSSFTestDataSamples.WriteOutAndReadBack(wb2);
+            ClassicAssert.AreEqual("https://example.org/newer#section", wb3.GetSheetAt(0).GetHyperlink(0, 0).Address);
+        }
+
+        [Test]
+        public void TestWorkbookOpenedByPath()
+        {
+            XSSFWorkbook wb = new XSSFWorkbook();
+            AddHyperlink(wb.CreateSheet(), 0, "https://example.com/old");
+            FileInfo file = TempFile.CreateTempFile("hyperlink", ".xlsx");
+            try
+            {
+                using (FileStream stream = new FileStream(file.FullName, FileMode.Create))
+                {
+                    wb.Write(stream);
+                }
+
+                using (XSSFWorkbook wb2 = new XSSFWorkbook(file.FullName))
+                {
+                    XSSFSheet sheet = (XSSFSheet)wb2.GetSheetAt(0);
+                    // the hyperlink was copied with the whole package, which ended in a stack overflow
+                    sheet.CopyRows(0, 0, 1, new CellCopyPolicy());
+                    ClassicAssert.AreEqual("https://example.com/old", sheet.GetHyperlink(1, 0).Address);
+
+                    sheet.GetHyperlink(0, 0).Address = "https://example.org/new";
+                    wb2.CloneSheet(0);
+                }
+
+                // closing saves the relations but not the sheet, so it needs the old one
+                using (XSSFWorkbook wb3 = new XSSFWorkbook(file.FullName))
+                {
+                    ClassicAssert.AreEqual("https://example.com/old", wb3.GetSheetAt(0).GetHyperlink(0, 0).Address);
+                }
+            }
+            finally
+            {
+                file.Delete();
+            }
+        }
+
+        [Test]
+        public void TestUseLoadedHyperlinkInAnotherSheet()
+        {
+            XSSFWorkbook wb = new XSSFWorkbook();
+            AddHyperlink(wb.CreateSheet(), 0, "https://example.com/old").Location = "section";
+            AddHyperlink(wb.GetSheetAt(0), 1, "https://example.com/moved");
+
+            XSSFWorkbook wb2 = XSSFTestDataSamples.WriteOutAndReadBack(wb);
+            ISheet sheet = wb2.GetSheetAt(0);
+            ISheet other = wb2.CreateSheet();
+            other.CreateRow(5).CreateCell(0).Hyperlink = new XSSFHyperlink(sheet.GetHyperlink(0, 0));
+
+            // the relation of the removed hyperlink is gone when it is added again
+            IHyperlink moved = sheet.GetHyperlink(1, 0);
+            sheet.GetRow(1).GetCell(0).RemoveHyperlink();
+            XSSFTestDataSamples.WriteOutAndReadBack(wb2);
+            other.CreateRow(6).CreateCell(0).Hyperlink = moved;
+
+            XSSFWorkbook wb3 = XSSFTestDataSamples.WriteOutAndReadBack(wb2);
+            ClassicAssert.AreEqual("https://example.com/old#section", wb3.GetSheetAt(0).GetHyperlink(0, 0).Address);
+            ClassicAssert.IsNull(wb3.GetSheetAt(0).GetHyperlink(1, 0));
+            ClassicAssert.AreEqual("https://example.com/old#section", wb3.GetSheetAt(1).GetHyperlink(5, 0).Address);
+            ClassicAssert.AreEqual("https://example.com/moved", wb3.GetSheetAt(1).GetHyperlink(6, 0).Address);
+        }
+
+        private static XSSFHyperlink AddHyperlink(ISheet sheet, int row, String address)
+        {
+            XSSFHyperlink link = (XSSFHyperlink)sheet.Workbook.GetCreationHelper().CreateHyperlink(HyperlinkType.Url);
+            link.Address = address;
+            sheet.CreateRow(row).CreateCell(0).Hyperlink = link;
+            return link;
+        }
+
+        private static List<String> GetHyperlinkTargets(ISheet sheet)
+        {
+            PackagePart part = ((XSSFSheet)sheet).GetPackagePart();
+            List<String> targets = new List<String>();
+            foreach (PackageRelationship rel in part.GetRelationshipsByType(XSSFRelation.SHEET_HYPERLINKS.Relation))
+            {
+                targets.Add(rel.TargetUri.OriginalString);
+            }
+            return targets;
         }
 
         [Test]

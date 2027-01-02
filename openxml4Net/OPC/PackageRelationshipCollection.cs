@@ -61,7 +61,7 @@ namespace NPOI.OpenXml4Net.OPC
          */
         public PackageRelationshipCollection()
         {
-            relationshipsByID = new SortedList<String, PackageRelationship>();
+            relationshipsByID = new SortedList<String, PackageRelationship>(StringComparer.Ordinal);
             internalRelationshipsByTargetName = new SortedList<string, PackageRelationship>();
         }
 
@@ -262,8 +262,13 @@ namespace NPOI.OpenXml4Net.OPC
             PackageRelationship rel = relationshipsByID[id];
             if (rel != null)
             {
-                relationshipsByID.Remove(rel.Id);                    
-                internalRelationshipsByTargetName.RemoveAt(internalRelationshipsByTargetName.IndexOfValue(rel));
+                relationshipsByID.Remove(rel.Id);
+                // it is not there if it is external, or if it has the same target as another one
+                int index = internalRelationshipsByTargetName.IndexOfValue(rel);
+                if (index >= 0)
+                {
+                    internalRelationshipsByTargetName.RemoveAt(index);
+                }
             }
         }
 
