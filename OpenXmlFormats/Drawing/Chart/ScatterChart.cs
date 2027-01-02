@@ -107,14 +107,6 @@ namespace NPOI.OpenXmlFormats.Dml.Chart
                 this.spPr.Write(sw, "c:spPr");
             if (this.marker != null)
                 this.marker.Write(sw, "marker");
-            if (this.dLbls != null)
-                this.dLbls.Write(sw, "dLbls");
-            if (this.xVal != null)
-                this.xVal.Write(sw, "xVal");
-            if (this.yVal != null)
-                this.yVal.Write(sw, "yVal");
-            if (this.smooth != null)
-                this.smooth.Write(sw, "smooth");
             if (this.dPt != null)
             {
                 foreach (CT_DPt x in this.dPt)
@@ -122,6 +114,8 @@ namespace NPOI.OpenXmlFormats.Dml.Chart
                     x.Write(sw, "dPt");
                 }
             }
+            if (this.dLbls != null)
+                this.dLbls.Write(sw, "dLbls");
             if (this.trendline != null)
             {
                 foreach (CT_Trendline x in this.trendline)
@@ -136,6 +130,12 @@ namespace NPOI.OpenXmlFormats.Dml.Chart
                     x.Write(sw, "errBars");
                 }
             }
+            if (this.xVal != null)
+                this.xVal.Write(sw, "xVal");
+            if (this.yVal != null)
+                this.yVal.Write(sw, "yVal");
+            if (this.smooth != null)
+                this.smooth.Write(sw, "smooth");
             if (this.extLst != null)
             {
                 foreach (CT_Extension x in this.extLst)
