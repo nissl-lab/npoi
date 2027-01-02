@@ -255,6 +255,70 @@ namespace TestCases.XSSF.Streaming
             Assert.That(sheet.PhysicalNumberOfRows, Is.EqualTo(1));
         }
 
+        private static int[] OutlineLevels(ISheet sheet, int rows)
+        {
+            int[] levels = new int[rows];
+            for(int i = 0; i < rows; i++)
+            {
+                levels[i] = sheet.GetRow(i).OutlineLevel;
+            }
+            return levels;
+        }
+
+        [Test]
+        public void GroupAndUngroupRowsInWindow()
+        {
+            using(SXSSFWorkbook wb = new SXSSFWorkbook())
+            {
+                ISheet sheet = wb.CreateSheet();
+                for(int i = 0; i < 6; i++)
+                {
+                    sheet.CreateRow(i).CreateCell(0).SetCellValue(i);
+                }
+
+                sheet.GroupRow(0, 1);
+                ClassicAssert.AreEqual(new int[] { 1, 1, 0, 0, 0, 0 }, OutlineLevels(sheet, 6));
+
+                sheet.GroupRow(1, 4);
+                ClassicAssert.AreEqual(new int[] { 1, 2, 1, 1, 1, 0 }, OutlineLevels(sheet, 6));
+
+                // A row that is in no group stays at level 0.
+                sheet.UngroupRow(0, 1);
+                sheet.UngroupRow(5, 5);
+                ClassicAssert.AreEqual(new int[] { 0, 1, 1, 1, 1, 0 }, OutlineLevels(sheet, 6));
+
+                using(IWorkbook reopened = SXSSFITestDataProvider.instance.WriteOutAndReadBack(wb))
+                {
+                    XSSFSheet saved = (XSSFSheet) reopened.GetSheetAt(0);
+                    ClassicAssert.AreEqual(new int[] { 0, 1, 1, 1, 1, 0 }, OutlineLevels(saved, 6));
+                    ClassicAssert.Greater((int) saved.GetCTWorksheet().sheetFormatPr.outlineLevelRow, 0);
+                }
+            }
+        }
+
+        [Test]
+        public void UngroupRowsOfTemplate()
+        {
+            using(XSSFWorkbook template = new XSSFWorkbook())
+            {
+                ISheet templateSheet = template.CreateSheet();
+                templateSheet.CreateRow(0).CreateCell(0).SetCellValue("template");
+                templateSheet.GroupRow(0, 0);
+
+                using(SXSSFWorkbook wb = new SXSSFWorkbook(template))
+                {
+                    ISheet sheet = wb.GetSheetAt(0);
+                    sheet.CreateRow(1).CreateCell(0).SetCellValue("window");
+                    sheet.GroupRow(1, 1);
+
+                    sheet.UngroupRow(0, 1);
+
+                    ClassicAssert.AreEqual(0, templateSheet.GetRow(0).OutlineLevel);
+                    ClassicAssert.AreEqual(0, sheet.GetRow(1).OutlineLevel);
+                }
+            }
+        }
+
         [Test]
         public void ChangeRowNum()
         {
