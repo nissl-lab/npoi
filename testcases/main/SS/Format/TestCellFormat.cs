@@ -904,6 +904,23 @@ namespace TestCases.SS.Format
             ClassicAssert.AreEqual("-5", format.Apply(-5).Text);
         }
 
+        [TestCase(1.5, "1.5")]
+        [TestCase(-1.25, "-1.25")]
+        [TestCase(100, "100")]
+        [TestCase(0, "0")]
+        [TestCase(1.5E12, "1.5E+12")]
+        [TestCase(1E-10, "1E-10")]
+        public void TestGeneralFormatterKeepsTextBeforeTheNumber(double value, string expected)
+        {
+            CellGeneralFormatter formatter = new CellGeneralFormatter(System.Globalization.CultureInfo.InvariantCulture);
+            foreach (string prefix in new string[] { "", "ID:E001:", "E+00", "10.00" })
+            {
+                System.Text.StringBuilder text = new System.Text.StringBuilder(prefix);
+                formatter.FormatValue(text, value);
+                ClassicAssert.AreEqual(prefix + expected, text.ToString());
+            }
+        }
+
         [Test]
         public void TestTextColorOutsideThePalette()
         {

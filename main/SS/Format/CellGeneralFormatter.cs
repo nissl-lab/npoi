@@ -74,27 +74,28 @@ namespace NPOI.SS.Format
                     fmt = "F0";
                     stripZeros = false;
                 }
-                toAppendTo.Append(val.ToString(fmt, locale));
+                // Strip the zeros here, so the text that is already in toAppendTo stays as it is.
+                StringBuilder number = new StringBuilder(val.ToString(fmt, locale));
 
                 if (stripZeros)
                 {
                     // strip off trailing zeros
                     int RemoveFrom;
                     if (fmt.StartsWith('E'))
-                        RemoveFrom = toAppendTo.ToString().LastIndexOf('E') - 1;
+                        RemoveFrom = number.ToString().LastIndexOf('E') - 1;
                     else
-                        RemoveFrom = toAppendTo.Length - 1;
-                    while (toAppendTo[RemoveFrom] == '0')
+                        RemoveFrom = number.Length - 1;
+                    while (number[RemoveFrom] == '0')
                     {
-                        toAppendTo.Remove(RemoveFrom--, 1);
+                        number.Remove(RemoveFrom--, 1);
                     }
-                    if (toAppendTo[RemoveFrom] == '.')
+                    if (number[RemoveFrom] == '.')
                     {
-                        toAppendTo.Remove(RemoveFrom--, 1);
+                        number.Remove(RemoveFrom--, 1);
                     }
                     // remove zeros after E   by antony.liu
-                    string text = toAppendTo.ToString();
-                    RemoveFrom = toAppendTo.ToString().LastIndexOf('E');
+                    string text = number.ToString();
+                    RemoveFrom = number.ToString().LastIndexOf('E');
                     if (RemoveFrom > 0)
                     {
                         RemoveFrom++;
@@ -108,9 +109,10 @@ namespace NPOI.SS.Format
                             else
                                 break;
                         }
-                        toAppendTo.Remove(RemoveFrom, count);
+                        number.Remove(RemoveFrom, count);
                     }
                 }
+                toAppendTo.Append(number);
             } 
             else if (value is Boolean) {
                 toAppendTo.Append(value.ToString().ToUpper());
