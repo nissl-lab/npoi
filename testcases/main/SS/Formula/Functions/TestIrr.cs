@@ -134,6 +134,112 @@ namespace TestCases.SS.Formula.Functions
 
         }
 
+        [Test]
+        public void TestMicrosoftExample()
+        {
+            // https://support.microsoft.com/en-us/office/irr-function-64925eaa-9988-495b-b290-3ad0c163c1bc
+            using (HSSFWorkbook wb = new HSSFWorkbook())
+            {
+                ISheet sheet = wb.CreateSheet();
+                double[] cashFlows = { -70000, 12000, 15000, 18000, 21000, 26000 };
+                for (int i = 0; i < cashFlows.Length; i++)
+                {
+                    sheet.CreateRow(i).CreateCell(0).SetCellValue(cashFlows[i]);
+                }
+                ICell cell = sheet.GetRow(0).CreateCell(1);
+                IFormulaEvaluator fe = wb.GetCreationHelper().CreateFormulaEvaluator();
+                AssertNumber(-0.02124484827341093, fe, cell, "IRR(A1:A5)", 1E-7);
+                AssertNumber(0.08663094803653162, fe, cell, "IRR(A1:A6)", 1E-7);
+                AssertNumber(-0.44350694133474067, fe, cell, "IRR(A1:A3,-0.1)", 1E-7);
+                // without a guess, Newton-Raphson converges to -138.5%
+                AssertNumber(-0.44350694133474067, fe, cell, "IRR(A1:A3)", 1E-7);
+            }
+        }
+
+        [Test]
+        public void TestBug64137()
+        {
+            double[] incomes = {-30000.0, -49970.7425, 29.2575, 146.2875, 380.34749999999997, 581.5, 581.5,
+                731.4374999999999, 731.4374999999999, 731.4374999999999, 877.725, 877.725, 877.725, 1024.0125,
+                1024.0125, 1024.0125, 1170.3, 1170.3, 1170.3, 1170.3, 1316.5874999999999, 1316.5874999999999,
+                1316.5874999999999, 1316.5874999999999, 1462.8749999999998, 1462.8749999999998, 1462.8749999999998,
+                1462.8749999999998, 1462.8749999999998, 1462.8749999999998, 1462.8749999999998, 1462.8749999999998,
+                1462.8749999999998, 1462.8749999999998, 1462.8749999999998, 1462.8749999999998, 1462.8749999999998,
+                1462.8749999999998, 1462.8749999999998, 1462.8749999999998, 1462.8749999999998, 1462.8749999999998,
+                1462.8749999999998, 1462.8749999999998, 1462.8749999999998, 10000.0};
+            ClassicAssert.AreEqual(-0.009463562705856032, Irr.irr(incomes), 1E-4);
+        }
+
+        [Test]
+        public void TestDivergenceIsRescuedByBracketedFallback()
+        {
+            // from this guess, plain Newton-Raphson overshoots far outside the domain
+            double[] incomes = { -1000, 0, 0, 0, 0, 0, 0, 0, 0, 6000 };
+            ClassicAssert.AreEqual(Math.Pow(6.0, 1.0 / 9) - 1, Irr.irr(incomes, 9.0), 1E-7);
+        }
+
+        [Test]
+        public void TestNeverReturnsRateAtOrBelowMinus100Percent()
+        {
+            // the NPV of {-2, 1, 1} is zero at 0% and at -150%
+            ClassicAssert.AreEqual(0.0, Irr.irr(new double[] { -2, 1, 1 }, -1.4), 1E-7);
+        }
+
+        [Test]
+        public void TestNoValidIrrReturnsNaN()
+        {
+            ClassicAssert.IsNaN(Irr.irr(new double[] { 100, 50, 60 }));
+            // the NPV polynomial has no real root
+            ClassicAssert.IsNaN(Irr.irr(new double[] { -1, 3, -2.5 }));
+        }
+
+        [TestCase("IRR({-100,0,121})", 0.1)]
+        [TestCase("IRR({-100,0,0,150})", 0.14471424254546)]
+        [TestCase("IRR({0,-100,110})", 0.1)]
+        [TestCase("IRR({-100,110,0})", 0.1)]
+        [TestCase("IRR({-100,0,50})", -0.292893218813435)]
+        [TestCase("IRR({-100,50})", -0.5)]
+        [TestCase("IRR({100,-110})", 0.1)]
+        [TestCase("IRR({-100,1})", -0.99)]
+        public void TestShortCashFlows(string formula, double expected)
+        {
+            // the values are the ones Excel gives
+            using (HSSFWorkbook wb = new HSSFWorkbook())
+            {
+                ICell cell = wb.CreateSheet().CreateRow(0).CreateCell(0);
+                AssertNumber(expected, new HSSFFormulaEvaluator(wb), cell, formula, 1E-9);
+            }
+        }
+
+        [TestCase("IRR({0,0,0})")]
+        [TestCase("IRR({-100})")]
+        [TestCase("IRR({100})")]
+        [TestCase("IRR({-100,-50})")]
+        [TestCase("IRR({100,50})")]
+        [TestCase("IRR({-100,0})")]
+        [TestCase("IRR({0,100})")]
+        public void TestNoChangeOfSign(string formula)
+        {
+            // Excel gives #NUM! unless there is a positive and a negative value
+            using (HSSFWorkbook wb = new HSSFWorkbook())
+            {
+                ICell cell = wb.CreateSheet().CreateRow(0).CreateCell(0);
+                cell.CellFormula = formula;
+                CellValue cv = new HSSFFormulaEvaluator(wb).Evaluate(cell);
+                ClassicAssert.AreEqual(CellType.Error, cv.CellType, formula);
+                ClassicAssert.AreEqual(FormulaError.NUM.Code, cv.ErrorValue, formula);
+            }
+        }
+
+        private static void AssertNumber(double expected, IFormulaEvaluator fe, ICell cell, string formula, double delta)
+        {
+            cell.CellFormula = formula;
+            fe.NotifyUpdateCell(cell);
+            CellValue cv = fe.Evaluate(cell);
+            ClassicAssert.AreEqual(CellType.Numeric, cv.CellType, formula);
+            ClassicAssert.AreEqual(expected, cv.NumberValue, delta, formula);
+        }
+
         private static void assertFormulaResult(CellValue cv, ICell cell)
         {
             double actualValue = cv.NumberValue;
