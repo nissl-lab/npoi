@@ -1405,13 +1405,70 @@ namespace NPOI.XWPF.UserModel
             }
             else
             {
-                this.runs[ts.BeginRun].ReplaceText(this.runs[ts.BeginRun].Text.Substring(ts.BeginChar), newText);
-                this.runs[ts.EndRun].ReplaceText(this.runs[ts.EndRun].Text.Substring(0, ts.EndChar + 1), "");
-                for (int i = ts.EndRun-1; i > ts.BeginRun; i--)
+                // positions in Text, which unlike BeginChar also counts tabs, hyphens, ...
+                string text = string.Concat(runs.GetRange(ts.BeginRun, ts.EndRun - ts.BeginRun + 1).Select(r => r.Text));
+                int begin = text.IndexOf(oldText, StringComparison.Ordinal);
+                if (begin < 0)
+                    return;
+                // the match can start in a later run than the one SearchText reports
+                int first = ts.BeginRun;
+                for (; begin >= runs[first].Text.Length; first++)
+                    begin -= runs[first].Text.Length;
+                int last = first, end = begin + oldText.Length;
+                for (; end > runs[last].Text.Length; last++)
+                    end -= runs[last].Text.Length;
+                if (first == last)
                 {
-                    RemoveRun(i);
+                    runs[first].Splice(begin, oldText.Length, newText);
+                    return;
+                }
+                int target = SpliceRuns(first, begin, last, end, newText);
+                for (int i = last - 1; i > first; i--)
+                {
+                    if (i != target)
+                        RemoveRun(i);
                 }
             }
+        }
+        /// <summary>
+        /// Replaces the text from position begin of run first to position end of run last, and
+        /// returns the run that got the new text: the first one with a w:t in the range.
+        /// </summary>
+        internal int SpliceRuns(int first, int begin, int last, int end, string newText)
+        {
+            int target = first;
+            for (int i = first; i <= last; i++)
+            {
+                int from = i == first ? begin : 0;
+                if (runs[i].HasTextElement(from, (i == last ? end : runs[i].Text.Length) - from))
+                {
+                    target = i;
+                    break;
+                }
+            }
+            for (int i = first; i <= last; i++)
+            {
+                int from = i == first ? begin : 0;
+                int to = i == last ? end : runs[i].Text.Length;
+                // the runs in between are removed by the caller
+                if (i == first || i == last || i == target)
+                    runs[i].Splice(from, to - from, i == target ? newText : "");
+            }
+            return target;
+        }
+        /// <summary>
+        /// TextSegment character position of a w:noBreakHyphen, see <see cref="TextSegment"/>
+        /// </summary>
+        private static int HyphenChar(CT_R run, int itemPos)
+        {
+            // from -2, so that "end character + 1" of the last hyphen is -1, not the 0 of a new search
+            int position = -2;
+            while (++itemPos < run.Items.Count && !(run.Items[itemPos] is CT_Text))
+            {
+                if (run.ItemsElementName[itemPos] == RunItemsChoiceType.noBreakHyphen)
+                    position--;
+            }
+            return position;
         }
         /// <summary>
         /// this methods parse the paragraph and search for the string searched. 
@@ -1428,28 +1485,39 @@ namespace NPOI.XWPF.UserModel
                 startChar = startPos.Char;
             int beginRunPos = 0, beginTextPos = 0, beginCharPos = 0,candCharPos = 0;
             bool newList = false;
+            // (0, 0) is the whole run, including hyphens before its first w:t
+            bool fromRunStart = startText == 0 && startChar == 0;
             for (int runPos = startRun; runPos < paragraph.GetRList().Count; runPos++)
             {
                 int  textPos = 0, charPos = 0;
                 CT_R ctRun = paragraph.GetRList()[runPos];
-                foreach (object o in ctRun.Items)
+                for (int itemPos = 0; itemPos < ctRun.Items.Count; itemPos++)
                 {
-                    if (o is CT_Text text)
+                    object o = ctRun.Items[itemPos];
+                    RunItemsChoiceType name = ctRun.ItemsElementName[itemPos];
+                    bool hyphen = name == RunItemsChoiceType.noBreakHyphen;
+                    if (name == RunItemsChoiceType.instrText || name == RunItemsChoiceType.delInstrText)
                     {
-                        if (textPos >= startText)
+                        // field codes are not part of the visible text
+                        textPos++;
+                    }
+                    else if (o is CT_Text || hyphen)
+                    {
+                        if (textPos >= startText || hyphen)
                         {
-                            String candidate = text.Value;
-                            if (runPos == startRun)
-                                charPos = startChar;
-                            else
-                                charPos = 0;
-
-                            for (; charPos < candidate.Length; charPos++)
+                            // w:noBreakHyphen reads as U+2011, as in XWPFRun.Text
+                            String candidate = hyphen ? "\u2011" : ((CT_Text) o).Value;
+                            for (charPos = 0; charPos < candidate.Length; charPos++)
                             {
+                                int position = hyphen ? HyphenChar(ctRun, itemPos) : charPos;
+                                if (runPos == startRun && !fromRunStart
+                                    && (textPos < startText || (textPos == startText && position < startChar)))
+                                    continue;
+
                                 if ((candidate[charPos] == searched[0]) && (candCharPos == 0))
                                 {
                                     beginTextPos = textPos;
-                                    beginCharPos = charPos;
+                                    beginCharPos = position;
                                     beginRunPos = runPos;
                                     newList = true;
                                 }
@@ -1467,7 +1535,7 @@ namespace NPOI.XWPF.UserModel
                                         segement.BeginChar = (beginCharPos);
                                         segement.EndRun = (runPos);
                                         segement.EndText = (textPos);
-                                        segement.EndChar = (charPos);
+                                        segement.EndChar = (position);
                                         return segement;
                                     }
                                 }
@@ -1475,7 +1543,8 @@ namespace NPOI.XWPF.UserModel
                                     candCharPos = 0;
                             }
                         }
-                        textPos++;
+                        if (!hyphen)
+                            textPos++;
                     }
                     else if (o is CT_ProofErr)
                     {
@@ -1586,23 +1655,31 @@ namespace NPOI.XWPF.UserModel
             using var text = ZString.CreateStringBuilder();
             for (int i = RunBegin; i <= RunEnd; i++)
             {
-                int startText = 0, endText = paragraph.GetRList()[i].GetTList().Count - 1;
-                if (i == RunBegin)
-                    startText = textBegin;
-                if (i == RunEnd)
-                    endText = textEnd;
-                for (int j = startText; j <= endText; j++)
+                CT_R ctRun = paragraph.GetRList()[i];
+                int textPos = 0;
+                for (int k = 0; k < ctRun.Items.Count; k++)
                 {
-                    String tmpText = paragraph.GetRList()[i].GetTArray(j).Value;
-                    int startChar = 0, endChar = tmpText.Length - 1;
-                    if ((j == textBegin) && (i == RunBegin))
-                        startChar = charBegin;
-                    if ((j == textEnd) && (i == RunEnd))
-                    {
-                        endChar = charEnd;
-                    }
-                    text.Append(tmpText.Substring(startChar, endChar - startChar + 1));
-
+                    object o = ctRun.Items[k];
+                    RunItemsChoiceType name = ctRun.ItemsElementName[k];
+                    bool hyphen = name == RunItemsChoiceType.noBreakHyphen;
+                    if (!(o is CT_Text) && !hyphen)
+                        continue;
+                    // counted like SearchText does
+                    int j = hyphen ? textPos : textPos++;
+                    if (name == RunItemsChoiceType.instrText || name == RunItemsChoiceType.delInstrText)
+                        continue;
+                    String tmpText = hyphen ? "\u2011" : ((CT_Text) o).Value;
+                    int offset = hyphen ? HyphenChar(ctRun, k) : 0;
+                    int startChar = offset, endChar = offset + tmpText.Length - 1;
+                    if (i == RunBegin && (j < textBegin || (j == textBegin && endChar < charBegin)))
+                        continue;
+                    if (i == RunEnd && (j > textEnd || (j == textEnd && startChar > charEnd)))
+                        break;
+                    if (i == RunBegin && j == textBegin)
+                        startChar = Math.Max(startChar, charBegin);
+                    if (i == RunEnd && j == textEnd)
+                        endChar = Math.Min(endChar, charEnd);
+                    text.Append(tmpText.Substring(startChar - offset, endChar - startChar + 1));
                 }
             }
             return text.ToString();

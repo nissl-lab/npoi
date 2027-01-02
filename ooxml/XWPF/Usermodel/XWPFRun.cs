@@ -27,6 +27,7 @@ namespace NPOI.XWPF.UserModel
     using System;
     using System.Collections.Generic;
     using System.IO;
+    using System.Linq;
     using System.Text; 
     using System.Xml;
     using System.Xml.Linq;
@@ -359,8 +360,133 @@ namespace NPOI.XWPF.UserModel
         }
         public void ReplaceText(string oldText, string newText)
         {
-            string text = this.Text.Replace(oldText, newText);
-            this.SetText(text);
+            if(string.IsNullOrEmpty(oldText))
+                throw new ArgumentException("oldText should not be null or empty", nameof(oldText));
+            string text = this.Text;
+            var matches = new List<int>();
+            for(int i = text.IndexOf(oldText, StringComparison.Ordinal); i >= 0;
+                i = text.IndexOf(oldText, i + oldText.Length, StringComparison.Ordinal))
+                matches.Add(i);
+            // from the end, so that the earlier positions stay valid
+            for(int i = matches.Count - 1; i >= 0; i--)
+                Splice(matches[i], oldText.Length, newText);
+        }
+
+        private static readonly char[] ElementChars = { '\t', '\n', '\u2011' };
+
+        /// <summary>
+        /// Replaces length characters of <see cref="Text"/> at start, changing only the elements in
+        /// that range. Tabs, breaks and non-breaking hyphens found in both the old and the new text,
+        /// in the same order, stay as they are.
+        /// </summary>
+        internal void Splice(int start, int length, string value)
+        {
+            value = value ?? "";
+            string old = Text.Substring(start, length);
+            string[] oldParts = old.Split(ElementChars);
+            string[] parts = value.Split(ElementChars);
+            if(oldParts.Length > 1 && old.Where(c => ElementChars.Contains(c))
+                .SequenceEqual(value.Where(c => ElementChars.Contains(c))))
+            {
+                int end = start + length;
+                for(int i = parts.Length - 1; i >= 0; i--)
+                {
+                    int partStart = end - oldParts[i].Length;
+                    if(parts[i] != oldParts[i])
+                        SpliceElements(partStart, oldParts[i].Length, parts[i]);
+                    end = partStart - 1;
+                }
+                return;
+            }
+            SpliceElements(start, length, value);
+        }
+
+        /// <summary>
+        /// Position in <see cref="Text"/> where each element starts, followed by the length of the text
+        /// </summary>
+        private int[] ElementOffsets(StringBuilder buffer)
+        {
+            var offsets = new int[run.Items.Count + 1];
+            for(int i = 0; i < run.Items.Count; i++)
+            {
+                if(run.Items[i] is CT_Ruby ruby)
+                    HandleRuby(ruby, buffer, false, false);
+                else
+                    _getText(run.Items[i], buffer, run.ItemsElementName[i], false);
+                offsets[i + 1] = buffer.Length;
+            }
+            return offsets;
+        }
+
+        /// <summary>
+        /// Whether that range of <see cref="Text"/> has characters of a w:t, not only of w:delText etc.
+        /// </summary>
+        internal bool HasTextElement(int start, int length)
+        {
+            int[] offsets = ElementOffsets(new StringBuilder());
+            return Enumerable.Range(0, run.Items.Count).Any(i => run.ItemsElementName[i] == RunItemsChoiceType.t
+                && offsets[i + 1] > offsets[i] && offsets[i] < start + length && offsets[i + 1] > start);
+        }
+
+        private void SpliceElements(int start, int length, string value)
+        {
+            var buffer = new StringBuilder();
+            int[] offsets = ElementOffsets(buffer);
+
+            var texts = new List<int>();
+            var elements = new List<int>();
+            for(int i = 0; i < run.Items.Count; i++)
+            {
+                RunItemsChoiceType name = run.ItemsElementName[i];
+                bool isText = run.Items[i] is CT_Text
+                    && name != RunItemsChoiceType.instrText && name != RunItemsChoiceType.delInstrText;
+                // an element without text (field code, soft hyphen, ...) is never part of the range
+                bool overlaps = offsets[i + 1] > offsets[i]
+                    && offsets[i] < start + length && offsets[i + 1] > start;
+                if(isText && (length > 0 ? overlaps : offsets[i] <= start && start <= offsets[i + 1]))
+                    texts.Add(i);
+                else if(overlaps)
+                {
+                    if(!(run.Items[i] is CT_Br || run.Items[i] is CT_PTab
+                        || name == RunItemsChoiceType.tab || name == RunItemsChoiceType.cr
+                        || name == RunItemsChoiceType.noBreakHyphen))
+                    {
+                        // ruby, footnote reference, ...: cannot be cut, so write to the first w:t
+                        SetText(buffer.ToString().Remove(start, length).Insert(start, value));
+                        return;
+                    }
+                    elements.Add(i);
+                }
+            }
+
+            // new text goes to a w:t if the range has one, rather than to deleted text
+            int target = texts.Count == 0 ? -1
+                : texts.Where(i => run.ItemsElementName[i] == RunItemsChoiceType.t).DefaultIfEmpty(texts[0]).First();
+            foreach(int i in texts)
+            {
+                var t = (CT_Text) run.Items[i];
+                string content = t.Value ?? "";
+                int from = Math.Max(start - offsets[i], 0);
+                int to = Math.Min(start + length - offsets[i], content.Length);
+                t.Value = content.Substring(0, from) + (i == target ? value : "") + content.Substring(to);
+                preserveSpaces(t);
+            }
+
+            for(int k = elements.Count - 1; k >= 0; k--)
+            {
+                run.Items.RemoveAt(elements[k]);
+                run.ItemsElementName.RemoveAt(elements[k]);
+            }
+
+            if(texts.Count == 0 && value.Length > 0)
+            {
+                // no w:t in the range, so add one where the range began
+                int at = elements.Count > 0 ? elements[0] : Array.FindIndex(offsets, o => o >= start);
+                var t = new CT_Text { Value = value };
+                preserveSpaces(t);
+                run.Items.Insert(at, t);
+                run.ItemsElementName.Insert(at, RunItemsChoiceType.t);
+            }
         }
         /// <summary>
         ///Sets the text of this text run
@@ -672,10 +798,10 @@ namespace NPOI.XWPF.UserModel
         {
             if(o is CT_Text ctText)
             {
-                // Field Codes (w:instrText, defined in spec sec. 17.16.23)
+                // Field Codes (w:instrText and w:delInstrText, defined in spec sec. 17.16.23)
                 //  come up as instances of CTText, but we don't want them
                 //  in the normal text output
-                if(!(itemType == RunItemsChoiceType.instrText))
+                if(itemType != RunItemsChoiceType.instrText && itemType != RunItemsChoiceType.delInstrText)
                 {
                     text.Append(upperCase ? ctText.Value?.ToUpper(LocaleUtil.GetUserLocale()) : ctText.Value);
                 }
@@ -729,6 +855,11 @@ namespace NPOI.XWPF.UserModel
                 if(itemType == RunItemsChoiceType.cr)
                 {
                     text.Append("\n");
+                }
+                if(itemType == RunItemsChoiceType.noBreakHyphen)
+                {
+                    // U+2011 NON-BREAKING HYPHEN
+                    text.Append('\u2011');
                 }
             }
             if(o is CT_FtnEdnRef ftn)

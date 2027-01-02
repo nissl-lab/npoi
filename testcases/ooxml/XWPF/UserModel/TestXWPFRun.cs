@@ -763,6 +763,21 @@ namespace TestCases.XWPF.UserModel
             ClassicAssert.AreEqual(0, run3.GetEmbeddedCharts().Count);
         }
 
+        [Test]
+        public void TestTextSkipsDeletedFieldCodesAndKeepsNoBreakHyphen()
+        {
+            CT_R ctRun = new CT_R();
+            ctRun.AddNewT().Value = "TEST STRING 1";
+            ctRun.AddNewInstrText().Value = "InstrText";
+            ctRun.AddNewNoBreakHyphen();
+            ctRun.AddNewDelInstrText().Value = "DelInstrText";
+            ctRun.AddNewT().Value = "1";
+
+            XWPFRun run = new XWPFRun(ctRun, p);
+
+            ClassicAssert.AreEqual("TEST STRING 1\u20111", run.Text);
+        }
+
         // a14 is not among the namespaces that NPOI always declares on w:document
         [TestCase("xmlns:a14='http://schemas.microsoft.com/office/drawing/2010/main'", "")]
         [TestCase("", "xmlns:a14='http://schemas.microsoft.com/office/drawing/2010/main'")]
@@ -891,6 +906,231 @@ namespace TestCases.XWPF.UserModel
 
             doc.FindAndReplaceText("new", "Big");
             ClassicAssert.AreEqual("Hello Big World", run.GetText(0));
+        }
+
+        [TestCase("Hello", "World", "World\u2011x", 1)]
+        [TestCase("x", "There", "Hello\u2011There", 1)]
+        [TestCase("\u2011", "\u2011\u2011", "Hello\u2011\u2011x", 0)]
+        [TestCase("o\u2011x", "0", "Hell0", 0)]
+        [TestCase("Hello\u2011x", "A\u2011B", "A\u2011B", 1)]
+        public void TestReplaceTextDoesNotDuplicateNoBreakHyphen(string oldText, string newText, string expected, int elements)
+        {
+            XWPFRun run = p.CreateRun();
+            run.SetText("Hello");
+            run.GetCTR().AddNewNoBreakHyphen();
+            run.GetCTR().AddNewT().Value = "x";
+
+            run.ReplaceText(oldText, newText);
+
+            ClassicAssert.AreEqual(expected, run.Text);
+            ClassicAssert.AreEqual(elements, run.GetCTR().SizeOfNoBreakHyphenArray());
+            XWPFDocument reopened = XWPFTestDataSamples.WriteOutAndReadBack(doc);
+            ClassicAssert.AreEqual(expected, reopened.Paragraphs[0].Runs[0].Text);
+        }
+
+        [Test]
+        public void TestParagraphReplaceTextAcrossRunsKeepsNoBreakHyphen()
+        {
+            XWPFRun first = p.CreateRun();
+            first.GetCTR().AddNewT().Value = "ab";
+            first.GetCTR().AddNewNoBreakHyphen();
+            first.GetCTR().AddNewT().Value = "Hel";
+            XWPFRun second = p.CreateRun();
+            second.SetText("lo");
+            second.GetCTR().AddNewNoBreakHyphen();
+
+            p.ReplaceText("Hello", "World");
+
+            ClassicAssert.AreEqual("ab\u2011World", first.Text);
+            ClassicAssert.AreEqual("\u2011", second.Text);
+            ClassicAssert.AreEqual(1, first.GetCTR().SizeOfNoBreakHyphenArray());
+        }
+
+        [Test]
+        public void TestFindAndReplaceTextDoesNotDuplicateNoBreakHyphen()
+        {
+            XWPFRun first = p.CreateRun();
+            first.SetText("Hello");
+            first.GetCTR().AddNewNoBreakHyphen();
+            first.GetCTR().AddNewT().Value = "Wor";
+            XWPFRun second = p.CreateRun();
+            second.SetText("ld");
+            second.GetCTR().AddNewNoBreakHyphen();
+            second.GetCTR().AddNewT().Value = "end";
+
+            doc.FindAndReplaceText("World", "There");
+
+            ClassicAssert.AreEqual("Hello\u2011There", first.Text);
+            ClassicAssert.AreEqual("\u2011end", second.Text);
+            ClassicAssert.AreEqual(1, first.GetCTR().SizeOfNoBreakHyphenArray());
+            ClassicAssert.AreEqual(1, second.GetCTR().SizeOfNoBreakHyphenArray());
+        }
+
+        [Test]
+        public void TestParagraphReplaceTextIgnoresFieldInstructions()
+        {
+            XWPFRun first = p.CreateRun();
+            first.GetCTR().AddNewDelInstrText().Value = "Hel";
+            first.GetCTR().AddNewT().Value = "lo";
+            p.CreateRun().SetText("!");
+
+            p.ReplaceText("Hello!", "X");
+
+            ClassicAssert.AreEqual("lo!", p.Text);
+        }
+
+        [Test]
+        public void TestReplaceTextBesideNoBreakHyphenKeepsTabs()
+        {
+            XWPFRun run = p.CreateRun();
+            run.SetText("A");
+            run.GetCTR().AddNewTab();
+            run.GetCTR().AddNewT().Value = "B";
+            run.GetCTR().AddNewNoBreakHyphen();
+
+            run.ReplaceText("B", "C");
+
+            ClassicAssert.AreEqual("A\tC\u2011", run.Text);
+            XWPFDocument reopened = XWPFTestDataSamples.WriteOutAndReadBack(doc);
+            ClassicAssert.AreEqual("A\tC\u2011", reopened.Paragraphs[0].Runs[0].Text);
+        }
+
+        [Test]
+        public void TestParagraphReplaceTextMatchesNoBreakHyphen()
+        {
+            XWPFRun run = p.CreateRun();
+            run.SetText("a");
+            run.GetCTR().AddNewNoBreakHyphen();
+            run.GetCTR().AddNewT().Value = "b";
+
+            foreach(string searched in new[] { "a\u2011b", "a\u2011", "\u2011b", "\u2011", "b" })
+                ClassicAssert.AreEqual(searched, p.GetText(p.SearchText(searched, new PositionInParagraph())));
+
+            p.ReplaceText("a\u2011b", "x");
+
+            ClassicAssert.AreEqual("x", p.Text);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void TestReplaceTextLeavesEmptyElementsInPlace(bool findAndReplace)
+        {
+            XWPFRun run = p.CreateRun();
+            run.SetText("Hello");
+            run.GetCTR().AddNewLastRenderedPageBreak();
+            run.GetCTR().AddNewT().Value = " World";
+            run.GetCTR().AddNewNoBreakHyphen();
+
+            if(findAndReplace)
+                doc.FindAndReplaceText("Hello World", "X");
+            else
+                run.ReplaceText("Hello World", "X");
+
+            ClassicAssert.AreEqual("X\u2011", run.Text);
+            XWPFDocument reopened = XWPFTestDataSamples.WriteOutAndReadBack(doc);
+            ClassicAssert.AreEqual("X\u2011", reopened.Paragraphs[0].Runs[0].Text);
+        }
+
+        [Test]
+        public void TestParagraphReplaceTextAroundDeletedFieldCode()
+        {
+            XWPFRun run = p.CreateRun();
+            run.SetText("a");
+            run.GetCTR().AddNewDelInstrText().Value = "Q";
+            run.GetCTR().AddNewT().Value = "b";
+
+            p.ReplaceText("ab", "Z");
+
+            ClassicAssert.AreEqual("Z", p.Text);
+        }
+
+        [Test]
+        public void TestReplaceTextAroundSoftHyphenKeepsTabs()
+        {
+            XWPFRun run = p.CreateRun();
+            run.SetText("a");
+            run.GetCTR().AddNewSoftHyphen();
+            run.GetCTR().AddNewT().Value = "b";
+            run.GetCTR().AddNewTab();
+            run.GetCTR().AddNewT().Value = "c";
+
+            run.ReplaceText("ab", "Z");
+
+            ClassicAssert.AreEqual("Z\tc", run.Text);
+        }
+
+        [TestCase(false, false)]
+        [TestCase(false, true)]
+        [TestCase(true, false)]
+        [TestCase(true, true)]
+        public void TestReplaceTextWritesToTextRatherThanDeletedText(bool separateRuns, bool findAndReplace)
+        {
+            XWPFRun first = p.CreateRun();
+            first.GetCTR().AddNewDelText().Value = "Hel";
+            XWPFRun second = separateRuns ? p.CreateRun() : first;
+            second.GetCTR().AddNewT().Value = "lo";
+
+            if(findAndReplace)
+                doc.FindAndReplaceText("Hello", "X");
+            else
+                p.ReplaceText("Hello", "X");
+
+            // XWPFParagraph.Text leaves out runs that have deleted text
+            ClassicAssert.AreEqual("X", string.Concat(System.Linq.Enumerable.Select(p.Runs, r => r.Text)));
+            CT_R ctr = p.Runs[p.Runs.Count - 1].GetCTR();
+            ClassicAssert.AreEqual("X", ctr.GetTArray(0).Value);
+        }
+
+        [Test]
+        public void TestSearchTextContinuesFromNoBreakHyphen()
+        {
+            XWPFRun run = p.CreateRun();
+            run.SetText("a");
+            run.GetCTR().AddNewNoBreakHyphen();
+            run.GetCTR().AddNewT().Value = "b";
+
+            TextSegment segment = p.SearchText("\u2011b", new PositionInParagraph());
+
+            ClassicAssert.IsNotNull(p.SearchText("b", segment.BeginPos));
+        }
+
+        [TestCase("a", 1, "b")]
+        [TestCase("a", 2, "b")]
+        [TestCase("", 1, "a")]
+        [TestCase("", 2, "a")]
+        [TestCase("a", 2, "")]
+        public void TestSearchTextFindsEveryNoBreakHyphenOnce(string before, int hyphens, string after)
+        {
+            XWPFRun run = p.CreateRun();
+            if(before.Length > 0)
+                run.SetText(before);
+            for(int i = 0; i < hyphens; i++)
+                run.GetCTR().AddNewNoBreakHyphen();
+            if(after.Length > 0)
+                run.GetCTR().AddNewT().Value = after;
+
+            int found = 0;
+            var position = new PositionInParagraph();
+            TextSegment segment;
+            while(found < 10 && (segment = p.SearchText("\u2011", position)) != null)
+            {
+                found++;
+                ClassicAssert.AreEqual("\u2011", p.GetText(segment));
+                position = new PositionInParagraph(segment.EndRun, segment.EndText, segment.EndChar + 1);
+            }
+
+            ClassicAssert.AreEqual(hyphens, found);
+        }
+
+        [Test]
+        public void TestSearchTextStartCharDoesNotSkipLaterText()
+        {
+            XWPFRun run = p.CreateRun();
+            run.SetText("Xfoo");
+            run.GetCTR().AddNewNoBreakHyphen();
+            run.GetCTR().AddNewT().Value = "Ybar";
+
+            ClassicAssert.IsNull(p.SearchText("foobar", new PositionInParagraph(0, 0, 1)));
         }
     }
 }

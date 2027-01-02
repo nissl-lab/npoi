@@ -21,6 +21,11 @@ namespace NPOI.XWPF.UserModel
 
     /**
      * saves the begin and end position  of a text in a Paragraph
+     *
+     * A w:noBreakHyphen is not part of a w:t. Its position has the Text index of the w:t that
+     * follows it and a negative Char: -2 for the hyphen right before that w:t, -3 for the one
+     * before, and so on. "EndChar + 1" continues a search behind it, but it is not an index
+     * into the w:t.
     */
     public class TextSegment
     {
