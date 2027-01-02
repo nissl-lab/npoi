@@ -66,7 +66,7 @@ namespace NPOI.XSSF.UserModel {
             }
             set 
             {
-                gt2d.off.y = (value);
+                gt2d.off.x = (value);
             }
         }
 

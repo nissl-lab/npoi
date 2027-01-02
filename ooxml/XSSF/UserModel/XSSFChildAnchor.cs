@@ -58,7 +58,7 @@ namespace NPOI.XSSF.UserModel
             }
             set 
             {
-                t2d.off.y = (value);
+                t2d.off.x = (value);
             }
         }
 

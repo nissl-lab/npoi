@@ -569,6 +569,25 @@ namespace TestCases.XSSF.UserModel
             }
             return null;
         }
+        [Test]
+        public void ChildAnchorSettersChangeOnlyTheirOwnCoordinate()
+        {
+            foreach(XSSFAnchor anchor in new XSSFAnchor[] { new XSSFChildAnchor(10, 20, 100, 200), new XSSFChildGroupAnchor(10, 20, 100, 200) })
+            {
+                string name = anchor.GetType().Name;
+
+                anchor.Dx1 = 15;
+                ClassicAssert.AreEqual((15, 20), (anchor.Dx1, anchor.Dy1), name);
+
+                anchor.Dy1 = 25;
+                ClassicAssert.AreEqual((15, 25), (anchor.Dx1, anchor.Dy1), name);
+
+                anchor.Dx2 = 65;
+                anchor.Dy2 = 95;
+                ClassicAssert.AreEqual((15, 25, 65, 95), (anchor.Dx1, anchor.Dy1, anchor.Dx2, anchor.Dy2), name);
+            }
+        }
+
         private bool Compeare(long B, long C, long a = 5)
         {
             if(B-a<=C && C<=B+a)
