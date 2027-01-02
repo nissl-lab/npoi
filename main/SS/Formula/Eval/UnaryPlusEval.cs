@@ -47,6 +47,11 @@ namespace NPOI.SS.Formula.Eval
                     // but +"hello" Evaluates to "hello"
                     return ve;
                 }
+                if (ve is BoolEval)
+                {
+                    // +TRUE is still TRUE in Excel, not 1
+                    return ve;
+                }
                 d = OperandResolver.CoerceValueToDouble(ve);
             }
             catch (EvaluationException e)
