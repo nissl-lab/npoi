@@ -45,6 +45,9 @@ namespace NPOI.SS.Formula.Functions
      *    ) 
      *  ) 
      * 
+     * Operators on areas inside the arguments work on every element, as in
+     * <c>SUMPRODUCT((B2:B9=B12)*(C2:C9=C12)*D2:D9)</c>
+     * 
      * @author Josh Micich
      */
     public class Sumproduct : Function
@@ -192,6 +195,37 @@ namespace NPOI.SS.Formula.Functions
             return new NumberEval(acc);
         }
 
+        /// <summary>
+        /// Excel reports errors of single values first, then those inside areas.
+        /// A reference to a blank cell is an error too.
+        /// </summary>
+        /// <returns><c>null</c> if no argument has an error</returns>
+        internal static ErrorEval FindFirstError(ValueEval[] args)
+        {
+            try
+            {
+                foreach (ValueEval arg in args)
+                {
+                    if (arg is not TwoDEval && OperandResolver.GetSingleValue(arg, 0, 0) is BlankEval)
+                    {
+                        return ErrorEval.VALUE_INVALID;
+                    }
+                }
+                foreach (ValueEval arg in args)
+                {
+                    if (arg is TwoDEval area)
+                    {
+                        ThrowFirstError(area);
+                    }
+                }
+            }
+            catch (EvaluationException e)
+            {
+                return e.GetErrorEval();
+            }
+            return null;
+        }
+
         private static void ThrowFirstError(TwoDEval areaEval)
         {
             int height = areaEval.Height;
@@ -233,7 +267,7 @@ namespace NPOI.SS.Formula.Functions
          * Note - string values and empty cells are interpreted differently depending on 
          * <c>isScalarProduct</c>.  For scalar products, if any term Is blank or a string, the
          * error (#VALUE!) Is raised.  For area (sum)products, if any term Is blank or a string, the
-         * result Is zero.
+         * result Is zero.  Booleans are zero in both cases, also if they are the result of a comparison.
          */
         private static double GetProductTerm(ValueEval ve, bool IsScalarProduct)
         {
@@ -261,6 +295,10 @@ namespace NPOI.SS.Formula.Functions
                 }
                 // Note for area SUMPRODUCTs, string values are interpreted as zero
                 // even if they would Parse as valid numeric values
+                return 0;
+            }
+            if (ve is BoolEval)
+            {
                 return 0;
             }
             if (ve is NumericValueEval nve)

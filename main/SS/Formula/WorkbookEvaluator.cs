@@ -45,6 +45,7 @@ namespace NPOI.SS.Formula
      */
     public class WorkbookEvaluator
     {
+        private const int SumproductFunctionIndex = 228;
 
         private readonly IEvaluationWorkbook _workbook;
         private EvaluationCache _cache;
@@ -430,14 +431,16 @@ namespace NPOI.SS.Formula
                     Ptg[] ptgs = _workbook.GetFormulaTokens(srcCell);
                     OperationEvaluationContext ec = new OperationEvaluationContext
                         (this, _workbook, sheetIndex, rowIndex, columnIndex, tracker);
+                    // array formulas already evaluate operators for every element
+                    bool[] inSumproduct = srcCell.IsPartOfArrayFormulaGroup ? null : FindSumproductTokens(ptgs, ec);
                     if (evalListener == null)
                     {
-                        result = EvaluateFormula(ec, ptgs);
+                        result = EvaluateFormula(ec, ptgs, inSumproduct);
                     }
                     else
                     {
                         evalListener.OnStartEvaluate(srcCell, cce);
-                        result = EvaluateFormula(ec, ptgs);
+                        result = EvaluateFormula(ec, ptgs, inSumproduct);
                         evalListener.OnEndEvaluate(cce, result);
                     }
 
@@ -570,6 +573,11 @@ namespace NPOI.SS.Formula
         // visibility raised for testing
         /* package */
         public ValueEval EvaluateFormula(OperationEvaluationContext ec, Ptg[] ptgs)
+        {
+            return EvaluateFormula(ec, ptgs, null);
+        }
+
+        private ValueEval EvaluateFormula(OperationEvaluationContext ec, Ptg[] ptgs, bool[] inSumproduct)
         {
             String dbgIndentStr = "";		// always init. to non-null just for defensive avoiding NPE
             if (dbgEvaluationOutputForNextEval)
@@ -758,9 +766,12 @@ namespace NPOI.SS.Formula
                                 break;
                             }
                         }
-                    ec.IsArraymode = arrayMode;
+                    bool isInSumproduct = inSumproduct != null && inSumproduct[i];
+                    ec.IsArraymode = arrayMode || isInSumproduct;
                     //				logDebug("Invoke " + operation + " (nAgs=" + numops + ")");
-                    opResult = OperationEvaluatorFactory.Evaluate(optg, ops, ec);
+                    opResult = isInSumproduct
+                        ? EvaluateInSumproduct(optg, ops, ec)
+                        : OperationEvaluatorFactory.Evaluate(optg, ops, ec);
                 }
                 else
                 {
@@ -806,6 +817,114 @@ namespace NPOI.SS.Formula
                 }
             } // if
             return result;
+        }
+        /**
+         * Evaluates SUMPRODUCT or an operation inside its arguments.
+         */
+        private static ValueEval EvaluateInSumproduct(OperationPtg operation, ValueEval[] args, OperationEvaluationContext ec)
+        {
+            if (IsSumproduct(operation))
+            {
+                ValueEval result = args[0] as ErrorEval ?? OperationEvaluatorFactory.Evaluate(operation, args, ec);
+                // several arguments can have different errors
+                return result is ErrorEval ? Sumproduct.FindFirstError(args) ?? result : result;
+            }
+            if (Array.Exists(args, arg => arg is AreaEval))
+            {
+                // the other operators can do this themselves, see IArrayFunction
+                switch (operation)
+                {
+                    case UnaryPlusPtg:
+                        return args[0];
+                    case PercentPtg:
+                        return ArrayFunction._evaluateOneArrayArg(args[0], ec.RowIndex, ec.ColumnIndex,
+                            a => OperationEvaluatorFactory.Evaluate(operation, [a], ec));
+                    case ConcatPtg:
+                        return ArrayFunction._evaluateTwoArrayArgs(args[0], args[1], ec.RowIndex, ec.ColumnIndex,
+                            (a, b) => OperationEvaluatorFactory.Evaluate(operation, [a, b], ec));
+                }
+            }
+            return OperationEvaluatorFactory.Evaluate(operation, args, ec);
+        }
+
+        private static bool IsSumproduct(Ptg ptg)
+        {
+            return ptg is FuncVarPtg { FunctionIndex: SumproductFunctionIndex };
+        }
+
+        /**
+         * Finds the tokens of SUMPRODUCT calls, where operators work on every element of an area.
+         *
+         * @return <c>null</c> if there is no SUMPRODUCT, or if the formula has any token that is not
+         * listed in <see cref="IsSupportedWithSumproduct" />. Such a formula is evaluated without this.
+         */
+        private bool[] FindSumproductTokens(Ptg[] ptgs, OperationEvaluationContext ec)
+        {
+            if (!Array.Exists(ptgs, IsSumproduct))
+            {
+                return null;
+            }
+            bool[] result = new bool[ptgs.Length];
+            int openOperands = 0; // operands of the SUMPRODUCT that are still to come, going backwards
+            for (int i = ptgs.Length - 1; i >= 0; i--)
+            {
+                Ptg ptg = ptgs[i];
+                if (!IsSupportedWithSumproduct(ptg, i > 0 ? ptgs[i - 1] : null, ec))
+                {
+                    return null;
+                }
+                if (ptg is ControlPtg || (openOperands == 0 && !IsSumproduct(ptg)))
+                {
+                    continue;
+                }
+                result[i] = true;
+                openOperands = Math.Max(openOperands - 1, 0);
+                if (ptg is OperationPtg operation)
+                {
+                    openOperands += operation.NumberOfOperands;
+                }
+            }
+            return result;
+        }
+
+        private bool IsSupportedWithSumproduct(Ptg ptg, Ptg previous, OperationEvaluationContext ec)
+        {
+            switch (ptg)
+            {
+                case RefPtgBase:
+                case AreaPtgBase:
+                    // not for references to several sheets
+                    return GetEvalForPtg(ptg, ec) is ISheetRange range && range.FirstSheetIndex == range.LastSheetIndex;
+                case IntPtg:
+                case NumberPtg:
+                case StringPtg:
+                case BoolPtg:
+                case ParenthesisPtg:
+                case AddPtg:
+                case SubtractPtg:
+                case MultiplyPtg:
+                case DividePtg:
+                case UnaryMinusPtg:
+                case UnaryPlusPtg:
+                case PercentPtg:
+                case ConcatPtg:
+                case EqualPtg:
+                case NotEqualPtg:
+                case LessThanPtg:
+                case LessEqualPtg:
+                case GreaterThanPtg:
+                case GreaterEqualPtg:
+                    return true;
+                case PowerPtg:
+                    // 0^0 is an error in Excel, but 1 here
+                    return previous is IntPtg { Value: > 0 };
+                case AttrPtg attr:
+                    return attr.IsSpace || attr.IsSum;
+                case FuncVarPtg function:
+                    return function.FunctionIndex is SumproductFunctionIndex or FunctionMetadataRegistry.FUNCTION_INDEX_SUM;
+                default:
+                    return false;
+            }
         }
         /**
          * Calculates the number of tokens that the evaluator should skip upon reaching a tAttrSkip.

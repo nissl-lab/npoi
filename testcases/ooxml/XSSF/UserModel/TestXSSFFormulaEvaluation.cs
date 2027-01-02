@@ -552,6 +552,30 @@ namespace TestCases.XSSF.UserModel
         {
             BaseTestNPOIIssue_1057("xparams.xlsx", "xinstall.xlsx");
         }
+
+        /// <summary>
+        /// POI bugs 60848 and 65907: one such formula also made EvaluateAll() throw for the whole workbook.
+        /// </summary>
+        [Test]
+        public void TestBug60848_SumproductWithOperators()
+        {
+            using XSSFWorkbook wb = new XSSFWorkbook();
+            ISheet sheet = wb.CreateSheet();
+            for (int i = 4; i < 8; i++)
+            {
+                sheet.CreateRow(i).CreateCell(1).SetCellValue(i);
+            }
+            IRow row = sheet.CreateRow(2);
+            ICell unaryMinus = row.CreateCell(0);
+            unaryMinus.SetCellFormula("SUMPRODUCT(--(B5:B20))");
+            ICell product = row.CreateCell(1);
+            product.SetCellFormula("SUMPRODUCT((B5:B8>5)*B5:B8)");
+
+            wb.GetCreationHelper().CreateFormulaEvaluator().EvaluateAll();
+
+            ClassicAssert.AreEqual(22, unaryMinus.NumericCellValue);
+            ClassicAssert.AreEqual(13, product.NumericCellValue);
+        }
     }
 
 }

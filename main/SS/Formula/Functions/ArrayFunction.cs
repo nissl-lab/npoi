@@ -173,12 +173,9 @@ namespace NPOI.SS.Formula.Functions
                     {
                         vals[idx++] = vA;
                     }
-                    else if(vB is ErrorEval)
-                    {
-                        vals[idx++] = vB;
-                    }
                     else
                     {
+                        // an error in vB is left to evalFunc, because text in vA comes first: "a"*#N/A is #VALUE!
                         vals[idx++] = evalFunc.Invoke(vA, vB);
                     }
 

@@ -26,6 +26,10 @@ namespace NPOI.SS.Formula.Eval
                 try
                 {
                     double d0 = OperandResolver.CoerceValueToDouble(vA);
+                    if(vB is ErrorEval error)
+                    {
+                        return error;
+                    }
                     double d1 = OperandResolver.CoerceValueToDouble(vB);
                     return ToValueEval(Evaluate(d0, d1));
                 }
