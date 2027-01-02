@@ -206,6 +206,40 @@ namespace TestCases.SS.Util
 
 
         [Test]
+        public void CopyRowWithoutSourceKeepsTargetSheet()
+        {
+            using(IWorkbook wb = new HSSFWorkbook())
+            {
+                ISheet source = wb.CreateSheet("source");
+                ISheet target = wb.CreateSheet("target");
+                target.CreateRow(0).CreateCell(0).SetCellValue("keep");
+
+                Assert.Throws<ArgumentNullException>(() => SheetUtil.CopyRow(source, 0, target, 0));
+                Assert.Throws<ArgumentNullException>(() => SheetUtil.CopyRow(source, 0, target, 1));
+
+                ClassicAssert.AreEqual("keep", target.GetRow(0).GetCell(0).StringCellValue);
+                ClassicAssert.IsNull(target.GetRow(1));
+            }
+        }
+
+        [Test]
+        public void CopyRowReplacesTargetRow()
+        {
+            using(IWorkbook wb = new HSSFWorkbook())
+            {
+                ISheet source = wb.CreateSheet("source");
+                source.CreateRow(0).CreateCell(1).SetCellValue("new");
+                ISheet target = wb.CreateSheet("target");
+                target.CreateRow(0).CreateCell(0).SetCellValue("old");
+
+                SheetUtil.CopyRow(source, 0, target, 0);
+
+                ClassicAssert.IsNull(target.GetRow(0).GetCell(0));
+                ClassicAssert.AreEqual("new", target.GetRow(0).GetCell(1).StringCellValue);
+            }
+        }
+
+        [Test]
         public void testCellHeight()
         {
             IWorkbook wb = new HSSFWorkbook();
