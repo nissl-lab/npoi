@@ -1,4 +1,5 @@
-﻿using NPOI.SS.UserModel;
+﻿using NPOI.OpenXmlFormats.Spreadsheet;
+using NPOI.SS.UserModel;
 using NPOI.SS.Util;
 using NPOI.Util;
 using NPOI.XSSF;
@@ -130,6 +131,60 @@ namespace TestCases.XSSF.Streaming
                         ClassicAssert.AreEqual(blueStyle.Index, wb2R3.GetCell(4).CellStyle.Index);
                         ClassicAssert.AreEqual(pinkStyle.Index, wb2R3.GetCell(6).CellStyle.Index);
                     }
+                }
+            }
+        }
+
+        [Test]
+        public void Test63960()
+        {
+            using (IWorkbook workbook = new SXSSFWorkbook(100))
+            {
+                ISheet sheet = workbook.CreateSheet("RawData");
+                IRow row = sheet.CreateRow(0);
+
+                ICell cell = row.CreateCell(0);
+                cell.SetCellValue(123);
+                cell = row.CreateCell(1);
+                cell.SetCellValue("");
+                cell.SetCellFormula("=TEXT(A1,\"#\")");
+
+                using (IWorkbook wbBack = SXSSFITestDataProvider.instance.WriteOutAndReadBack(workbook))
+                {
+                    ClassicAssert.IsNotNull(wbBack);
+                    ICell rawData = wbBack.GetSheet("RawData").GetRow(0).GetCell(1);
+
+                    ClassicAssert.AreEqual(ST_CellType.str, ((XSSFCell)rawData).GetCTCell().t);
+                    ClassicAssert.AreEqual(CellType.Formula, rawData.CellType);
+                    ClassicAssert.AreEqual(CellType.String, rawData.CachedFormulaResultType);
+                    ClassicAssert.AreEqual("", rawData.StringCellValue);
+                }
+            }
+        }
+
+        [Test]
+        public void Test64595()
+        {
+            using (IWorkbook workbook = new SXSSFWorkbook(100))
+            {
+                ISheet sheet = workbook.CreateSheet("RawData");
+                IRow row = sheet.CreateRow(0);
+
+                ICell cell = row.CreateCell(0);
+                cell.SetCellValue("Ernie & Bert");
+
+                cell = row.CreateCell(1);
+                cell.SetCellValue("Ernie & Bert are cool!");
+                cell.SetCellFormula("A1 & \" are cool!\"");
+
+                using (IWorkbook wbBack = SXSSFITestDataProvider.instance.WriteOutAndReadBack(workbook))
+                {
+                    ClassicAssert.IsNotNull(wbBack);
+                    cell = wbBack.GetSheetAt(0).GetRow(0).GetCell(1);
+                    ClassicAssert.AreEqual(CellType.Formula, cell.CellType);
+                    ClassicAssert.AreEqual(CellType.String, cell.CachedFormulaResultType);
+                    ClassicAssert.AreEqual("Ernie & Bert are cool!", cell.StringCellValue);
+                    ClassicAssert.AreEqual("A1 & \" are cool!\"", cell.CellFormula);
                 }
             }
         }

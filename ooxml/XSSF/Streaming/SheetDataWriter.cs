@@ -284,6 +284,27 @@ namespace NPOI.XSSF.Streaming
                     }
                 case CellType.Formula:
                     {
+                        FormulaError ferr = null;
+                        switch (cell.CachedFormulaResultType)
+                        {
+                            case CellType.String:
+                                WriteAttribute("t", ST_CellType.str.ToString());
+                                break;
+                            case CellType.Boolean:
+                                WriteAttribute("t", "b");
+                                break;
+                            case CellType.Error:
+                                ferr = FormulaError.ForInt(cell.ErrorCellValue);
+                                // Omit POI-internal error labels (~CIRCULAR~REF~, ~FUNCTION~NOT~IMPLEMENTED~)
+                                // that are outside the Office error-value set.
+                                if (ferr.LongCode >= 0)
+                                {
+                                    WriteAttribute("t", "e");
+                                }
+                                break;
+                            default:
+                                break;
+                        }
                         _out.Write("><f>");
                         OutputQuotedString(cell.CellFormula);
                         _out.Write("</f>");
@@ -296,6 +317,33 @@ namespace NPOI.XSSF.Streaming
                                 {
                                     _out.Write("<v>");
                                     _out.Write(nval.ToString(CultureInfo.InvariantCulture));
+                                    _out.Write("</v>");
+                                }
+                                break;
+                            case CellType.String:
+                                string value = cell.StringCellValue;
+                                if (!string.IsNullOrEmpty(value))
+                                {
+                                    _out.Write("<v");
+                                    if (HasLeadingTrailingSpaces(value))
+                                    {
+                                        WriteAttribute("xml:space", "preserve");
+                                    }
+                                    _out.Write(">");
+                                    OutputQuotedString(value);
+                                    _out.Write("</v>");
+                                }
+                                break;
+                            case CellType.Boolean:
+                                _out.Write("<v>");
+                                _out.Write(cell.BooleanCellValue ? "1" : "0");
+                                _out.Write("</v>");
+                                break;
+                            case CellType.Error:
+                                if (ferr != null && ferr.LongCode >= 0)
+                                {
+                                    _out.Write("<v>");
+                                    OutputQuotedString(ferr.String);
                                     _out.Write("</v>");
                                 }
                                 break;

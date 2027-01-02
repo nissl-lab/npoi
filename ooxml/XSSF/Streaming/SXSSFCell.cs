@@ -127,14 +127,7 @@ namespace NPOI.XSSF.Streaming
 
             set
             {
-                if (value == null)
-                {
-                    SetType(CellType.Blank);
-                    return;
-                }
-
-                EnsureFormulaType(ComputeTypeFromFormula(value));
-                ((FormulaValue)_value).Value = value;
+                SetCellFormula(value);
             }
         }
         public void RemoveFormula()
@@ -394,6 +387,13 @@ namespace NPOI.XSSF.Streaming
             get
             {
                 CellType cellType = _value.GetType();
+                if (cellType == CellType.Formula)
+                {
+                    FormulaValue fv = (FormulaValue)_value;
+                    if (fv.GetFormulaType() != CellType.String)
+                        throw typeMismatch(CellType.String, fv.GetFormulaType(), true);
+                    return new XSSFRichTextString(((StringFormulaValue)_value).PreEvaluatedValue ?? "");
+                }
                 if (cellType != CellType.String)
                     throw typeMismatch(CellType.String, cellType, false);
 
@@ -498,6 +498,7 @@ namespace NPOI.XSSF.Streaming
 
         public ICell SetCellErrorValue(byte value)
         {
+            FormulaError.ForInt(value);
             // for formulas, we want to keep the type and only have an ERROR as formula value
             if(_value.GetType()==CellType.Formula)
             {
@@ -524,8 +525,31 @@ namespace NPOI.XSSF.Streaming
                 return this;
             }
 
-            EnsureFormulaType(ComputeTypeFromFormula(formula));
-            ((FormulaValue)_value).Value = formula;
+            if (_value.GetType() == CellType.Formula)
+            {
+                ((FormulaValue)_value).Value = formula;
+            }
+            else
+            {
+                switch (_value.GetType())
+                {
+                    case CellType.Blank:
+                    case CellType.Numeric:
+                        _value = new NumericFormulaValue { Value = formula, PreEvaluatedValue = NumericCellValue };
+                        break;
+                    case CellType.String:
+                        _value = new StringFormulaValue { Value = formula, PreEvaluatedValue = StringCellValue ?? "" };
+                        break;
+                    case CellType.Boolean:
+                        _value = new BooleanFormulaValue { Value = formula, PreEvaluatedValue = BooleanCellValue };
+                        break;
+                    case CellType.Error:
+                        _value = new ErrorFormulaValue { Value = formula, PreEvaluatedValue = ErrorCellValue };
+                        break;
+                    default:
+                        throw new InvalidOperationException("Cannot set a formula for a cell of type " + _value.GetType());
+                }
+            }
             return this;
         }
 
@@ -539,22 +563,15 @@ namespace NPOI.XSSF.Streaming
         {
             if (value != null)
             {
-                EnsureTypeOrFormulaType(CellType.String);
-
                 if (value.Length > SpreadsheetVersion.EXCEL2007.MaxTextLength)
                 {
                     throw new ArgumentException("The maximum length of cell contents (text) is 32,767 characters");
                 }
 
+                EnsureTypeOrFormulaType(CellType.String);
+
                 if (_value.GetType() == CellType.Formula)
-                    if (_value is NumericFormulaValue formulaValue)
-                    {
-                        formulaValue.PreEvaluatedValue = Double.Parse(value);
-                    }
-                    else
-                    {
-                        ((StringFormulaValue)_value).PreEvaluatedValue = value;
-                    }
+                    ((StringFormulaValue)_value).PreEvaluatedValue = value;
                 else
                     ((PlainStringValue)_value).Value = value;
             }
@@ -579,20 +596,27 @@ namespace NPOI.XSSF.Streaming
         public ICell SetCellValue(IRichTextString value)
         {
             XSSFRichTextString xvalue = (XSSFRichTextString)value;
-            
+
             if (xvalue != null && xvalue.String != null)
             {
-                EnsureRichTextStringType();
-
                 if (xvalue.Length > SpreadsheetVersion.EXCEL2007.MaxTextLength)
                 {
-                    throw new InvalidOperationException("The maximum length of cell contents (text) is 32,767 characters");
+                    throw new ArgumentException("The maximum length of cell contents (text) is 32,767 characters");
                 }
 
                 if (xvalue.HasFormatting())
                     logger.Log(POILogger.WARN, "SXSSF doesn't support Shared Strings, rich text formatting information has be lost");
 
-                ((RichTextValue)_value).Value = xvalue;
+                if (_value.GetType() == CellType.Formula)
+                {
+                    EnsureTypeOrFormulaType(CellType.String);
+                    ((StringFormulaValue)_value).PreEvaluatedValue = xvalue.String;
+                }
+                else
+                {
+                    EnsureRichTextStringType();
+                    ((RichTextValue)_value).Value = xvalue;
+                }
             }
             else
             {
@@ -762,13 +786,6 @@ namespace NPOI.XSSF.Streaming
             if (_value.GetType() != type)
                 SetType(type);
         }
-
-        private void EnsureFormulaType(CellType type)
-        {
-            if (_value.GetType() != CellType.Formula
-               || ((FormulaValue)_value).GetFormulaType() != type)
-                SetFormulaType(type);
-        }
         /*
          * Sets the cell type to type if it is different
          */
@@ -804,12 +821,7 @@ namespace NPOI.XSSF.Streaming
                 case CellType.String:
                     {
                         PlainStringValue sval = new PlainStringValue();
-                        if (_value != null)
-                        {
-                            // if a cell is not blank then convert the old value to string
-                            String str = ConvertCellValueToString();
-                            sval.Value = str;
-                        }
+                        sval.Value = _value != null ? ConvertCellValueToString() : "";
                         _value = sval;
                         break;
                     }
@@ -885,11 +897,6 @@ namespace NPOI.XSSF.Streaming
             }
         }
 
-        private static CellType ComputeTypeFromFormula(String formula)
-        {
-            return CellType.Numeric;
-        }
-
         //COPIED FROM https://svn.apache.org/repos/asf/poi/trunk/src/ooxml/java/org/apache/poi/xssf/usermodel/XSSFCell.java since the functions are declared private there
         /**
          * Used to help format error messages
@@ -914,9 +921,8 @@ namespace NPOI.XSSF.Streaming
                 case CellType.Boolean:
                     return BooleanCellValue;
                 case CellType.String:
-
                     String text = StringCellValue;
-                    return Boolean.Parse(text);
+                    return bool.TryParse(text, out bool parsed) && parsed;
                 case CellType.Numeric:
                     return NumericCellValue != 0;
                 case CellType.Error:
