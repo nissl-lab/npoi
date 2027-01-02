@@ -99,9 +99,10 @@ namespace NPOI.HSSF.UserModel
             set
             {
                 ValidateName(value);
-                _definedNameRec.NameText = value;
                 InternalWorkbook wb = book.Workbook;
                 int sheetNumber = _definedNameRec.SheetNumber;
+                // Built-in records expose the translated name, not the assigned text.
+                String newName = _definedNameRec.IsBuiltInName ? NameName : value;
                 int lastNameIndex = wb.NumNames - 1;
                 //Check to Ensure no other names have the same case-insensitive name
                 for (int i = lastNameIndex; i >= 0; i--)
@@ -109,14 +110,14 @@ namespace NPOI.HSSF.UserModel
                     NameRecord rec = wb.GetNameRecord(i);
                     if (rec != _definedNameRec)
                     {
-                        if (rec.NameText.Equals(NameName, StringComparison.OrdinalIgnoreCase) && sheetNumber == rec.SheetNumber)
+                        if (rec.NameText.Equals(newName, StringComparison.OrdinalIgnoreCase) && sheetNumber == rec.SheetNumber)
                         {
                             String msg = "The " + (sheetNumber == 0 ? "workbook" : "sheet") + " already contains this name: " + value;
-                            _definedNameRec.NameText = (value + "(2)");
                             throw new ArgumentException(msg);
                         }
                     }
                 }
+                _definedNameRec.NameText = value;
                 // Update our comment, if there is one
                 if (_commentRec != null)
                 {

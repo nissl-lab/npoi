@@ -107,6 +107,117 @@ namespace TestCases.HSSF.UserModel
             ClassicAssert.AreEqual("Print_Titles", nr2.NameName);
             ClassicAssert.AreEqual("SecondSheet!$B:$C,SecondSheet!$A$1:$IV$1", nr2.RefersToFormula);
         }
+        [TestCase(-1, "SecondName")]
+        [TestCase(-1, "sEcOnDnAmE")]
+        [TestCase(0, "SecondName")]
+        [TestCase(1, "sEcOnDnAmE")]
+        public void TestRejectedNameRenamePreservesNames(int sheetIndex, string collisionName)
+        {
+            using HSSFWorkbook workbook = new HSSFWorkbook();
+            workbook.CreateSheet("FirstSheet");
+            workbook.CreateSheet("SecondSheet");
+            ISheet sheet = workbook.GetSheetAt(sheetIndex == 1 ? 1 : 0);
+            IName first = workbook.CreateName();
+            first.SheetIndex = sheetIndex;
+            first.NameName = "FirstName";
+            first.RefersToFormula = sheet.SheetName + "!$A$1";
+            IName second = workbook.CreateName();
+            second.SheetIndex = sheetIndex;
+            second.NameName = "SecondName";
+            second.RefersToFormula = sheet.SheetName + "!$B$1";
+
+            IRow row = sheet.CreateRow(0);
+            row.CreateCell(0).SetCellValue(3);
+            row.CreateCell(1).SetCellValue(5);
+            ICell formula = row.CreateCell(2);
+            formula.SetCellFormula("FirstName+SecondName");
+
+            ArgumentException error = Assert.Throws<ArgumentException>(() => first.NameName = collisionName);
+            string scope = sheetIndex == -1 ? "workbook" : "sheet";
+            ClassicAssert.AreEqual("The " + scope + " already contains this name: " + collisionName, error.Message);
+            ClassicAssert.AreEqual("FirstName", first.NameName);
+            ClassicAssert.AreEqual("SecondName", second.NameName);
+            ClassicAssert.AreSame(first, workbook.GetName("FirstName"));
+            ClassicAssert.AreSame(second, workbook.GetName("SecondName"));
+            ClassicAssert.AreEqual(2, workbook.NumberOfNames);
+            ClassicAssert.AreEqual(sheet.SheetName + "!$A$1", first.RefersToFormula);
+            ClassicAssert.AreEqual(sheet.SheetName + "!$B$1", second.RefersToFormula);
+            ClassicAssert.AreEqual("FirstName+SecondName", formula.CellFormula);
+
+            using HSSFWorkbook reopened = HSSFTestDataSamples.WriteOutAndReadBack(workbook);
+            ClassicAssert.AreEqual(2, reopened.NumberOfNames);
+            ClassicAssert.AreEqual(sheetIndex, reopened.GetName("FirstName").SheetIndex);
+            ClassicAssert.AreEqual(first.RefersToFormula, reopened.GetName("FirstName").RefersToFormula);
+            ClassicAssert.AreEqual(sheetIndex, reopened.GetName("SecondName").SheetIndex);
+            ClassicAssert.AreEqual(second.RefersToFormula, reopened.GetName("SecondName").RefersToFormula);
+            ICell reopenedFormula = reopened.GetSheetAt(sheetIndex == 1 ? 1 : 0).GetRow(0).GetCell(2);
+            ClassicAssert.AreEqual("FirstName+SecondName", reopenedFormula.CellFormula);
+            ClassicAssert.AreEqual(8.0, reopened.GetCreationHelper().CreateFormulaEvaluator().Evaluate(reopenedFormula).NumberValue);
+        }
+
+        [Test]
+        public void TestRejectedInitialNamePreservesEmptyName()
+        {
+            using HSSFWorkbook workbook = new HSSFWorkbook();
+            workbook.CreateSheet();
+            IName first = workbook.CreateName();
+            first.NameName = "ExistingName";
+            IName second = workbook.CreateName();
+            Assert.Throws<ArgumentException>(() => second.NameName = "ExistingName");
+            ClassicAssert.AreEqual("", second.NameName);
+            second.NameName = "NewName";
+            ClassicAssert.AreEqual("NewName", second.NameName);
+        }
+
+        [Test]
+        public void TestRenamePreservesScopeAndBuiltInName()
+        {
+            using HSSFWorkbook workbook = new HSSFWorkbook();
+            ISheet sheet = workbook.CreateSheet("FirstSheet");
+            sheet.RepeatingColumns = CellRangeAddress.ValueOf("A:A");
+            IName builtIn = workbook.GetNameAt(0);
+            ClassicAssert.AreEqual("Print_Titles", builtIn.NameName);
+
+            IName global = workbook.CreateName();
+            global.NameName = "GlobalName";
+            IName local = workbook.CreateName();
+            local.SheetIndex = 0;
+            local.NameName = "LocalName";
+            local.NameName = "LOCALNAME";
+            ClassicAssert.AreEqual("LOCALNAME", local.NameName);
+            local.NameName = "GlobalName";
+            ClassicAssert.AreEqual("GlobalName", local.NameName);
+
+            // A built-in record's effective name comes from its built-in code.
+            builtIn.NameName = "GlobalName";
+            ClassicAssert.AreEqual("Print_Titles", builtIn.NameName);
+            Assert.Throws<ArgumentException>(() => local.NameName = "Print_Titles");
+            ClassicAssert.AreEqual("GlobalName", local.NameName);
+            ClassicAssert.AreEqual("Print_Titles", builtIn.NameName);
+        }
+
+        [Test]
+        public void TestRejectedRenamePreservesNameComment()
+        {
+            using HSSFWorkbook workbook = HSSFTestDataSamples.OpenSampleWorkbook("49185.xls");
+            IName first = workbook.GetName("foobarName");
+            ClassicAssert.AreEqual("This is a comment", first.Comment);
+            IName second = workbook.CreateName();
+            second.SheetIndex = first.SheetIndex;
+            second.NameName = "SecondName";
+            second.RefersToFormula = "20";
+            Assert.Throws<ArgumentException>(() => first.NameName = "SecondName");
+            ClassicAssert.AreEqual("foobarName", first.NameName);
+            ClassicAssert.AreEqual("This is a comment", first.Comment);
+
+            using HSSFWorkbook reopened = HSSFTestDataSamples.WriteOutAndReadBack(workbook);
+            IName reopenedName = reopened.GetName("foobarName");
+            ClassicAssert.AreEqual("This is a comment", reopenedName.Comment);
+            reopenedName.NameName = "ChangedName";
+            using HSSFWorkbook renamed = HSSFTestDataSamples.WriteOutAndReadBack(reopened);
+            ClassicAssert.AreEqual("This is a comment", renamed.GetName("ChangedName").Comment);
+        }
+
         [Test]
         public void TestNamedRange()
         {
