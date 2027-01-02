@@ -31,9 +31,12 @@ namespace NPOI.XSSF.UserModel
     public class XSSFHyperlink : IHyperlink
     {
         private readonly HyperlinkType _type;
-        private readonly PackageRelationship _externalRel;
         private readonly CT_Hyperlink _ctHyperlink; //contains a reference to the cell where the hyperlink is anchored, getRef()
         private String _location; //what the hyperlink refers to
+        // Only the parts of _location are kept, not the relationship itself: CellUtil.CopyCell copies
+        // a hyperlink with everything it refers to, and a relationship refers to the whole package.
+        private String _relTarget; //target of the relationship that was read, null if the address has changed
+        private String _relLocation; //location that was read, null if there was none or the address has changed
 
         /**
          * Create a new XSSFHyperlink. This method is protected to be used only by XSSFCreationHelper
@@ -44,7 +47,6 @@ namespace NPOI.XSSF.UserModel
         {
             _type = type;
             _ctHyperlink = new CT_Hyperlink();
-            _externalRel = null;
         }
 
         /**
@@ -56,11 +58,10 @@ namespace NPOI.XSSF.UserModel
         public XSSFHyperlink(CT_Hyperlink ctHyperlink, PackageRelationship hyperlinkRel)
         {
             _ctHyperlink = ctHyperlink;
-            _externalRel = hyperlinkRel;
 
             // Figure out the Hyperlink type and destination
 
-            if (_externalRel == null)
+            if (hyperlinkRel == null)
             {
                 // If it has a location, it's internal
                 if (ctHyperlink.location != null)
@@ -82,12 +83,13 @@ namespace NPOI.XSSF.UserModel
             }
             else
             {
-                Uri target = _externalRel.TargetUri;
-                _location = target.OriginalString;
-                if (ctHyperlink.location != null)
+                _relTarget = hyperlinkRel.TargetUri.OriginalString;
+                _relLocation = ctHyperlink.location;
+                _location = _relTarget;
+                if (_relLocation != null)
                 {
                     // URI fragment
-                    _location += "#" + ctHyperlink.location;
+                    _location += "#" + _relLocation;
                 }
 
                 // Try to figure out the type
@@ -120,14 +122,14 @@ namespace NPOI.XSSF.UserModel
             {
                 _type = xlink.Type;
                 _location = xlink._location;
-                _externalRel = xlink._externalRel;
+                _relTarget = xlink._relTarget;
+                _relLocation = xlink._relLocation;
                 _ctHyperlink = xlink._ctHyperlink.Copy();
             }
             else
             {
                 _type = other.Type;
                 _location = other.Address;
-                _externalRel = null;
                 _ctHyperlink = new CT_Hyperlink();
                 SetCellReference(new CellReference(other.FirstRow, other.FirstColumn));
             }
@@ -151,15 +153,27 @@ namespace NPOI.XSSF.UserModel
         }
 
         /**
-         * Generates the relation if required
+         * Generates the relation if required, which is the case if the address has changed
+         * or if this hyperlink was in another sheet before
          */
         internal void GenerateRelationIfNeeded(PackagePart sheetPart)
         {
-            if (_externalRel == null && NeedsRelationToo())
+            if (!NeedsRelationToo())
+            {
+                return;
+            }
+
+            String target = _relTarget ?? _location;
+            PackageRelationship rel = null;
+            if (_ctHyperlink.id != null && sheetPart.HasRelationships)
+            {
+                rel = sheetPart.GetRelationship(_ctHyperlink.id);
+            }
+            if (rel == null || rel.TargetUri.OriginalString != target
+                || rel.RelationshipType != XSSFRelation.SHEET_HYPERLINKS.Relation)
             {
                 // Generate the relation
-                PackageRelationship rel =
-                        sheetPart.AddExternalRelationship(_location, XSSFRelation.SHEET_HYPERLINKS.Relation);
+                rel = sheetPart.AddExternalRelationship(target, XSSFRelation.SHEET_HYPERLINKS.Relation);
 
                 // Update the r:id
                 _ctHyperlink.id = rel.Id;
@@ -209,6 +223,16 @@ namespace NPOI.XSSF.UserModel
             set
             {
                 Validate(value);
+                if (value != _location)
+                {
+                    if (_relLocation != null && _relLocation == this.Location)
+                    {
+                        // it is the fragment of the old address, unlike a location that was set later
+                        this.Location = null;
+                    }
+                    _relTarget = null;
+                    _relLocation = null;
+                }
                 _location = value;
                 //we must Set location for internal hyperlinks
                 if (_type == HyperlinkType.Document)
